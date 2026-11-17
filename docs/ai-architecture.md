@@ -1,0 +1,44 @@
+# AI architecture and boundaries
+
+## Baseline
+
+`server/src/services/aiService.js` handles local intake/explanation and optional
+Gemini batch explanations/questionnaire guidance. `config/aiConfig.js` wraps
+Ollama's chat endpoint with JSON output, temperature 0.1, and a request timeout.
+The configured local default is `llama3.2:3b`.
+
+`reportService.js` has both a LangChain Gemini implementation and an Ollama branch
+(selected with AI_PROVIDER=ollama and no API key/injected model). LangChain is
+therefore used in the current code. Gemini configuration can enable cloud paths;
+the current Docker Compose even enables Gemini feature flags. Production cloud
+isolation still needs future work; it is not provided by Phase 0/1.
+
+The browser AI client provides consent checks, sensitive-identifier scanning,
+mock adapters and feature flags. AI routes also check consent and apply in-memory
+rate limits. Current AI routes are not uniformly authenticated or scoped to owned
+drafts. The questionnaire currently applies extracted fields directly into edits;
+confirmation/provenance remains a later phase.
+
+There is no implemented retrieval pipeline, citation allowlisting, embeddings
+index, or evaluation harness. Do not treat ungrounded model output as legal facts.
+
+## Preserved invariants
+
+- AI is advisory. It cannot author final clause language, approve templates, or
+  determine validation/workflow outcomes.
+- `templateEngine.js` is deterministic; `validationService.js` uses code rules.
+- Consent and PII guards must remain in place.
+- Future assistance must use approved server-selected legal sources and validated
+  structured output, with user confirmation for field/clause suggestions.
+- The deterministic generation/export path must work without any model service.
+- No model, provider, prompt, RAG or intake behavior changes are in Phase 0/1.
+
+## Data flow
+
+Browser answers go to Express and PostgreSQL. AI requests go through browser and
+server checks to local Ollama or existing explicitly enabled Gemini features.
+Generated legal text is assembled from DB clauses and answers; it never needs an
+AI call. Phase 1 snapshots will retain personal agreement details in PostgreSQL,
+so access controls and backups must protect them like draft answers. Retention,
+deletion, reviewer access, and backup policy require owner/legal decisions; this
+document does not invent those policies.
