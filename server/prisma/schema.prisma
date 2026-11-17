@@ -12,6 +12,7 @@ model Language {
   users           User[]
   expertLanguages ExpertLanguage[]
   clauseTexts     ClauseText[]
+  clauseVersionTexts ClauseVersionText[]
   fieldLabels     FieldLabel[]
   drafts          Draft[]
 
@@ -118,6 +119,7 @@ model ActSection {
   lastReviewed DateTime       @map("last_reviewed") @db.Date
   act          Act            @relation(fields: [actId], references: [actId], onDelete: Restrict)
   clauses      ClauseSource[]
+  clauseVersionSources ClauseVersionSource[]
 
   @@unique([actId, sectionNo])
   @@map("act_sections")
@@ -130,6 +132,7 @@ model Clause {
   sources      ClauseSource[]
   templateLinks TemplateClause[]
   draftClauses DraftClause[]
+  versions     ClauseVersion[]
 
   @@map("clauses")
 }
@@ -155,6 +158,53 @@ model ClauseSource {
 
   @@id([clauseId, sectionId])
   @@map("clause_sources")
+}
+
+model ClauseVersion {
+  clauseVersionId Int       @id @default(autoincrement()) @map("clause_version_id")
+  clauseId        Int       @map("clause_id")
+  versionNo       Int       @map("version_no")
+  status          String    @default("DRAFT")
+  createdByUserId  String?   @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  approvedByUserId String?   @map("approved_by_user_id") @db.Uuid
+  approvedAt      DateTime? @map("approved_at") @db.Timestamptz(6)
+  changeSummary   String    @default("") @map("change_summary")
+  clause          Clause    @relation(fields: [clauseId], references: [clauseId], onDelete: Restrict)
+  texts           ClauseVersionText[]
+  sources         ClauseVersionSource[]
+  templateLinks   TemplateClause[]
+
+  @@unique([clauseId, versionNo])
+  // Composite FK below guarantees that a template pin belongs to its logical clause.
+  @@unique([clauseVersionId, clauseId])
+  @@map("clause_versions")
+}
+
+model ClauseVersionText {
+  clauseVersionId Int       @map("clause_version_id")
+  languageCode    String    @map("language_code")
+  title           String
+  legalText       String    @map("legal_text")
+  plainText       String    @map("plain_text")
+  version         ClauseVersion @relation(fields: [clauseVersionId], references: [clauseVersionId], onDelete: Cascade)
+  language        Language  @relation(fields: [languageCode], references: [languageCode], onDelete: Restrict)
+
+  @@id([clauseVersionId, languageCode])
+  @@map("clause_version_texts")
+}
+
+model ClauseVersionSource {
+  clauseVersionId Int       @map("clause_version_id")
+  sectionId       Int       @map("section_id")
+  note            String?
+  // Freeze source meaning as well as its ID; ActSection itself is still mutable.
+  sourceSnapshot  Json      @map("source_snapshot")
+  version         ClauseVersion @relation(fields: [clauseVersionId], references: [clauseVersionId], onDelete: Cascade)
+  section         ActSection @relation(fields: [sectionId], references: [sectionId], onDelete: Restrict)
+
+  @@id([clauseVersionId, sectionId])
+  @@map("clause_version_sources")
 }
 
 model State {
@@ -219,10 +269,12 @@ model TemplateState {
 model TemplateClause {
   templateId Int      @map("template_id")
   clauseId   Int      @map("clause_id")
+  clauseVersionId Int? @map("clause_version_id")
   position   Int
   isOptional Boolean  @default(false) @map("is_optional")
   template   Template @relation(fields: [templateId], references: [templateId], onDelete: Cascade)
   clause     Clause   @relation(fields: [clauseId], references: [clauseId], onDelete: Restrict)
+  clauseVersion ClauseVersion? @relation(fields: [clauseVersionId, clauseId], references: [clauseVersionId, clauseId], onDelete: Restrict)
 
   @@id([templateId, clauseId])
   @@unique([templateId, position])

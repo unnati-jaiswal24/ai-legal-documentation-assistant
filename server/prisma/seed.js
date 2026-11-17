@@ -1,7 +1,13 @@
 import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
+import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
+import { snapshotLegalSource } from "../src/services/legalSourceSnapshot.js";
 
-const prisma = new PrismaClient();
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) throw new Error("DATABASE_URL is required for database seeding");
+const schema = new URL(connectionString).searchParams.get("schema") || "public";
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }, { schema }) });
 
 async function main() {
   const existingTypes = await prisma.documentType.count();
@@ -259,7 +265,17 @@ async function main() {
         },
       },
     });
-    createdClauses.push({ ...clause, isOptional: c.isOptional });
+    // Development fixtures, preserving the existing seed's approved-template setup.
+    // This is not a production legal approval workflow.
+    const section = await prisma.actSection.findUnique({ where: { sectionId: c.sectionId }, include: { act: true } });
+    const version = await prisma.clauseVersion.create({ data: {
+      clauseId: clause.clauseId, versionNo: 1, status: "DRAFT",
+      changeSummary: "Development seed fixture; not a production legal approval.",
+      texts: { create: [{ languageCode: "en", title: c.title, legalText: c.legal, plainText: c.plain }] },
+      sources: { create: [{ sectionId: c.sectionId, sourceSnapshot: snapshotLegalSource(section) }] },
+    } });
+    await prisma.clauseVersion.update({ where: { clauseVersionId: version.clauseVersionId }, data: { status: "APPROVED" } });
+    createdClauses.push({ ...clause, clauseVersionId: version.clauseVersionId, isOptional: c.isOptional });
   }
 
   // 8. Document Type
@@ -288,6 +304,7 @@ async function main() {
       clauses: {
         create: createdClauses.map((c, index) => ({
           clauseId: c.clauseId,
+          clauseVersionId: c.clauseVersionId,
           position: index + 1,
           isOptional: c.isOptional,
         })),

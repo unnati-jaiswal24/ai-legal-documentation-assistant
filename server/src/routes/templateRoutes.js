@@ -1,13 +1,14 @@
 import { Router } from "express";
 import { prisma } from "../lib/db.js";
+import { pinnedClauseMaterial } from "../services/clauseVersionService.js";
 
-export function createTemplateRouter() {
+export function createTemplateRouter({ db = prisma } = {}) {
   const router = Router();
 
   // GET /api/document-types
   router.get("/document-types", async (_req, res) => {
     try {
-      const types = await prisma.documentType.findMany({
+      const types = await db.documentType.findMany({
         include: { specialization: true },
       });
       return res.json(
@@ -29,7 +30,7 @@ export function createTemplateRouter() {
     const lang = (req.query.lang || "en").toString();
 
     try {
-      const templates = await prisma.template.findMany({
+      const templates = await db.template.findMany({
         where: { status: "APPROVED" },
         include: {
           documentType: true,
@@ -45,18 +46,8 @@ export function createTemplateRouter() {
           clauses: {
             orderBy: { position: "asc" },
             include: {
-              clause: {
-                include: {
-                  texts: {
-                    where: { languageCode: { in: [lang, "en"] } },
-                  },
-                  sources: {
-                    include: {
-                      section: { include: { act: true } },
-                    },
-                  },
-                },
-              },
+              clause: true,
+              clauseVersion: { include: { texts: true, sources: true } },
             },
           },
         },
@@ -78,17 +69,20 @@ export function createTemplateRouter() {
         });
 
         const clauses = t.clauses.map((tc) => {
-          const text = tc.clause.texts.find((tx) => tx.languageCode === lang) || tc.clause.texts[0];
-          const src = tc.clause.sources[0]?.section;
+          const { texts, sources, version } = pinnedClauseMaterial(tc);
+          const text = texts.find((tx) => tx.languageCode === lang) || texts.find((tx) => tx.languageCode === "en") || texts[0];
+          const src = sources[0];
           return {
             id: tc.clauseId,
+            clauseVersionId: version.clauseVersionId,
+            clauseVersionNo: version.versionNo,
             clauseCode: tc.clause.clauseCode,
             position: tc.position,
             isOptional: tc.isOptional,
             title: text?.title || tc.clause.clauseCode,
             legalText: text?.legalText || "",
             plainText: text?.plainText || "",
-            source: src ? `${src.act.actName} (${src.act.actYear}), ${src.sectionNo}` : null,
+            source: src ? `${src.actName} (${src.actYear}), ${src.sectionNo}` : null,
           };
         });
 
@@ -107,8 +101,8 @@ export function createTemplateRouter() {
 
       return res.json(formatted);
     } catch (err) {
-      console.error("Fetch templates error:", err);
-      return res.status(500).json({ error: `Failed to fetch templates: ${err.message || "Database query failed"}` });
+      console.error("Fetch templates error:", { code: err.code || "template_fetch_failed" });
+      return res.status(err.status || 500).json({ error: "Failed to fetch templates.", code: err.code || "template_fetch_failed" });
     }
   });
 

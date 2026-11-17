@@ -19,6 +19,8 @@ Implementation status (2026-11-17): the sections below include the original prod
 roadmap. See the [verified architecture](docs/current-architecture.md) and
 [Phase 0/1 completion report](docs/phase-0-1-report.md) for implemented behavior,
 snapshot migration, verification results, and remaining limitations.
+The [Phase 2 report](docs/phase-2-report.md) covers clause versioning, frozen legal
+sources, pinned template clauses, and the safe database setup workflow.
 
 [Overview](#-overview) · [Features](#-key-features) · [Architecture](#-architecture) · [Roadmap](#-interactive-project-roadmap) · [Security](#-privacy--security)
 

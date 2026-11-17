@@ -3,6 +3,13 @@
 Baseline inspected on 2026-11-17, after checkpoint `d38415c`. This describes the
 working code, rather than treating every claim in the supplied summary as verified.
 
+Phase 2 update: ClauseVersion, ClauseVersionText and ClauseVersionSource now
+preserve versioned clause material. Template clauses pin a specific version;
+assembly/catalog reads no longer use legacy ClauseText/ClauseSource. Approved
+material and published clause assignments are protected by database triggers.
+See [Phase 2 report](phase-2-report.md). The baseline account below is retained as
+the historical Phase 0 checkpoint.
+
 ## Runtime and data
 
 SaralDocs is a JavaScript modular monolith: React 19/Vite 8/Tailwind 4 in `client/`,

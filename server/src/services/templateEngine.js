@@ -1,4 +1,5 @@
 import { prisma } from "../lib/db.js";
+import { pinnedClauseMaterial } from "./clauseVersionService.js";
 
 /**
  * Assembles legal contract clauses deterministically from reviewed templates.
@@ -19,16 +20,8 @@ export async function assembleAgreement(draftId, languageCode = "en", { db = pri
           clauses: {
             orderBy: { position: "asc" },
             include: {
-              clause: {
-                include: {
-                  texts: true,
-                  sources: {
-                    include: {
-                      section: { include: { act: true } },
-                    },
-                  },
-                },
-              },
+              clause: true,
+              clauseVersion: { include: { texts: true, sources: true } },
             },
           },
         },
@@ -73,9 +66,9 @@ export async function assembleAgreement(draftId, languageCode = "en", { db = pri
     }
 
     // Get localized text or fallback to English
-    const texts = tc.clause.texts;
+    const { texts, sources, version } = pinnedClauseMaterial(tc);
     const textObj = texts.find((t) => t.languageCode === lang) || texts.find((t) => t.languageCode === "en") || texts[0];
-    const sourceObj = tc.clause.sources[0]?.section;
+    const sourceObj = sources[0];
 
     const baseLegalText = choice?.customText || textObj?.legalText || "";
     const basePlainText = textObj?.plainText || "";
@@ -86,6 +79,8 @@ export async function assembleAgreement(draftId, languageCode = "en", { db = pri
 
     assembledClauses.push({
       id: tc.clauseId,
+      clauseVersionId: version.clauseVersionId,
+      clauseVersionNo: version.versionNo,
       // TemplateClause has a composite identity in the existing schema.
       templateClause: { templateId: tc.templateId, clauseId: tc.clauseId },
       clauseCode: tc.clause.clauseCode,
@@ -94,17 +89,9 @@ export async function assembleAgreement(draftId, languageCode = "en", { db = pri
       title,
       legalText: interpolatedLegalText,
       plainText: basePlainText,
-      source: sourceObj ? `${sourceObj.act.actName} (${sourceObj.act.actYear}), ${sourceObj.sectionNo}` : null,
+      source: sourceObj ? `${sourceObj.actName} (${sourceObj.actYear}), ${sourceObj.sectionNo}` : null,
       citationExcerpt: sourceObj?.excerpt || null,
-      sources: tc.clause.sources.map(({ section }) => ({
-        sectionId: section.sectionId,
-        actId: section.actId,
-        actName: section.act.actName,
-        actYear: section.act.actYear,
-        sectionNo: section.sectionNo,
-        excerpt: section.excerpt,
-        lastReviewed: section.lastReviewed?.toISOString().slice(0, 10) || null,
-      })),
+      sources,
     });
   }
 

@@ -84,3 +84,19 @@ historical content. The older backend is not a safe operational rollback because
 it ignores snapshots. Prefer a forward fix, or disable generation/download while
 recovering a compatible backend. Back up PostgreSQL snapshots with other private
 document data. Retention and restore policy still need product decisions/testing.
+
+## Phase 2 clause provenance
+
+New assembly and catalog reads load each TemplateClause's pinned ClauseVersion,
+its localized text and frozen sources. Legacy text/source edits cannot affect
+that pinned material. New document snapshots record `clauseVersionId` and
+`clauseVersionNo` alongside the existing composite template-clause identity.
+Optional clause selection, interpolation, custom overrides, and validation rules
+are unchanged.
+
+These provenance fields are additive/optional in snapshot schema version 1.
+Phase 1 snapshots retain their exact original shape and hash; the migrations do
+not infer historical pins or rewrite document versions. Archived clause versions
+remain available for templates that already pinned them. New assignments require
+an APPROVED version. Full template authoring and legal-review policy remain later
+work; see [template authoring](template-authoring.md).

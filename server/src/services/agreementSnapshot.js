@@ -1,16 +1,9 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { legalSourceSnapshotSchema } from "./legalSourceSnapshot.js";
 
 const positiveId = z.number().int().positive();
-const sourceSchema = z.object({
-  sectionId: positiveId,
-  actId: positiveId,
-  actName: z.string(),
-  actYear: z.number().int(),
-  sectionNo: z.string(),
-  excerpt: z.string(),
-  lastReviewed: z.string().nullable(),
-});
+const sourceSchema = legalSourceSnapshotSchema.extend({ note: z.string().nullable().optional() });
 
 export const agreementSnapshotSchema = z.object({
   schemaVersion: z.literal(1),
@@ -32,6 +25,9 @@ export const agreementSnapshotSchema = z.object({
     id: positiveId,
     clauseId: positiveId,
     templateClause: z.object({ templateId: positiveId, clauseId: positiveId }),
+    // Optional for Phase 1 snapshots; all newly generated clauses carry a pin.
+    clauseVersionId: positiveId.optional(),
+    clauseVersionNo: positiveId.optional(),
     clauseCode: z.string(),
     position: z.number().int(),
     isOptional: z.boolean(),

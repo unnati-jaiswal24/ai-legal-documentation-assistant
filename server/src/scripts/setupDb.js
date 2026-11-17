@@ -1,46 +1,20 @@
 import "dotenv/config";
-import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
-import pg from "pg";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-async function run() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
-    console.error("❌ DATABASE_URL is not set in server/.env");
-    process.exit(1);
-  }
-
-  // Mask password for safe logging
-  const safeLogUrl = connectionString.replace(/:([^:@]+)@/, ":****@");
-  console.log(`🔌 Connecting to PostgreSQL at: ${safeLogUrl}`);
-
-  const client = new pg.Client({ connectionString });
-
-  try {
-    await client.connect();
-    console.log("✓ Connected to PostgreSQL successfully!");
-
-    const sqlPath = path.resolve(__dirname, "../../prisma/saraldocs_4nf_schema.sql");
-    console.log(`📄 Reading SQL schema from: ${sqlPath}`);
-    const sql = fs.readFileSync(sqlPath, "utf-8");
-
-    console.log("⏳ Executing 4NF schema, triggers, and seed data...");
-    await client.query(sql);
-    console.log("✅ 4NF database setup completed successfully!");
-
-    // Verify templates table
-    const res = await client.query("SELECT COUNT(*) FROM templates WHERE status = 'APPROVED'");
-    console.log(`🎉 Verified: ${res.rows[0].count} approved template(s) ready in 'saraldocs' database!`);
-  } catch (err) {
-    console.error("❌ Database setup error:", err.message);
-  } finally {
-    await client.end();
+// Never rerun the historical SQL dump: it drops tables and predates snapshots/pins.
+// Deploy tracked additive migrations, then use the existing idempotent dev seed.
+if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
+const serverDir = fileURLToPath(new URL("../../", import.meta.url));
+const commands = [
+  [fileURLToPath(new URL("../../node_modules/prisma/build/index.js", import.meta.url)), "migrate", "deploy"],
+  [fileURLToPath(new URL("../../prisma/seed.js", import.meta.url))],
+];
+for (const args of commands) {
+  const result = spawnSync(process.execPath, args, { cwd: serverDir, env: process.env, stdio: "inherit" });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    process.exitCode = result.status || 1;
+    break;
   }
 }
-
-run();
-

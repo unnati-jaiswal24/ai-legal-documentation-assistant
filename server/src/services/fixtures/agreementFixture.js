@@ -1,9 +1,11 @@
+import { snapshotLegalSource } from "../legalSourceSnapshot.js";
+
 export const draftId = "11111111-1111-4111-8111-111111111111";
 export const ownerId = "22222222-2222-4222-8222-222222222222";
 export const otherId = "33333333-3333-4333-8333-333333333333";
 
 export function agreementDraft() {
-  return {
+  const draft = {
     draftId, userId: ownerId, templateId: 1, languageCode: "en", status: "IN_PROGRESS",
     template: {
       templateId: 1, documentTypeId: 1, versionNo: 1,
@@ -30,6 +32,16 @@ export function agreementDraft() {
     ],
     draftClauses: [],
   };
+  const link = draft.template.clauses[0];
+  link.clauseVersionId = 40;
+  link.clauseVersion = {
+    clauseVersionId: 40, clauseId: 4, versionNo: 1, status: "APPROVED",
+    texts: structuredClone(link.clause.texts),
+    sources: link.clause.sources.map(({ section }) => ({
+      sectionId: section.sectionId, note: null, sourceSnapshot: snapshotLegalSource(section),
+    })),
+  };
+  return draft;
 }
 
 /** Transaction-aware fake for fast regressions; PostgreSQL is tested separately. */

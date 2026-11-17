@@ -90,7 +90,7 @@ test("missing, invalid, legacy and tampered snapshots never fall back to live as
 test("generation uses the draft language and preserves deterministic English fallback", async () => {
   const { db, state } = memoryDatabase();
   state.draft.languageCode = "hi";
-  state.draft.template.clauses[0].clause.texts.push({ languageCode: "hi", title: "Localized title", legalText: "Localized approved wording.", plainText: "Localized explanation." });
+  state.draft.template.clauses[0].clauseVersion.texts.push({ languageCode: "hi", title: "Localized title", legalText: "Localized approved wording.", plainText: "Localized explanation." });
   await generateDocumentVersion(draftId, ownerId, { db });
   assert.equal(state.versions[0].contentJson.language, "hi");
   assert.equal(state.versions[0].contentJson.clauses[0].legalText, "Localized approved wording.");
