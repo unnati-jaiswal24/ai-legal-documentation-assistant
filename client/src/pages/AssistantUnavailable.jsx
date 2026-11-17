@@ -23,7 +23,6 @@ export default function AssistantUnavailable() {
   return (
     <div>
       <PageHeader
-        eyebrow="SaralDocs AI Assistant"
         title="Understand your agreements with clarity."
         description={
           enabled

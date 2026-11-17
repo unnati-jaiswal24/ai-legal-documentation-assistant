@@ -23,7 +23,7 @@ export default function ClauseCard({ clause, index, onExplain }) {
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {sourceName && (
-            <span className="rounded-full bg-[#f0f3ed] px-2 py-1 text-[9px] font-medium text-[#617762] dark:bg-[#29352b] dark:text-[#b4c8b1]">
+            <span className="text-[10px] font-medium text-[#617762] dark:text-[#b4c8b1]">
               <BookOpenText size={12} className="mr-1 inline" />
               Source
             </span>

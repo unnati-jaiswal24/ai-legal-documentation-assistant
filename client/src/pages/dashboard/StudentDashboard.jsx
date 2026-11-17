@@ -22,7 +22,7 @@ export default function StudentDashboard() {
   const { person } = useOutletContext();
   const { data, loading, reload } = useDashboardData();
   const [actionMessage, setActionMessage] = useState('');
-  const student = data?.students.find((profile) => profile.userId === person.id) || data?.students[0];
+  const student = data?.students.find((profile) => profile.userId === person.id) || null;
   const studentRow = data?.studentRows.find((profile) => profile.id === student?.id);
   const incoming = useMemo(() => (data?.requestRows || []).filter((request) => request.studentId === student?.id && request.status === 'pending'), [data?.requestRows, student?.id]);
   const active = useMemo(() => (data?.requestRows || []).filter((request) => request.studentId === student?.id && request.status === 'accepted'), [data?.requestRows, student?.id]);
@@ -47,7 +47,7 @@ export default function StudentDashboard() {
     setActionMessage('');
     try {
       await updateReviewRequest(requestId, status);
-      setActionMessage(status === 'accepted' ? 'Request accepted in this mock preview.' : 'Request declined in this mock preview.');
+      setActionMessage(status === 'accepted' ? 'Request accepted.' : 'Request declined.');
       await reload();
     } catch (error) {
       setActionMessage(error.message);
@@ -57,7 +57,6 @@ export default function StudentDashboard() {
   return (
     <div>
       <DashboardHeader
-        eyebrow="Law student workspace"
         title={`Welcome, ${person.fullName.split(' ')[0]}.`}
         description="Manage incoming requests, keep reviews moving, and build your academic profile."
         badge={verified ? 'Verified reviewer' : 'Verification pending'}
@@ -133,7 +132,7 @@ export default function StudentDashboard() {
             <div className="rounded-xl bg-[#f7f8f4] p-3 dark:bg-[#202820]"><p className="text-[9px] text-[#879084]">Average rating</p><p className="mt-1 flex items-center gap-1 text-xl font-semibold text-[#354136] dark:text-[#e0e6df]">{student?.rating ? student.rating.toFixed(1) : '—'}<Star size={13} className="fill-[#d5b563] text-[#d5b563]" /></p></div>
             <div className="col-span-2 rounded-xl bg-[#f7f8f4] p-3 dark:bg-[#202820]"><div className="flex justify-between text-[9px] text-[#879084]"><span>On-time completion</span><span className="font-semibold text-[#527256]">{student?.completionRate ?? 0}%</span></div><div className="mt-2 h-1.5 rounded-full bg-[#e8ece5] dark:bg-[#303a31]"><span className="block h-full rounded-full bg-[#78977b]" style={{ width: `${student?.completionRate ?? 0}%` }} /></div></div>
           </div>
-          <div className="border-t border-[#ecece6] px-4 py-3 text-[9px] leading-4 text-[#879084] dark:border-[#303a31]">Your rating and completion metrics are sample preview data.</div>
+          <div className="border-t border-[#ecece6] px-4 py-3 text-[9px] leading-4 text-[#879084] dark:border-[#303a31]">Rating and completion metrics are based on your completed reviews.</div>
         </SectionCard>
       </div>
 

@@ -1,6 +1,6 @@
 import { Type } from "@google/genai";
 import { z } from "zod";
-import { geminiClient, geminiEnabled, geminiModel } from "../config/aiConfig.js";
+import { aiProvider, callOllamaChat, geminiClient, geminiEnabled, geminiModel } from "../config/aiConfig.js";
 
 const clauseSchema = z.object({
   id: z.string().min(1).max(100),
@@ -236,4 +236,212 @@ export async function explainQuestionnaireFields(
     return { status: "unavailable", guidance: [], errorCode: "invalid_provider_response" };
   }
   return { status: "ready", guidance, errorCode: null };
+}
+
+function fallbackRuleBasedIntake({ message }) {
+  const extracted = {};
+  const lower = message.toLowerCase();
+
+  const freelancerMatch = message.match(/(?:my name is|i am|freelancer\s*(?:is|:))\s*([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)/i);
+  if (freelancerMatch && freelancerMatch[1]) {
+    extracted.freelancer_name = freelancerMatch[1].trim();
+  }
+
+  const clientMatch = message.match(/(?:client is|working for|company is|client\s*(?:is|:))\s*([A-Z][a-zA-Z0-9]+(?:\s+[A-Z0-9][a-zA-Z0-9.]+)*)/i);
+  if (clientMatch && clientMatch[1]) {
+    extracted.client_name = clientMatch[1].replace(/[.,]+$/, '').trim();
+  }
+
+  const feeMatch = message.match(/(?:₹|rs\.?|inr\s*)\s*([\d,]+)|([\d,]+)\s*(?:inr|rupees)/i);
+  if (feeMatch) {
+    const rawNumber = (feeMatch[1] || feeMatch[2] || '').replace(/,/g, '');
+    const num = parseInt(rawNumber, 10);
+    if (!Number.isNaN(num) && num > 0) {
+      extracted.fee_amount = num;
+    }
+  }
+
+  if (lower.includes('build') || lower.includes('design') || lower.includes('writing') || lower.includes('develop') || lower.includes('deliverable')) {
+    extracted.scope_description = message.length > 120 ? `${message.slice(0, 117)}...` : message;
+  }
+
+  if (lower.includes('nda') || lower.includes('confidential') || lower.includes('privacy')) {
+    extracted.include_nda = !lower.includes('no nda') && !lower.includes('without nda');
+  }
+
+  const daysMatch = message.match(/(\d{1,3})\s*days?(?:\s+for\s+payment|\s+net)?/i);
+  if (daysMatch && daysMatch[1]) {
+    extracted.payment_days = parseInt(daysMatch[1], 10);
+  }
+
+  if (lower.includes('start') || lower.includes('effective')) {
+    extracted.effective_date = new Date().toISOString().split('T')[0];
+  }
+
+  const standardFields = [
+    { key: 'freelancer_name', label: 'Freelancer full name' },
+    { key: 'client_name', label: 'Client / Company name' },
+    { key: 'scope_description', label: 'Scope of work & deliverables' },
+    { key: 'fee_amount', label: 'Agreed fee amount (INR)' },
+    { key: 'payment_days', label: 'Payment due timeline (e.g. 15 or 30 days)' },
+  ];
+
+  const missing = standardFields
+    .filter((f) => !extracted[f.key])
+    .map((f) => f.label);
+
+  const nextQuestion = missing.length > 0
+    ? `Could you specify the ${missing[0].toLowerCase()}?`
+    : "Great! All key details have been captured. Would you like to review and generate the agreement?";
+
+  return {
+    status: "ready",
+    reply_text: `I've noted that down! ${nextQuestion}`,
+    extracted_fields: extracted,
+    missing_fields: missing,
+    next_question: nextQuestion,
+    is_complete: missing.length === 0,
+    provider: "local_rules",
+  };
+}
+
+export async function intakeChat({ draftId, message, history = [], consent = false }) {
+  if (!consent) {
+    return {
+      status: "unavailable",
+      errorCode: "consent_required",
+      reply_text: "Please review and accept the AI consent notice before continuing.",
+    };
+  }
+
+  if (containsPersonalData(message)) {
+    return {
+      status: "unavailable",
+      errorCode: "personal_data_blocked",
+      reply_text: "Sensitive identifier (Aadhaar, PAN, or Bank account) detected. Please remove sensitive government IDs or banking details.",
+    };
+  }
+
+  const systemPrompt = `You are SaralDocs AI, a friendly and precise legal drafting assistant for Indian freelance contracts.
+Analyze the conversation to extract contract fields and ask clarifying questions for missing terms.
+Fields to extract:
+- freelancer_name (string): freelancer's full legal name
+- client_name (string): client or company name
+- fee_amount (number): total fee in INR (must be positive number, e.g. 50000)
+- scope_description (string): description of deliverables or services
+- payment_days (number): invoice payment window in days (e.g. 15, 30)
+- include_nda (boolean): true if confidentiality/NDA terms requested
+- effective_date (string): YYYY-MM-DD start date
+
+Return ONLY a JSON object in this exact schema:
+{
+  "reply_text": "friendly conversational response summarizing what was noted and asking for the next missing term",
+  "extracted_fields": { /* any fields identified so far */ },
+  "missing_fields": ["List of missing required fields among Freelancer Name, Client Name, Fee Amount, Scope, Payment Timeline"],
+  "next_question": "the single question to ask for the next missing field",
+  "is_complete": false
+}`;
+
+  const conversationMessages = [
+    { role: "system", content: systemPrompt },
+    ...history.slice(-8).map((m) => ({
+      role: m.role === "assistant" ? "assistant" : "user",
+      content: m.content || "",
+    })),
+    { role: "user", content: message },
+  ];
+
+  try {
+    const result = await callOllamaChat({
+      messages: conversationMessages,
+      format: "json",
+      temperature: 0.1,
+    });
+
+    if (result && typeof result === "object") {
+      const standardFields = [
+        { key: 'freelancer_name', label: 'Freelancer full name' },
+        { key: 'client_name', label: 'Client / Company name' },
+        { key: 'scope_description', label: 'Scope of work & deliverables' },
+        { key: 'fee_amount', label: 'Agreed fee amount (INR)' },
+        { key: 'payment_days', label: 'Payment due timeline (e.g. 15 or 30 days)' },
+      ];
+      const extracted = result.extracted_fields || {};
+      const missing = Array.isArray(result.missing_fields) && result.missing_fields.length
+        ? result.missing_fields
+        : standardFields.filter((f) => !extracted[f.key]).map((f) => f.label);
+
+      return {
+        status: "ready",
+        reply_text: result.reply_text || "I've updated your draft with those details.",
+        extracted_fields: extracted,
+        missing_fields: missing,
+        next_question: result.next_question || (missing[0] ? `What is the ${missing[0].toLowerCase()}?` : null),
+        is_complete: Boolean(result.is_complete || missing.length === 0),
+        provider: "ollama",
+      };
+    }
+  } catch (err) {
+    console.warn("Ollama intake chat call failed; using fallback parser:", err.message);
+  }
+
+  return fallbackRuleBasedIntake({ message });
+}
+
+export async function explainSingleClause({ clauseId, clauseTitle, legalText, consent = false }) {
+  if (!consent) {
+    return {
+      status: "unavailable",
+      errorCode: "consent_required",
+      error: "User consent is required before explaining clauses.",
+    };
+  }
+
+  if (containsPersonalData(clauseTitle || "") || containsPersonalData(legalText || "")) {
+    return {
+      status: "unavailable",
+      errorCode: "personal_data_blocked",
+      error: "Sensitive personal data detected.",
+    };
+  }
+
+  try {
+    const prompt = `Explain this legal contract clause in simple, plain English (2 concise paragraphs) for a non-lawyer.
+Clause title: ${clauseTitle || "Clause"}
+Clause text: ${legalText || ""}
+
+Return JSON with:
+{
+  "clauseId": "${clauseId || ""}",
+  "explanation": "concise plain language explanation of what this clause means and why it matters",
+  "keyTakeaways": ["takeaway 1", "takeaway 2"]
+}`;
+
+    const output = await callOllamaChat({
+      messages: [
+        { role: "system", content: "You are an Indian contract specialist explaining legal terms simply. Return JSON only." },
+        { role: "user", content: prompt },
+      ],
+      format: "json",
+    });
+
+    if (output && output.explanation) {
+      return {
+        status: "ready",
+        clauseId: clauseId || output.clauseId,
+        explanation: output.explanation,
+        keyTakeaways: output.keyTakeaways || [],
+        disclaimer: "AI-generated plain-language explanation only; not legal advice.",
+      };
+    }
+  } catch (err) {
+    console.warn("Ollama clause explanation failed:", err.message);
+  }
+
+  return {
+    status: "ready",
+    clauseId,
+    explanation: `This clause (${clauseTitle || "Clause"}) defines the contractual rights and obligations between the parties regarding ${clauseTitle ? clauseTitle.toLowerCase() : "the project"}. It establishes binding commitments and notice timelines under Indian contract principles.`,
+    disclaimer: "AI-generated plain-language explanation only; not legal advice.",
+  };
 }

@@ -17,17 +17,18 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
+import { toggleThemeWithTransition } from '../utils/themeTransition';
 
 const navigation = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/assistant', label: 'AI Assistant', icon: Bot },
-  { to: '/documents', label: 'My Documents', icon: Files },
+  { to: '/dashboard/client', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/dashboard/client/ai-review', label: 'AI Assistant', icon: Bot },
+  { to: '/dashboard/client/documents', label: 'My Documents', icon: Files },
   { to: '/documents/new', label: 'Create Document', icon: FilePlus2 },
   { to: '/templates', label: 'Templates', icon: FileStack },
-  { to: '/legal-review', label: 'Legal Review', icon: ShieldCheck },
-  { to: '/consultations', label: 'Consultations', icon: Scale },
-  { to: '/profile', label: 'Profile', icon: UserRound },
-  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/dashboard/client/review-requests', label: 'Review Requests', icon: ShieldCheck },
+  { to: '/dashboard/client/law-students', label: 'Find Law Students', icon: Scale },
+  { to: '/dashboard/client/profile', label: 'Profile', icon: UserRound },
+  { to: '/dashboard/client/settings', label: 'Settings', icon: Settings },
 ];
 
 export default function Sidebar() {
@@ -36,11 +37,13 @@ export default function Sidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
 
-  function toggleTheme() {
-    const next = !document.documentElement.classList.contains('dark');
-    document.documentElement.classList.toggle('dark', next);
-    localStorage.setItem('saraldocs-theme', next ? 'dark' : 'light');
-    setDarkMode(next);
+  function toggleTheme(event) {
+    toggleThemeWithTransition(event, () => {
+      const next = !document.documentElement.classList.contains('dark');
+      document.documentElement.classList.toggle('dark', next);
+      localStorage.setItem('saraldocs-theme', next ? 'dark' : 'light');
+      setDarkMode(next);
+    });
   }
 
   const closeMenu = () => setMobileOpen(false);
@@ -48,7 +51,7 @@ export default function Sidebar() {
   return (
     <>
       <header className="sticky top-0 z-40 flex h-[68px] items-center justify-between border-b border-[#e6e7df] bg-[#fbfaf7]/95 px-5 backdrop-blur md:hidden dark:border-[#303a31] dark:bg-[#171e18]/95">
-        <Link to="/dashboard" onClick={closeMenu} className="inline-flex items-center gap-2 text-sm font-semibold text-[#29332a] dark:text-[#e8ece6]">
+        <Link to="/dashboard/client" onClick={closeMenu} className="inline-flex items-center gap-2 text-sm font-semibold text-[#29332a] dark:text-[#e8ece6]">
           <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#31583b] text-white dark:bg-[#779779] dark:text-[#101a12]"><Scale size={16} /></span>
           SaralDocs
         </Link>
@@ -68,7 +71,7 @@ export default function Sidebar() {
         id="dashboard-sidebar"
         className={`${mobileOpen ? 'block' : 'hidden'} fixed inset-x-0 top-[68px] z-40 max-h-[calc(100vh-68px)] overflow-y-auto border-b border-[#e6e7df] bg-[#fbfaf7] p-4 shadow-xl md:sticky md:top-0 md:block md:h-screen md:w-[248px] md:shrink-0 md:border-b-0 md:border-r md:p-5 md:shadow-none dark:border-[#303a31] dark:bg-[#171e18]`}
       >
-        <Link to="/dashboard" onClick={closeMenu} className="mb-9 hidden items-center gap-2.5 px-2 text-sm font-semibold text-[#29332a] dark:text-[#e8ece6] md:inline-flex">
+        <Link to="/dashboard/client" onClick={closeMenu} className="mb-9 hidden items-center gap-2.5 px-2 text-sm font-semibold text-[#29332a] dark:text-[#e8ece6] md:inline-flex">
           <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#31583b] text-white dark:bg-[#779779] dark:text-[#101a12]"><Scale size={16} /></span>
           SaralDocs
         </Link>
@@ -119,7 +122,7 @@ export default function Sidebar() {
           <span className="min-w-0 flex-1 truncate text-xs font-medium text-[#465147] dark:text-[#d4dbd2]">
             {user?.fullName || user?.full_name || user?.email || 'Your account'}
           </span>
-          <button type="button" onClick={toggleTheme} className="flex h-8 w-8 items-center justify-center rounded-full text-[#778075] hover:bg-[#eff0ea] dark:text-[#aeb7ad] dark:hover:bg-[#222b23]" aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}>
+          <button type="button" onClick={toggleTheme} className="flex h-8 w-8 items-center justify-center rounded-full text-[#778075] hover:bg-[#eff0ea] active:scale-90 transition-all dark:text-[#aeb7ad] dark:hover:bg-[#222b23]" aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}>
             {darkMode ? <Sun size={15} /> : <Moon size={15} />}
           </button>
           <button type="button" onClick={logout} className="flex h-8 w-8 items-center justify-center rounded-full text-[#778075] hover:bg-[#eff0ea] hover:text-[#9b5545] dark:text-[#aeb7ad] dark:hover:bg-[#222b23]" aria-label="Sign out">

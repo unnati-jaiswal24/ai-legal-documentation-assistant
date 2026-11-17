@@ -1,5 +1,6 @@
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { z } from "zod";
+import { callOllamaChat } from "../config/aiConfig.js";
 
 const reportInputFieldSchema = z.object({
   key: z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/),
@@ -87,11 +88,55 @@ export async function generateDraftReport(
   if (!enabled) return unavailable("ai_disabled");
   const parsedInput = reportInputSchema.safeParse(input);
   if (!parsedInput.success) return unavailable("invalid_input");
-  if (!apiKey && !model) return unavailable("ai_not_configured");
+  const usingOllama = process.env.AI_PROVIDER === "ollama" && !model && !apiKey;
+  if (!apiKey && !model && !usingOllama) return unavailable("ai_not_configured");
 
   const { safeFields, redactedFieldCount } = scrubFields(parsedInput.data.fields);
   const safeTemplateTitle = redactPersonalData(parsedInput.data.templateTitle);
   const outputRedactedCount = redactedFieldCount + (safeTemplateTitle === parsedInput.data.templateTitle ? 0 : 1);
+
+  if (usingOllama) {
+    try {
+      const prompt = `Create a concise, non-binding informational report overview for the supplied agreement questionnaire:
+Template: ${safeTemplateTitle}
+Fields: ${JSON.stringify(safeFields)}
+
+Return JSON with this exact schema:
+{
+  "overview": "Short overview summarizing the agreement and its scope.",
+  "sections": [
+    { "heading": "Scope of Work", "content": "Summary of deliverables and scope." },
+    { "heading": "Payment Terms", "content": "Fee details and payment window." }
+  ]
+}`;
+
+      const output = await callOllamaChat({
+        messages: [
+          { role: "system", content: "You are a legal documentation report summarizer. Return JSON adhering strictly to the required schema." },
+          { role: "user", content: prompt },
+        ],
+        format: "json",
+      });
+
+      const parsedReport = generatedReportSchema.safeParse(output);
+      if (parsedReport.success) {
+        return {
+          status: "ready",
+          report: {
+            title: safeTemplateTitle,
+            ...parsedReport.data,
+            redactedFieldCount: outputRedactedCount,
+            disclaimer: "AI-generated informational summary only; not a legal document or legal advice. Agreement clauses must come from the reviewed template.",
+          },
+          errorCode: null,
+        };
+      }
+    } catch (error) {
+      const errorCode = errorCodeFor(error);
+      console.warn("Ollama report generation failed", { code: errorCode });
+      return unavailable(errorCode);
+    }
+  }
   const chatModel = model || new ChatGoogleGenerativeAI({
     apiKey,
     model: modelName,

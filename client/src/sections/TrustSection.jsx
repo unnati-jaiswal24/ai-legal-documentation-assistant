@@ -34,7 +34,6 @@ export default function TrustSection() {
       <div className="mx-auto max-w-7xl">
         <Reveal>
           <SectionHeading
-            badge="Built with care"
             title="Important work deserves a thoughtful process."
             description="SaralDocs helps you prepare and understand a draft. It does not replace advice from a qualified advocate."
           />

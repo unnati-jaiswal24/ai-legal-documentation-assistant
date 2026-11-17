@@ -19,7 +19,7 @@ export default function Consultations() {
 
   return (
     <div>
-      <PageHeader eyebrow="Legal support" title="Consultations" description="Follow questions associated with your agreement drafts." />
+      <PageHeader title="Consultations" description="Follow questions associated with your agreement drafts." />
       {loading ? <LoadingState label="Loading consultations…" />
         : error ? <ErrorState message={error} onRetry={reload} />
           : !items.length ? (

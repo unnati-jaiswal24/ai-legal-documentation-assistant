@@ -59,7 +59,6 @@ export default function Drafts({ documentsMode = false }) {
   return (
     <div>
       <PageHeader
-        eyebrow="Your workspace"
         title={title}
         description={documentsMode ? 'Find and continue agreements returned for your account.' : 'Find and continue the agreements you have started.'}
         actions={<Button as={Link} to={createPath}><FilePlus2 size={15} /> New agreement</Button>}

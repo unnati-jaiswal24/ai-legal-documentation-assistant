@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ClipboardCheck, Download, FileText, MessageSquare, RefreshCw, Sparkles } from 'lucide-react';
 import { versions as fetchVersions } from '../api/drafts';
+import { API } from '../api/client';
 import Card from '../components/Card';
 import LimitationsNotice from '../components/LimitationsNotice';
 import PageHeader from '../components/PageHeader';
@@ -49,7 +50,6 @@ export default function Documents() {
     <div>
       <StepBar id={id} active="documents" />
       <PageHeader
-        eyebrow="Your agreement"
         title="Generated versions"
         description="Review available exports and finish the agreement checklist before sharing."
         actions={
@@ -109,7 +109,9 @@ export default function Documents() {
                 <ul className="divide-y divide-[#ecece6] dark:divide-[#303a31]">
                   {items.map((version) => {
                     const versionNo = version.versionNo ?? version.version_no;
-                    const fileUrl = version.fileUrl || version.file_url;
+                    const rawFileUrl = version.fileUrl || version.file_url;
+                    const apiBase = API.replace(/\/api\/?$/, '');
+                    const fileUrl = rawFileUrl && rawFileUrl.startsWith('/') ? `${apiBase}${rawFileUrl}` : rawFileUrl;
                     const generatedAt = version.generatedAt || version.generated_at;
                     const format = version.format || 'document';
                     return (

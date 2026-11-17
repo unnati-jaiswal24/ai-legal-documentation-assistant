@@ -226,7 +226,6 @@ export default function FillQuestions() {
     <div>
       <StepBar id={id} active="fill" />
       <PageHeader
-        eyebrow={templateTitle}
         title="Tell us about the work."
         description="Your answers fill the fields connected to this template. You can come back and edit them later."
         actions={

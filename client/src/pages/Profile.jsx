@@ -49,7 +49,7 @@ export default function Profile() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader eyebrow="Account" title="Profile" description="Manage the account details associated with your SaralDocs workspace." />
+      <PageHeader title="Profile" description="Manage the account details associated with your SaralDocs workspace." />
       {error && <div className="mb-5"><ErrorState message={error} /></div>}
       <Card className="overflow-hidden">
         <div className="flex items-center gap-3 border-b border-[#ecece6] px-5 py-4 dark:border-[#303a31] sm:px-7">

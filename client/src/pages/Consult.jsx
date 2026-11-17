@@ -41,7 +41,7 @@ export default function Consult() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader eyebrow="Draft · consultation" title="Ask about your agreement." description="Send a question related to this draft. Availability and status are provided by the service." />
+      <PageHeader title="Ask about your agreement." description="Send a question related to this draft. Availability and status are provided by the service." />
       <Link to={`/drafts/${id}/preview`} className="mb-5 inline-flex items-center gap-2 text-xs font-semibold text-[#55775d] hover:underline dark:text-[#a9c5a9]"><ArrowLeft size={14} /> Return to agreement preview</Link>
       {submitted ? (
         <Card className="p-6 sm:p-8">

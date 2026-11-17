@@ -1,5 +1,6 @@
 import { lazy, Suspense, useLayoutEffect } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext';
 import DashboardLayout from '../layouts/DashboardLayout';
 import PublicLayout from '../layouts/PublicLayout';
 import ProtectedRoute from '../components/ProtectedRoute';
@@ -7,8 +8,7 @@ import SaralDocsHero from '../components/SaralDocsHero';
 import { LoadingState } from '../components/StatePanel';
 
 const Home = lazy(() => import('../pages/Home'));
-const Login = lazy(() => import('../pages/Login'));
-const Signup = lazy(() => import('../pages/Signup'));
+const Auth = lazy(() => import('../pages/Auth'));
 const Dashboard = lazy(() => import('../pages/Dashboard'));
 const Drafts = lazy(() => import('../pages/Drafts'));
 const NewDraft = lazy(() => import('../pages/NewDraft'));
@@ -33,6 +33,14 @@ function PageFallback() {
   return <main className="workspace-main"><div className="workspace-content"><LoadingState label="Opening page…" /></div></main>;
 }
 
+function DashboardRedirect() {
+  const { user } = useAuth();
+  const role = user?.role?.toLowerCase();
+  if (role === 'admin') return <Navigate to="/dashboard/admin" replace />;
+  if (role === 'law_student' || role === 'student') return <Navigate to="/dashboard/student" replace />;
+  return <Navigate to="/dashboard/client" replace />;
+}
+
 export default function AppRoutes() {
   const location = useLocation();
 
@@ -47,16 +55,18 @@ export default function AppRoutes() {
         <Routes>
           <Route element={<PublicLayout />}>
             <Route index element={<Home />} />
-            <Route path="login" element={<Login />} />
-            <Route path="signup" element={<Signup />} />
+            {/* Unified auth page — handles both sign-up and sign-in tabs */}
+            <Route path="auth" element={<Auth />} />
+            <Route path="login" element={<Auth />} />
+            <Route path="signup" element={<Auth />} />
             <Route path="limitations" element={<Limitations />} />
           </Route>
 
           <Route element={<ProtectedRoute />}>
             <Route element={<DashboardLayout />}>
-              <Route path="dashboard" element={<Dashboard />} />
-              <Route path="assistant" element={<AssistantUnavailable />} />
-              <Route path="documents" element={<Drafts documentsMode />} />
+              <Route path="dashboard" element={<DashboardRedirect />} />
+              <Route path="assistant" element={<Navigate to="/dashboard/client/ai-review" replace />} />
+              <Route path="documents" element={<Navigate to="/dashboard/client/documents" replace />} />
               <Route path="documents/new" element={<NewDraft />} />
               <Route path="documents/:id" element={<DocumentDetails />} />
               <Route path="documents/:id/edit" element={<FillQuestions />} />
@@ -65,8 +75,8 @@ export default function AppRoutes() {
               <Route path="documents/:id/preview" element={<Preview />} />
               <Route path="documents/:id/versions" element={<Documents />} />
               <Route path="templates" element={<NewDraft />} />
-              <Route path="legal-review" element={<LegalReview />} />
-              <Route path="drafts" element={<Drafts />} />
+              <Route path="legal-review" element={<Navigate to="/dashboard/client/review-requests" replace />} />
+              <Route path="drafts" element={<Navigate to="/dashboard/client/documents" replace />} />
               <Route path="drafts/new" element={<NewDraft />} />
               <Route path="drafts/:id/fill" element={<FillQuestions />} />
               <Route path="drafts/:id/intake" element={<FillQuestions />} />
@@ -74,9 +84,9 @@ export default function AppRoutes() {
               <Route path="drafts/:id/preview" element={<Preview />} />
               <Route path="drafts/:id/documents" element={<Documents />} />
               <Route path="drafts/:id/consult" element={<Consult />} />
-              <Route path="consultations" element={<Consultations />} />
-              <Route path="profile" element={<Profile />} />
-              <Route path="settings" element={<Settings />} />
+              <Route path="consultations" element={<Navigate to="/dashboard/client/law-students" replace />} />
+              <Route path="profile" element={<Navigate to="/dashboard/client/profile" replace />} />
+              <Route path="settings" element={<Navigate to="/dashboard/client/settings" replace />} />
             </Route>
           </Route>
 

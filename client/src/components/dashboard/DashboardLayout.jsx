@@ -1,40 +1,49 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Outlet, Navigate, useParams } from 'react-router-dom';
+import { useAuth } from '../../auth/AuthContext';
 import { dashboardMockStore } from '../../data/dashboardMockStore';
 import { listNotifications } from '../../services/userService';
 import DashboardNavbar from './DashboardNavbar';
 import DashboardSidebar from './DashboardSidebar';
 import { rolePresentation } from './dashboardNavigation';
 
-const demoAccountIds = {
-  client: 'user-client-1',
-  student: 'user-student-1',
-  admin: 'user-admin-1',
-};
-
 export default function DashboardLayout() {
   const { role } = useParams();
+  const { user: authUser } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
 
   const activeRole = ['client', 'student', 'admin'].includes(role) ? role : null;
-  const demoUserId = activeRole ? demoAccountIds[activeRole] : null;
-  const demoUser = dashboardMockStore.users.find((item) => item.id === demoUserId);
-  const person = useMemo(() => ({
-    id: demoUser?.id || 'demo-user',
-    fullName: demoUser?.fullName || 'SaralDocs member',
-    email: demoUser?.email || 'member@example.in',
-  }), [demoUser]);
+
+  // Resolve person: prefer the real logged-in user, fall back to mock data
+  const person = useMemo(() => {
+    if (authUser) {
+      return {
+        id: authUser.id,
+        fullName: authUser.fullName || authUser.email?.split('@')[0] || 'SaralDocs member',
+        email: authUser.email || '',
+        role: authUser.role || 'CLIENT',
+      };
+    }
+    // Demo fallback keyed by URL role
+    const demoIds = { client: 'user-client-1', student: 'user-student-1', admin: 'user-admin-1' };
+    const demoUser = dashboardMockStore.users.find((u) => u.id === demoIds[activeRole]);
+    return {
+      id: demoUser?.id || 'demo-user',
+      fullName: demoUser?.fullName || 'SaralDocs member',
+      email: demoUser?.email || 'member@example.in',
+    };
+  }, [authUser, activeRole]);
 
   useEffect(() => {
-    if (!demoUserId) return;
+    if (!person.id) return;
     let active = true;
-    listNotifications(demoUserId).then((items) => {
+    listNotifications(person.id).then((items) => {
       if (active) setNotifications(items);
     });
     return () => { active = false; };
-  }, [demoUserId]);
+  }, [person.id]);
 
   if (!activeRole) return <Navigate to="/dashboard/client" replace />;
   const presentation = rolePresentation[activeRole];
@@ -44,7 +53,7 @@ export default function DashboardLayout() {
       <DashboardSidebar
         role={activeRole}
         collapsed={collapsed}
-        onToggle={() => setCollapsed((value) => !value)}
+        onToggle={() => setCollapsed((v) => !v)}
         mobileOpen={mobileOpen}
         onClose={() => setMobileOpen(false)}
       />

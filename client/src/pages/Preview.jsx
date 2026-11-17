@@ -70,20 +70,32 @@ export default function Preview() {
   };
 
   async function generate() {
-    if (!reportConsent) return;
     setGenerating(true);
     setGenerateError('');
     try {
-      const reportInput = {
-        templateTitle: preview.draft?.template?.title || 'Freelance service agreement',
-        fields: reportFields(preview.draft),
-      };
-      const result = await generateDraftReport(reportInput);
+      // 1. Generate version in database
+      await api.generate(id);
+
+      // 2. If user consented to AI report, also generate AI summary
+      let reportData = null;
+      if (reportConsent) {
+        try {
+          const reportInput = {
+            templateTitle: preview.draft?.template?.title || 'Freelance service agreement',
+            fields: reportFields(preview.draft),
+          };
+          const result = await generateDraftReport(reportInput);
+          reportData = { ...result.report, fields: reportInput.fields };
+        } catch {
+          // AI report is optional informational bonus
+        }
+      }
+
       navigate(`/drafts/${id}/documents`, {
-        state: { report: { ...result.report, fields: reportInput.fields } },
+        state: { report: reportData },
       });
     } catch (requestError) {
-      setGenerateError(requestError.message || 'The report could not be generated.');
+      setGenerateError(requestError.message || 'The agreement could not be generated.');
     } finally {
       setGenerating(false);
     }
@@ -113,14 +125,13 @@ export default function Preview() {
 
       <StepBar id={id} active="preview" />
       <PageHeader
-        eyebrow="Agreement preview"
         title="Read through the clauses."
         description="Review the wording and available source details returned for this draft’s template."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <AiStatusIndicator />
-            <Button onClick={generate} disabled={generating || !reportConsent}>
-              <Download size={14} /> {generating ? 'Preparing…' : 'Generate report'}
+            <Button onClick={generate} disabled={generating}>
+              <Download size={14} /> {generating ? 'Generating…' : 'Generate agreement'}
             </Button>
           </div>
         }

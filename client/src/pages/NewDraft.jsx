@@ -17,7 +17,6 @@ function TemplateCard({ template, onCreate, disabled }) {
     <Card className="card-hover flex h-full flex-col p-5 hover:-translate-y-0.5 hover:border-[#cbd7c9] hover:shadow-[0_20px_48px_-34px_rgba(41,63,43,0.4)] sm:p-6">
       <div className="flex items-start justify-between gap-4">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eff3ed] text-[#58765b] dark:bg-[#29352b] dark:text-[#b4c8b1]"><FileText size={18} /></span>
-        <span className="rounded-full bg-[#eff3ed] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#55775d] dark:bg-[#29352b] dark:text-[#b4c8b1]">Template</span>
       </div>
       <h2 className="mt-5 text-sm font-semibold text-[#354136] dark:text-[#e0e6df]">{template.title}</h2>
       {template.description && <p className="mt-2 text-xs leading-5 text-[#747c73] dark:text-[#adb6ab]">{template.description}</p>}
@@ -49,7 +48,9 @@ export default function NewDraft() {
     setCreatingId(templateId);
     setCreateError('');
     try {
-      const response = await api.createDraft({ templateId });
+      // Find the full template object so the mock fallback can store rich title/typeName data
+      const fullTemplate = (templatesList || []).find((t) => t.id === templateId) || null;
+      const response = await api.createDraft({ templateId, template: fullTemplate });
       const draft = response.draft || response;
       const documentPath = pathname.startsWith('/drafts') ? '/drafts' : '/documents';
       navigate(`${documentPath}/${draft.id}/${documentPath === '/drafts' ? 'fill' : 'questions'}`);
@@ -58,7 +59,7 @@ export default function NewDraft() {
     } finally {
       setCreatingId(null);
     }
-  }, [pathname, navigate]);
+  }, [pathname, navigate, templatesList]);
 
   useEffect(() => {
     const params = new URLSearchParams(search);
@@ -72,7 +73,6 @@ export default function NewDraft() {
   return (
     <div>
       <PageHeader
-        eyebrow={pathname === '/templates' ? 'Templates' : 'New agreement'}
         title="Start with a template."
         description="Choose an active template returned by the service to create a draft. The template’s fields and clauses will guide the next steps."
       />

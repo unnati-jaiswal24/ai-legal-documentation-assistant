@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, Moon, Scale, Sun, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { useAuth } from '../auth/AuthContext';
+import { smoothScrollTo } from '../hooks/useStartAgreement';
 
 const navigation = [
   ['#demo', 'Product'],
@@ -13,6 +15,7 @@ const navigation = [
 ];
 
 export default function Navbar({ darkMode, toggleDarkMode }) {
+  const { user } = useAuth();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [hoveredLink, setHoveredLink] = useState(null);
@@ -20,6 +23,18 @@ export default function Navbar({ darkMode, toggleDarkMode }) {
   const sectionHref = (href) => pathname === '/' ? href : `/${href}`;
 
   const closeMenu = () => setMenuOpen(false);
+
+  const handleGetStarted = (e) => {
+    if (!user) {
+      const scrolled = smoothScrollTo('auth');
+      if (scrolled) {
+        e.preventDefault();
+      }
+    }
+  };
+
+  const dashboardPath = user?.role === 'ADMIN' ? '/dashboard/admin' : user?.role === 'LAW_STUDENT' ? '/dashboard/student' : '/dashboard/client';
+  const ctaDestination = user ? dashboardPath : '/#auth';
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#e7e7df]/80 bg-[#faf9f6]/90 backdrop-blur-xl dark:border-[#303a31]/80 dark:bg-[#101410]/90">
@@ -66,16 +81,11 @@ export default function Navbar({ darkMode, toggleDarkMode }) {
             {darkMode ? <Sun size={17} /> : <Moon size={17} />}
           </button>
           <Link
-            to="/login"
-            className="text-xs font-medium text-[#596459] transition-colors hover:text-[#31583b] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#55775d] dark:text-[#c3ccc2] dark:hover:text-[#e0e9df]"
-          >
-            Sign in
-          </Link>
-          <Link
-            to="/signup"
+            to={ctaDestination}
+            onClick={handleGetStarted}
             className="inline-flex min-h-10 items-center justify-center rounded-full bg-[#31583b] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#284b32] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#31583b] dark:bg-[#779779] dark:text-[#101a12] dark:hover:bg-[#8eaa8f]"
           >
-            Get started
+            {user ? 'Dashboard' : 'Get started'}
           </Link>
         </div>
 
@@ -123,20 +133,16 @@ export default function Navbar({ darkMode, toggleDarkMode }) {
                 {label}
               </a>
             ))}
-            <div className="mt-4 flex gap-3">
+            <div className="mt-4">
               <Link
-                to="/login"
-                onClick={closeMenu}
-                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full border border-[#dfe2d9] text-sm font-medium text-[#465147] focus-visible:outline-2 focus-visible:outline-[#55775d] dark:border-[#39443a] dark:text-[#d4dbd2]"
+                to={ctaDestination}
+                onClick={(e) => {
+                  closeMenu();
+                  handleGetStarted(e);
+                }}
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-[#31583b] text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#31583b] dark:bg-[#779779] dark:text-[#101a12]"
               >
-                Sign in
-              </Link>
-              <Link
-                to="/signup"
-                onClick={closeMenu}
-                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-[#31583b] text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#31583b] dark:bg-[#779779] dark:text-[#101a12]"
-              >
-                Get started
+                {user ? 'Dashboard' : 'Get started'}
               </Link>
             </div>
           </div>

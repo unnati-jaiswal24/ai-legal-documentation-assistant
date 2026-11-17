@@ -4,17 +4,20 @@ import { motion, useReducedMotion } from 'framer-motion';
 import Footer from '../components/Footer';
 import Navbar from '../components/Navbar';
 import { useLocation } from 'react-router-dom';
+import { toggleThemeWithTransition } from '../utils/themeTransition';
 
 export default function PublicLayout() {
   const location = useLocation();
   const reduceMotion = useReducedMotion();
   const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
 
-  function toggleDarkMode() {
-    const next = !document.documentElement.classList.contains('dark');
-    document.documentElement.classList.toggle('dark', next);
-    localStorage.setItem('saraldocs-theme', next ? 'dark' : 'light');
-    setDarkMode(next);
+  function toggleDarkMode(event) {
+    toggleThemeWithTransition(event, () => {
+      const next = !document.documentElement.classList.contains('dark');
+      document.documentElement.classList.toggle('dark', next);
+      localStorage.setItem('saraldocs-theme', next ? 'dark' : 'light');
+      setDarkMode(next);
+    });
   }
 
   return (

@@ -34,7 +34,6 @@ export default function DocumentDetails() {
   return (
     <div>
       <PageHeader
-        eyebrow="Document details"
         title={title}
         description={`Document ID · ${draft.id}`}
         actions={

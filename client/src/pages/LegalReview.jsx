@@ -41,7 +41,6 @@ export default function LegalReview() {
   return (
     <div>
       <PageHeader
-        eyebrow="Document workspace"
         title="Review your draft."
         description="Continue to the available required-field checklist for one of your saved agreements."
       />

@@ -8,7 +8,6 @@ export default function Settings() {
   return (
     <div>
       <PageHeader
-        eyebrow="Workspace"
         title="Settings"
         description="Manage account preferences and application options."
       />

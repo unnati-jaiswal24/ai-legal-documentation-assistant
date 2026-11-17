@@ -56,7 +56,6 @@ export default function Review() {
     <div>
       <StepBar id={id} active="review" />
       <PageHeader
-        eyebrow={template.title || 'Freelance service agreement'}
         title="Review your details."
         description="Check the answers attached to this draft, then ask the existing validation service to check required fields and consistency."
       />

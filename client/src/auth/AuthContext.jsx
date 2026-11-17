@@ -25,15 +25,15 @@ export function AuthProvider({ children }) {
   });
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (!token || token === 'mock-token') return;
-
     let active = true;
     auth.me()
       .then((response) => {
-        if (active) setUser(response.user || response);
+        if (active && (response.user || response?.id)) {
+          setUser(response.user || response);
+        }
       })
       .catch(() => {
+        if (localStorage.getItem('token') === 'mock-token') return;
         localStorage.removeItem('token');
         localStorage.removeItem('mock-user');
       })
@@ -62,7 +62,12 @@ export function AuthProvider({ children }) {
     return response.user;
   }
 
-  function logout() {
+  async function logout() {
+    try {
+      await auth.logout();
+    } catch {
+      // ignore network errors on logout
+    }
     localStorage.removeItem('token');
     localStorage.removeItem('mock-user');
     setUser(null);

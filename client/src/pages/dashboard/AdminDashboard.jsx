@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { Activity, Check, Clock3, FileText, GraduationCap, ShieldCheck, Users } from 'lucide-react';
+import { Activity, Check, Clock3, FileText, GraduationCap, ShieldCheck, UserPlus, Users } from 'lucide-react';
 import AnalyticsChart, { DonutChart } from '../../components/dashboard/AnalyticsChart';
 import DashboardHeader from '../../components/dashboard/DashboardHeader';
 import DataTable from '../../components/dashboard/DataTable';
@@ -8,7 +8,7 @@ import SectionCard from '../../components/dashboard/SectionCard';
 import StatCard from '../../components/dashboard/StatCard';
 import StatusBadge from '../../components/dashboard/StatusBadge';
 import useDashboardData from '../../hooks/useDashboardData';
-import { updateStudentProfile } from '../../services/studentService';
+import { onboardStudent, updateStudentProfile } from '../../services/studentService';
 import { formatDashboardDate, titleCase } from '../../utils/dashboardFormatters';
 
 const rangeOptions = [
@@ -25,10 +25,122 @@ const managementTabs = [
   { id: 'reviews', label: 'Review requests' },
 ];
 
+function OnboardStudentCard({ universities = [], expertiseAreas = [], onCompleted, onCancel }) {
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('student123');
+  const [universityId, setUniversityId] = useState(universities[0]?.id || 'university-nlsiu');
+  const [degree, setDegree] = useState('B.A. LL.B. (Hons.)');
+  const [academicYear, setAcademicYear] = useState('3');
+  const [selectedExpertise, setSelectedExpertise] = useState(['expertise-contracts']);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  function toggleExpertise(id) {
+    setSelectedExpertise((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      await onboardStudent({
+        fullName,
+        email,
+        password,
+        universityId,
+        degree,
+        academicYear,
+        expertiseIds: selectedExpertise,
+        verificationStatus: 'verified',
+      });
+      onCompleted?.();
+    } catch (err) {
+      setError(err.message || 'Failed to onboard student.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="mb-5 rounded-2xl border border-[#d9e7d8] bg-[#f7faf6] p-5 dark:border-[#303a31] dark:bg-[#1f2820]">
+      <div className="flex items-center justify-between border-b border-[#e2ece0] pb-3 dark:border-[#2f3d31]">
+        <div>
+          <h3 className="text-xs font-semibold text-[#29332a] dark:text-[#e8ece6]">Onboard new law student</h3>
+          <p className="mt-0.5 text-[9px] text-[#747c73] dark:text-[#aab3a9]">Create reviewer credentials and profile for academic contract review.</p>
+        </div>
+        {onCancel && (
+          <button type="button" onClick={onCancel} className="text-[10px] font-semibold text-[#6d776c] hover:underline">
+            Cancel
+          </button>
+        )}
+      </div>
+
+      {error && <p className="mt-3 text-[10px] text-[#9a5648]">{error}</p>}
+
+      <form onSubmit={handleSubmit} className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+        <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">
+          Full Name
+          <input required type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Student full name" className="form-control mt-1 text-[11px]" />
+        </label>
+        <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">
+          Email address
+          <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="student@lawschool.edu.in" className="form-control mt-1 text-[11px]" />
+        </label>
+        <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">
+          Initial Password
+          <input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Temporary login password" className="form-control mt-1 text-[11px]" />
+        </label>
+        <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">
+          University
+          <select value={universityId} onChange={(e) => setUniversityId(e.target.value)} className="form-control mt-1 text-[11px]">
+            {universities.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+          </select>
+        </label>
+        <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">
+          Degree
+          <input required type="text" value={degree} onChange={(e) => setDegree(e.target.value)} placeholder="e.g. B.A. LL.B. (Hons.)" className="form-control mt-1 text-[11px]" />
+        </label>
+        <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">
+          Academic Year
+          <select value={academicYear} onChange={(e) => setAcademicYear(e.target.value)} className="form-control mt-1 text-[11px]">
+            {[1, 2, 3, 4, 5].map((y) => <option key={y} value={y}>Year {y}</option>)}
+          </select>
+        </label>
+        <div className="sm:col-span-2 md:col-span-3">
+          <p className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">Expertise Areas</p>
+          <div className="mt-1.5 flex flex-wrap gap-3">
+            {expertiseAreas.map((area) => (
+              <label key={area.id} className="flex cursor-pointer items-center gap-1.5 text-[10px] text-[#465147] dark:text-[#d4dbd2]">
+                <input
+                  type="checkbox"
+                  checked={selectedExpertise.includes(area.id)}
+                  onChange={() => toggleExpertise(area.id)}
+                  className="rounded accent-[#31583b]"
+                />
+                {area.name}
+              </label>
+            ))}
+          </div>
+        </div>
+        <div className="flex justify-end gap-2 pt-2 sm:col-span-2 md:col-span-3">
+          <button type="submit" disabled={saving} className="rounded-full bg-[#31583b] px-4 py-2 text-[10px] font-semibold text-white hover:bg-[#284b32] disabled:opacity-50">
+            {saving ? 'Onboarding…' : 'Complete Onboarding'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 export default function AdminDashboard() {
   const { person } = useOutletContext();
   const [range, setRange] = useState('6m');
   const [activeTab, setActiveTab] = useState('users');
+  const [showOnboard, setShowOnboard] = useState(false);
   const [message, setMessage] = useState('');
   const { data, reload } = useDashboardData({ analyticsRange: range });
   const summary = data?.analytics.summary;
@@ -55,7 +167,7 @@ export default function AdminDashboard() {
     setMessage('');
     try {
       await updateStudentProfile(studentId, { verificationStatus: 'verified' });
-      setMessage('Student marked verified in this mock preview.');
+      setMessage('Student marked verified.');
       await reload();
     } catch (error) {
       setMessage(error.message);
@@ -94,11 +206,34 @@ export default function AdminDashboard() {
   return (
     <div>
       <DashboardHeader
-        eyebrow="Platform administration"
         title={`Good morning, ${person.fullName.split(' ')[0]}.`}
         description="A real-time style overview of community growth, document activity, reviewer health, and platform operations."
-        actions={userRange}
+        actions={
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowOnboard((v) => !v)}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-[#31583b] px-3 text-[10px] font-semibold text-white hover:bg-[#284b32] dark:bg-[#779779] dark:text-[#101a12]"
+            >
+              <UserPlus size={13} /> {showOnboard ? 'Close' : 'Onboard law student'}
+            </button>
+            {userRange}
+          </div>
+        }
       />
+
+      {showOnboard && (
+        <OnboardStudentCard
+          universities={data?.universities || []}
+          expertiseAreas={data?.expertiseAreas || []}
+          onCompleted={async () => {
+            setShowOnboard(false);
+            setMessage('Law student onboarded successfully. They can now log in and accept review requests.');
+            await reload();
+          }}
+          onCancel={() => setShowOnboard(false)}
+        />
+      )}
 
       <section aria-label="Platform statistics" className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard label="Total users" value={summary?.totalUsers.toLocaleString('en-IN') ?? '—'} icon={Users} trend={`+${summary?.periodGrowth ?? 0}%`} helper="vs. previous period" />
@@ -214,7 +349,6 @@ export default function AdminDashboard() {
         {activeTab === 'documents' && <DataTable columns={documentColumns} rows={sortedDocuments} searchPlaceholder="Search recent documents" pageSize={6} filterOptions={[{ value: 'draft', label: 'Draft' }, { value: 'in_review', label: 'In review' }, { value: 'completed', label: 'Completed' }]} />}
         {activeTab === 'reviews' && <DataTable columns={requestColumns} rows={sortedRequests} searchPlaceholder="Search review requests" pageSize={6} filterOptions={[{ value: 'pending', label: 'Pending' }, { value: 'accepted', label: 'Accepted' }, { value: 'completed', label: 'Completed' }, { value: 'rejected', label: 'Rejected' }]} />}
       </SectionCard>
-      <p className="mt-4 text-[9px] leading-4 text-[#92998f]">All analytics and management records shown here are frontend mock data for interface preview only.</p>
     </div>
   );
 }
