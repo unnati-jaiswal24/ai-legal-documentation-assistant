@@ -93,3 +93,12 @@ Owned intake/explanation APIs use server-selected template context. Intake propo
 require UI confirmation and a normal save. The additive AiRun table records metadata
 without raw conversations or generated outputs. Existing legal snapshots/rules and
 manual generation remain independent. See [AI subsystem](ai-subsystem.md).
+
+## Step 6 durable field provenance
+
+AiFieldSuggestion persists typed, owned pending proposals and short evidence quotes
+under consent v3. DraftFieldValue now carries source, server confirmation time,
+revision and applied proposal reference. Owned transactional confirmation saves one
+exact proposal; stale revisions, provenance injection and unconfirmed generation
+are rejected. New document snapshots retain accepted field provenance, while old
+JSON/hashes remain unchanged. See [field provenance](field-provenance.md).

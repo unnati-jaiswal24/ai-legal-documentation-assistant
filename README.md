@@ -28,6 +28,9 @@ Phase 4: [deterministic template rules](docs/template-rules.md) and
 
 Step 5: [bounded AI subsystem](docs/ai-subsystem.md) and
 [delivery report](docs/phase-5-report.md).
+
+Step 6: [durable field confirmation and provenance](docs/field-provenance.md) and
+[delivery report](docs/phase-6-report.md).
 `/admin/templates` and the verified-expert review queue at `/legal-review/studio`.
 
 [Overview](#-overview) · [Features](#-key-features) · [Architecture](#-architecture) · [Roadmap](#-interactive-project-roadmap) · [Security](#-privacy--security)

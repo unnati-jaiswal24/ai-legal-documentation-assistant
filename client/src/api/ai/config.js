@@ -32,7 +32,7 @@ export function isMockMode() {
 /**
  * Storage key for AI user consent
  */
-export const AI_CONSENT_STORAGE_KEY = 'saraldocs_ai_consent_v2';
+export const AI_CONSENT_STORAGE_KEY = 'saraldocs_ai_consent_v3';
 
 /**
  * Check if the user has given consent for AI features.
@@ -74,3 +74,5 @@ export function getAiConfigStatus() {
   }
   return 'configured';
 }
+
+export const AI_CONSENT_VERSION = 'ai-consent:v3';

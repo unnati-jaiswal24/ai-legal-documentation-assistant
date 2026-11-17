@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma, audit } from "../lib/db.js";
+import { saveDraftAnswers,listFieldSuggestions,decideFieldSuggestion,serializeAnswer,serializeSuggestion } from '../services/fieldProvenanceService.js';
 import { requireAuth } from "../middlewares/authMiddleware.js";
 import { draftAnswers, evaluateTemplateRules } from "../services/templateRuleEngine.js";
 import { assembleAgreement } from "../services/templateEngine.js";
@@ -10,15 +11,6 @@ import { generateDocumentVersion, getDocumentVersionSnapshot, renderSnapshotPdf 
 const createDraftSchema = z.object({
   templateId: z.coerce.number().int().positive(),
   languageCode: z.string().optional(),
-});
-
-const saveValuesSchema = z.object({
-  values: z.array(
-    z.object({
-      fieldId: z.coerce.number().int().positive(),
-      value: z.union([z.string(), z.number(), z.boolean()]),
-    })
-  ),
 });
 
 const saveClausesSchema = z.object({
@@ -181,7 +173,8 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
               },
             },
           },
-          fieldValues: true,
+          fieldValues: { include: { suggestion: true } },
+          fieldSuggestions: { where: { status: "PENDING" }, orderBy: { createdAt: "asc" }, include: { field: true } },
           draftClauses: true,
         },
       });
@@ -215,10 +208,8 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
           clauses: draft.template.clauses.map(c => ({ clauseId: c.clauseId, clauseCode: c.clause.clauseCode, isOptional: c.isOptional,
             title: (c.clauseVersion?.texts.find(t => t.languageCode === draft.languageCode) || c.clauseVersion?.texts.find(t => t.languageCode === 'en'))?.title || c.clause.clauseCode })),
         },
-        values: draft.fieldValues.map((fv) => ({
-          fieldId: fv.fieldId,
-          value: fv.value,
-        })),
+        values: draft.fieldValues.map(serializeAnswer),
+        fieldSuggestions: draft.fieldSuggestions.map(s=>serializeSuggestion(s,s.field,draft.fieldValues.find(v=>v.fieldId===s.fieldId))),
         ruleEvaluation: evaluateTemplateRules(draft.template, draftAnswers(draft)),
         clauses: draft.draftClauses.map((dc) => ({
           clauseId: dc.clauseId,
@@ -232,60 +223,14 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
     }
   });
 
-  // PUT /api/drafts/:id/values
-  router.put("/:id/values", async (req, res) => {
-    const parse = saveValuesSchema.safeParse(req.body);
-    if (!parse.success) {
-      return res.status(400).json({ error: parse.error.issues[0]?.message || "Invalid values format" });
-    }
-
-    try {
-      const draft = await db.draft.findFirst({
-        where: { draftId: req.params.id, userId: req.user.id },
-      });
-
-      if (!draft) {
-        return res.status(404).json({ error: "Draft not found." });
-      }
-
-      const fieldIds = parse.data.values.map((v) => v.fieldId);
-      if (new Set(fieldIds).size !== fieldIds.length || await db.templateField.count({ where: { templateId: draft.templateId, fieldId: { in: fieldIds } } }) !== fieldIds.length) {
-        return res.status(400).json({ error: "Values must refer to unique fields in this draft template." });
-      }
-      // Upsert each field value inside a transaction
-      await db.$transaction(
-        parse.data.values.map((item) =>
-          db.draftFieldValue.upsert({
-            where: {
-              draftId_fieldId: {
-                draftId: draft.draftId,
-                fieldId: item.fieldId,
-              },
-            },
-            update: {
-              value: String(item.value),
-            },
-            create: {
-              draftId: draft.draftId,
-              fieldId: item.fieldId,
-              value: String(item.value),
-            },
-          })
-        )
-      );
-
-      // Touch updated_at
-      await db.draft.update({
-        where: { draftId: draft.draftId },
-        data: { updatedAt: new Date() },
-      });
-
-      return res.json({ values: parse.data.values });
-    } catch (err) {
-      console.error("Save draft values error:", err);
-      return res.status(500).json({ error: err.message || "Failed to save answers." });
-    }
-  });
+  const fieldEndpoint=fn=>async(req,res)=>{
+    try {res.setHeader('Cache-Control','private, no-store');return res.json(await fn(req));}
+    catch(e){return res.status(e.status||500).json({error:e.status?e.message:'The answer or suggestion could not be saved.',code:e.code&&e.status?e.code:'field_operation_failed'});}
+  };
+  router.put('/:id/values',fieldEndpoint(req=>saveDraftAnswers(req.params.id,req.user.id,req.body,{db})));
+  router.get('/:id/field-suggestions',fieldEndpoint(req=>listFieldSuggestions(req.params.id,req.user.id,{db})));
+  router.post('/:id/field-suggestions/:suggestionId/confirm',fieldEndpoint(req=>decideFieldSuggestion(req.params.id,req.params.suggestionId,req.user.id,'CONFIRM',req.body,{db})));
+  router.post('/:id/field-suggestions/:suggestionId/dismiss',fieldEndpoint(req=>decideFieldSuggestion(req.params.id,req.params.suggestionId,req.user.id,'DISMISS',req.body,{db})));
 
   // PUT /api/drafts/:id/clauses
   router.put("/:id/clauses", async (req, res) => {

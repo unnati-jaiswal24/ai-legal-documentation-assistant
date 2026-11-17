@@ -139,3 +139,13 @@ reviewed clause text and frozen sources, not interpolated/custom content. AiRun
 records metadata without raw prompts/outputs. No AI response can approve a template,
 change a rule result or bypass the transactional generation gate. Persistent field
 provenance is the next delivery; see [AI subsystem](ai-subsystem.md).
+
+## Step 6 durable answer confirmation
+
+Pending AI suggestions are separate owned records and never overwrite accepted
+answers. Confirmation atomically saves the exact value as USER_CONFIRMED_AI with a
+server timestamp/receipt and required audit. Manual edits become USER; unchanged
+saves preserve provenance. Revisions prevent stale confirmation or multi-field save
+from overwriting a changed answer. Generation excludes unconfirmed values and
+requires valid AI receipts; snapshots add optional frozen fieldProvenance. Old
+snapshots remain independent. See [field provenance](field-provenance.md).

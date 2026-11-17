@@ -1,9 +1,10 @@
+import AnswerProvenance from '../components/AnswerProvenance';
 import AiFieldSuggestions from '../components/ai/AiFieldSuggestions';
 import { useCallback, useMemo, useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Save, Sparkles } from 'lucide-react';
 import { getQuestionnaireHelp } from '../api/ai';
-import { draft as fetchDraft, saveValues } from '../api/drafts';
+import { draft as fetchDraft, saveValues, confirmFieldSuggestion, dismissFieldSuggestion } from '../api/drafts';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import FieldInput from '../components/FieldInput';
@@ -17,11 +18,6 @@ import useAsyncData from '../hooks/useAsyncData';
 
 function unwrapDraft(response) {
   return response.draft || response;
-}
-
-function valuesByFieldId(draft) {
-  const values = draft.values || draft.fieldValues || draft.field_values || [];
-  return Object.fromEntries(values.map((item) => [item.fieldId || item.field_id, item.value]));
 }
 
 const AI_HELP_FIELDS = new Set([
@@ -45,7 +41,11 @@ const AI_HELP_FIELDS = new Set([
 ]);
 
 export default function FillQuestions() {
-  const { id } = useParams();
+  const {id}=useParams();
+  return <DraftQuestions key={id} id={id}/>;
+}
+
+function DraftQuestions({id}) {
   const navigate = useNavigate();
   const storageKey = `saraldocs_draft_edits_${id}`;
 
@@ -69,15 +69,18 @@ export default function FillQuestions() {
   const [aiHelp, setAiHelp] = useState({});
   const [aiHelpLoading, setAiHelpLoading] = useState({});
   const [aiProposalState,setAiProposalState]=useState({draftId:null,suggestions:[]});
-  const aiSuggestions=aiProposalState.draftId===id?aiProposalState.suggestions:[];
+  const [confirmedState,setConfirmedState]=useState({draftId:null,byFieldId:{}});
+  const [suggestionBusy,setSuggestionBusy]=useState(false),[suggestionError,setSuggestionError]=useState('');
   const [aiChatOpen, setAiChatOpen] = useState(false);
 
   const loadDraft = useCallback(() => fetchDraft(id).then(unwrapDraft), [id]);
   const { data: draft, loading, error, reload } = useAsyncData(loadDraft);
 
-  const answers = draft
-    ? { ...Object.fromEntries((draft.template?.fields || []).filter(f => f.defaultValue != null).map(f => [f.id, f.dataType === 'boolean' ? f.defaultValue === 'true' : f.defaultValue])), ...valuesByFieldId(draft), ...(edits.draftId === draft.id ? edits.values : {}) }
-    : {};
+  const savedRows={...Object.fromEntries((draft?.values||[]).map(v=>[v.fieldId,v])),...(confirmedState.draftId===id?confirmedState.byFieldId:{})};
+  const baseAnswers=Object.fromEntries((draft?.template?.fields||[]).filter(f=>f.defaultValue!=null).map(f=>[f.id,f.dataType==='boolean'?f.defaultValue==='true':f.defaultValue]));
+  for(const row of Object.values(savedRows)){if(row.source==='AI_SUGGESTED')delete baseAnswers[row.fieldId];else baseAnswers[row.fieldId]=row.value;}
+  const answers={...baseAnswers,...(edits.draftId===draft?.id?edits.values:{})};
+  const aiSuggestions=(aiProposalState.draftId===id?aiProposalState.suggestions:draft?.fieldSuggestions||[]).map(s=>({...s,isStale:s.suggestionId?s.baseAnswerRevision!==(savedRows[s.fieldId]?.revision||0):false}));
 
   const fields = useMemo(
     () => [...(draft?.template?.fields || draft?.template?.templateFields || draft?.template?.template_fields || [])]
@@ -92,7 +95,7 @@ export default function FillQuestions() {
 
   // Persist edits to localStorage
   useEffect(() => {
-    if (draft && edits.draftId === draft.id && Object.keys(edits.values).length > 0) {
+    if (draft && edits.draftId === draft.id) {
       try {
         localStorage.setItem(storageKey, JSON.stringify(edits.values));
       } catch {
@@ -148,17 +151,33 @@ export default function FillQuestions() {
   }
 
   const handleFieldsExtracted = useCallback((proposals) => {
-    setAiProposalState({draftId:id,suggestions:proposals.filter(s=>fields.some(f=>(f.fieldKey||f.field_key)===s.fieldKey))});
-  }, [fields,id]);
-  function confirmSuggestion(suggestion) {
-    const field=fields.find(f=>(f.fieldKey||f.field_key)===suggestion.fieldKey);
-    if(field)update(field.id,suggestion.value);
-    dismissSuggestion(suggestion.fieldKey);
+    setAiProposalState(current=>{
+      const existing=current.draftId===id?current.suggestions:draft?.fieldSuggestions||[];
+      const next=proposals.filter(s=>fields.some(f=>(f.fieldKey||f.field_key)===s.fieldKey));
+      return {draftId:id,suggestions:[...existing.filter(s=>!next.some(n=>n.fieldKey===s.fieldKey)),...next]};
+    });
+  }, [fields,id,draft]);
+  function removeProposal(suggestion) {
+    setAiProposalState(current=>({draftId:id,suggestions:(current.draftId===id?current.suggestions:draft?.fieldSuggestions||[]).filter(s=>suggestion.suggestionId?s.suggestionId!==suggestion.suggestionId:s.fieldKey!==suggestion.fieldKey)}));
   }
-
-  function dismissSuggestion(key) {
-    setAiProposalState(current=>current.draftId===id?{...current,suggestions:current.suggestions.filter(s=>s.fieldKey!==key)}:current);
+  async function confirmSuggestion(suggestion) {
+    const beforeEdit=edits.draftId===id?edits.values[suggestion.fieldId]:undefined;
+    setSuggestionBusy(true);setSuggestionError('');
+    try {
+      const result=await confirmFieldSuggestion(id,suggestion.suggestionId,suggestion.baseAnswerRevision);
+      setConfirmedState(current=>({draftId:id,byFieldId:{...(current.draftId===id?current.byFieldId:{}),[result.answer.fieldId]:result.answer}}));
+      setEdits(current=>{if(current.draftId!==id||current.values[suggestion.fieldId]!==beforeEdit)return current;const next={...current.values};delete next[suggestion.fieldId];return {...current,values:next};});
+      removeProposal(suggestion);setSaved(false);
+    } catch(e){setSuggestionError(e.message||'The suggestion could not be confirmed.');}
+    finally{setSuggestionBusy(false);}
   }
+  async function dismissSuggestion(suggestion) {
+    setSuggestionBusy(true);setSuggestionError('');
+    try{if(suggestion.suggestionId)await dismissFieldSuggestion(id,suggestion.suggestionId);removeProposal(suggestion);}
+    catch(e){setSuggestionError(e.message||'The suggestion could not be dismissed.');}
+    finally{setSuggestionBusy(false);}
+  }
+  function reloadSavedAnswers() {setConfirmedState({draftId:null,byFieldId:{}});setAiProposalState({draftId:null,suggestions:[]});setSuggestionError('');reload();}
 
   async function requestAiHelp(fieldKey) {
     setAiHelpLoading((current) => ({ ...current, [fieldKey]: true }));
@@ -187,8 +206,10 @@ export default function FillQuestions() {
     try {
       const values = fields
         .filter((field) => answers[field.id] !== undefined)
-        .map((field) => ({ fieldId: field.id, value: answers[field.id] }));
-      await saveValues(id, values);
+        .map((field) => ({ fieldId: field.id, value: answers[field.id],expectedRevision:savedRows[field.id]?.revision||0 }));
+      const result=await saveValues(id, values);
+      setConfirmedState(current=>({draftId:id,byFieldId:{...(current.draftId===id?current.byFieldId:{}),...Object.fromEntries(result.values.map(v=>[v.fieldId,v]))}}));
+      setEdits(current=>current.draftId===id?{...current,values:Object.fromEntries(Object.entries(current.values).filter(([fieldId,value])=>!values.some(v=>v.fieldId===Number(fieldId)&&String(v.value)===String(value))))}:current);
       if (showSuccess) setSaved(true);
       return true;
     } catch (requestError) {
@@ -261,8 +282,8 @@ export default function FillQuestions() {
         <div className="h-full rounded-full bg-[#78977b] transition-[width] duration-300" style={{ width: fields.length ? `${(filledCount / fields.length) * 100}%` : '0%' }} />
       </div>
 
-      <AiFieldSuggestions suggestions={aiSuggestions} fields={fields} onConfirm={confirmSuggestion} onDismiss={dismissSuggestion}/>
-      <form onSubmit={handleSaveSubmit}>
+      <AiFieldSuggestions suggestions={aiSuggestions} fields={fields} onConfirm={confirmSuggestion} onDismiss={dismissSuggestion} busy={suggestionBusy||saving} error={suggestionError} onReload={reloadSavedAnswers}/>
+      <form noValidate onSubmit={handleSaveSubmit}>
         <Card className="p-5 sm:p-8">
           {fields.some((field) => AI_HELP_FIELDS.has(field.fieldKey || field.field_key)) && (
             <div className="mb-6 rounded-xl border border-[#e5e9df] bg-[#f7f8f4] p-4 dark:border-[#39443a] dark:bg-[#202921]">
@@ -296,6 +317,7 @@ export default function FillQuestions() {
                       value={answers[field.id]}
                       onChange={(value) => update(field.id, value)}
                     />
+                    <AnswerProvenance answer={savedRows[field.id]} edited={edits.draftId===id&&Object.hasOwn(edits.values,field.id)} isDefault={field.defaultValue!=null}/>
                     {hasError && (
                       <p className="mt-1.5 text-xs text-[#9b483f] font-medium" role="alert">
                         {fieldErrors[field.id]}
@@ -351,6 +373,7 @@ export default function FillQuestions() {
           {saveError && (
             <div className="mt-6 rounded-lg border border-[#f0c3be] bg-[#fff5f4] p-3 text-xs text-[#8c2b22] dark:border-[#532b27] dark:bg-[#2d1715] dark:text-[#f29f98]">
               {saveError}
+              <button type="button" className="ml-2 underline" disabled={saving||suggestionBusy} onClick={reloadSavedAnswers}>Reload saved answers</button>
             </div>
           )}
 
@@ -363,13 +386,13 @@ export default function FillQuestions() {
               )}
             </span>
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" variant="outline" disabled={saving}>
+              <Button type="submit" variant="outline" disabled={saving||suggestionBusy}>
                 <Save size={14} /> {saving ? 'Saving…' : 'Save progress'}
               </Button>
               <button
                 type="button"
                 onClick={handleContinueToReview}
-                disabled={saving}
+                disabled={saving||suggestionBusy}
                 className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#31583b] px-5 text-xs font-semibold text-white hover:bg-[#284b32] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#31583b] disabled:opacity-55 dark:bg-[#779779] dark:text-[#101a12]"
               >
                 Continue to review <ArrowRight size={14} />

@@ -16,6 +16,7 @@ export const agreementSnapshotSchema = z.object({
   }),
   language: z.string().min(1),
   fields: z.record(z.string(), z.string()),
+  fieldProvenance: z.record(z.string(),z.object({source:z.enum(['USER','USER_CONFIRMED_AI','IMPORT','TEMPLATE_DEFAULT']),confirmedAt:z.string().datetime().nullable(),suggestionId:z.string().uuid().nullable(),aiRunId:z.string().uuid().nullable()})).optional(),
   clauseSelections: z.array(z.object({
     clauseId: positiveId,
     isIncluded: z.boolean(),
@@ -72,6 +73,7 @@ export function createAgreementSnapshot(assembled, generatedAt) {
     },
     language: assembled.languageCode,
     fields: assembled.fields,
+    fieldProvenance: assembled.fieldProvenance,
     ruleEvaluation: assembled.ruleEvaluation,
     clauseSelections: assembled.clauseSelections,
     clauses: assembled.clauses.map((clause) => ({

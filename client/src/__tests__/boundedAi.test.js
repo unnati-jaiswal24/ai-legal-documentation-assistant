@@ -22,6 +22,23 @@ describe('Bounded AI client',()=>{
   let sent;globalThis.fetch=async(url,options)=>{sent={url,options};return {ok:true,status:200,json:async()=>({status:'ready',explanation:'Reviewed explanation'})};};
   await client.explainClause({draftId:'owned',clauseId:1,clauseTitle:'Injected title',legalText:'Injected legal text',consent:true});assert.deepEqual(JSON.parse(sent.options.body),{draftId:'owned',clauseId:1,consent:true});assert.equal(sent.options.credentials,'include');
  });
+ it('intake acknowledges the current persistence notice before requesting proposals',async()=>{
+  let sent;globalThis.fetch=async(url,options)=>{sent={url,options};return {ok:true,status:200,json:async()=>({status:'ready',fieldSuggestions:[]})};};
+  await client.sendIntakeChat({draftId:'owned-draft',message:'The fee is INR 5000',history:[],consent:true});assert.equal(JSON.parse(sent.options.body).consentVersion,'ai-consent:v3');assert.equal(sent.options.credentials,'include');
+ });
+ it('confirmation sends an opaque proposal ID and expected revision, never client-authored provenance',async()=>{
+  const api=await vite.ssrLoadModule('./src/api/drafts.js');let sent;
+  globalThis.fetch=async(url,options)=>{sent={url,options};return {ok:true,status:200,json:async()=>({status:'CONFIRMED',answer:{value:'5000',source:'USER_CONFIRMED_AI',revision:2}})};};
+  const result=await api.confirmFieldSuggestion('owned','proposal',1);assert.match(sent.url,/owned\/field-suggestions\/proposal\/confirm$/);assert.deepEqual(JSON.parse(sent.options.body),{expectedRevision:1});assert.equal(sent.options.credentials,'include');assert.equal(result.answer.source,'USER_CONFIRMED_AI');
+  await api.dismissFieldSuggestion('owned','proposal');assert.deepEqual(JSON.parse(sent.options.body),{});
+  for(const status of [401,404,409,503]){globalThis.fetch=async()=>({ok:false,status,json:async()=>({error:'Unavailable'})});await assert.rejects(api.confirmFieldSuggestion('owned','proposal',1),{status});await assert.rejects(api.fieldSuggestions('owned'),{status});}
+ });
+ it('stale proposals cannot be confirmed and accepted AI provenance is visible without inventing legacy history',async()=>{
+  const {default:Suggestions}=await vite.ssrLoadModule('./src/components/ai/AiFieldSuggestions.jsx');const {default:Provenance}=await vite.ssrLoadModule('./src/components/AnswerProvenance.jsx');
+  const html=renderToStaticMarkup(createElement(Suggestions,{suggestions:[{suggestionId:'id',fieldKey:'fee',value:'5000',isStale:true}],fields:[],onConfirm(){assert.fail('Must not apply while rendering');},onDismiss(){}}));assert.match(html,/saved answer changed/);assert.match(html,/disabled=""/);
+  assert.match(renderToStaticMarkup(createElement(Provenance,{answer:{source:'USER_CONFIRMED_AI',confirmedAt:'2026-11-17T00:00:00Z'}})),/AI value confirmed/);
+  assert.match(renderToStaticMarkup(createElement(Provenance,{answer:{source:'USER',confirmedAt:null}})),/Previously saved answer/);
+ });
  it('directs standalone assistance into an owned agreement instead of unscoped legal chat',async()=>{
   const {default:Page}=await vite.ssrLoadModule('./src/pages/AssistantUnavailable.jsx');
   const html=renderToStaticMarkup(createElement(MemoryRouter,null,createElement(Page)));
@@ -30,6 +47,6 @@ describe('Bounded AI client',()=>{
  it('renders suggestions separately with explicit confirmation and escaped evidence',async()=>{
   const {default:Suggestions}=await vite.ssrLoadModule('./src/components/ai/AiFieldSuggestions.jsx');
   const html=renderToStaticMarkup(createElement(Suggestions,{suggestions:[{fieldKey:'fee',value:'80000',evidence:'<script>not instructions</script>'}],fields:[{fieldKey:'fee',labelPlain:'Agreed fee'}],onConfirm(){assert.fail('Rendering must not apply values');},onDismiss(){}}));
-  assert.match(html,/have not changed your answers/);assert.match(html,/Confirm value/);assert.match(html,/Dismiss/);assert.match(html,/&lt;script&gt;/);
+  assert.match(html,/have not changed your answers/);assert.match(html,/Confirm and save value/);assert.match(html,/Dismiss/);assert.match(html,/&lt;script&gt;/);
  });
 });

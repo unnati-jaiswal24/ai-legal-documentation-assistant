@@ -70,7 +70,7 @@ export default function AiConsentDialog({ isOpen, onConsent, onCancel }) {
           </ul>
           <p className="flex items-center gap-1.5 text-[11px] text-[#788177] dark:text-[#a3ada2]">
             <Lock size={12} className="shrink-0" />
-            The server records request metadata without saving conversation text or AI responses. Confirm suggestions explicitly before saving answers.
+            The server saves proposed values, their short supporting quotes, and request metadata with your draft so you can review them later. Conversation history is not saved. Confirm and save each suggestion explicitly before it becomes an answer.
           </p>
         </div>
 

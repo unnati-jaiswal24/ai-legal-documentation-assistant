@@ -349,6 +349,8 @@ model TemplateField {
   values       DraftFieldValue[]
   options      TemplateFieldOption[]
 
+  aiSuggestions AiFieldSuggestion[]
+
   @@unique([templateId, fieldKey])
   @@unique([templateId, displayOrder])
   @@map("template_fields")
@@ -391,6 +393,7 @@ model Draft {
   template     Template          @relation(fields: [templateId], references: [templateId], onDelete: Restrict)
   language     Language          @relation(fields: [languageCode], references: [languageCode], onDelete: Restrict)
   fieldValues  DraftFieldValue[]
+  fieldSuggestions AiFieldSuggestion[]
   draftClauses DraftClause[]
   versions     DocumentVersion[]
   consultations Consultation[]
@@ -405,6 +408,11 @@ model DraftFieldValue {
   draftId String        @map("draft_id") @db.Uuid
   fieldId Int           @map("field_id")
   value   String
+  source String @default("USER")
+  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  revision Int @default(1)
+  suggestionId String? @map("suggestion_id") @db.Uuid
+  suggestion AiFieldSuggestion? @relation("AppliedSuggestion",fields:[suggestionId],references:[suggestionId],onDelete:NoAction)
   draft   Draft         @relation(fields: [draftId], references: [draftId], onDelete: Cascade)
   field   TemplateField @relation(fields: [fieldId], references: [fieldId], onDelete: Restrict)
 
@@ -572,7 +580,32 @@ model AiRun {
   user               User? @relation(fields:[userId],references:[userId],onDelete:SetNull)
   draft              Draft? @relation(fields:[draftId],references:[draftId],onDelete:SetNull)
 
+  fieldSuggestions AiFieldSuggestion[]
+
   @@index([userId,createdAt])
   @@index([draftId,createdAt])
   @@map("ai_runs")
+}
+
+model AiFieldSuggestion {
+  suggestionId String @id @default(dbgenerated("gen_random_uuid()")) @map("suggestion_id") @db.Uuid
+  draftId String @map("draft_id") @db.Uuid
+  fieldId Int @map("field_id")
+  aiRunId String @map("ai_run_id") @db.Uuid
+  value String
+  confidence Float
+  consentVersion String @map("consent_version")
+  evidence String
+  baseAnswerRevision Int @map("base_answer_revision")
+  status String @default("PENDING")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(6)
+  draft Draft @relation(fields:[draftId],references:[draftId],onDelete:Cascade)
+  field TemplateField @relation(fields:[fieldId],references:[fieldId],onDelete:Restrict)
+  aiRun AiRun @relation(fields:[aiRunId],references:[runId],onDelete:Restrict)
+  appliedValues DraftFieldValue[] @relation("AppliedSuggestion")
+
+  @@unique([aiRunId,fieldId])
+  @@index([draftId,status])
+  @@map("ai_field_suggestions")
 }

@@ -4,7 +4,7 @@
  * Never leaks API keys or logs private messages in production builds.
  */
 
-import { isAiEnabled, isMockMode, API_BASE_URL, hasUserConsented } from './config';
+import { AI_CONSENT_VERSION, isAiEnabled, isMockMode, API_BASE_URL, hasUserConsented } from './config';
 import { mockIntakeChat, mockExplainClause } from './mockAdapter';
 
 export class AiError extends Error {
@@ -111,6 +111,7 @@ export async function sendIntakeChat(request) {
       credentials: 'include',
       body: JSON.stringify({
         draftId: request.draftId,
+        consentVersion: AI_CONSENT_VERSION,
         message: request.message,
         history: (request.history || []).map((m) => ({ role: m.role, content: m.content })),
         consent: true,

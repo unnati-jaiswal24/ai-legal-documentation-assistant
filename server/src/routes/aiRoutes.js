@@ -6,6 +6,7 @@ import { loadAgreementDraft } from '../services/templateEngine.js';
 import { pinnedClauseMaterial } from '../services/clauseVersionService.js';
 import { intakeInputSchema } from '../ai/services/intakeService.js';
 import { featureEnabled } from '../ai/config/modelConfig.js';
+import { storeIntakeSuggestions } from '../services/fieldProvenanceService.js';
 import { aiHealth } from '../ai/gateway/modelGateway.js';
 import { explainQuestionnaireFields, explainSingleClause, intakeChat } from "../services/aiService.js";
 import { generateDraftReport, reportInputSchema } from "../services/reportService.js";
@@ -187,8 +188,10 @@ export function createAiRouter({
       const draft=await loadAgreementDraft(owned.draftId,db);
       const result=await createIntake(parsed.data,{draft,db,context:{userId:req.user.id,draftId:draft.draftId},signal:requestSignal(req,res)});
       if(result.status!=='ready')return res.status(statusFor(result.errorCode)).json({...result,code:result.errorCode,error:'AI intake is unavailable. You can continue filling the questionnaire manually.'});
-      return res.json(result);
-    } catch { return res.status(503).json({status:'unavailable',error:'AI intake is unavailable.',code:'provider_error'}); }
+      const fieldSuggestions=await storeIntakeSuggestions(draft,result,req.user.id,{db,consentVersion:parsed.data.consentVersion});
+      const {runId:_runId,...response}=result;
+      return res.json({...response,fieldSuggestions});
+    } catch { return res.status(503).json({status:'unavailable',error:'AI suggestions could not be saved. You can continue manually.',code:'suggestions_unavailable'}); }
   });
 
   const explanationRequest=z.object({draftId:z.string().uuid(),clauseId:z.coerce.number().int().positive(),consent:z.literal(true)}).strict();

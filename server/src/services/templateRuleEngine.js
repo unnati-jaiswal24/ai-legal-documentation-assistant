@@ -1,3 +1,4 @@
+import { isAnswerTrusted } from './answerProvenance.js';
 import { z } from 'zod';
 
 export const effects = ['REQUIRE_CLAUSE', 'RECOMMEND_CLAUSE', 'EXCLUDE_CLAUSE', 'WARNING'];
@@ -83,7 +84,7 @@ export function draftAnswers(draft) {
   const answers = Object.fromEntries((draft.template.fields || []).filter(f => f.defaultValue != null).map(f => [f.fieldKey, f.defaultValue]));
   for (const fv of draft.fieldValues) {
     const field = fv.field || draft.template.fields.find(f => f.fieldId === fv.fieldId);
-    if (field) answers[field.fieldKey] = fv.value;
+    if (field) { if(isAnswerTrusted(fv)) answers[field.fieldKey] = fv.value; else delete answers[field.fieldKey]; }
   }
   return answers;
 }

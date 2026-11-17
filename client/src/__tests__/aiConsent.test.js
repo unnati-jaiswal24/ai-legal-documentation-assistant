@@ -47,8 +47,8 @@ describe('AI Consent Dialog & Gate', () => {
       onConsent: () => {},
       onCancel: () => {},
     }));
-    assert.ok(html.includes('without saving conversation text'));
-    assert.ok(html.includes('Confirm suggestions explicitly'));
+    assert.ok(html.includes('Conversation history is not saved'));
+    assert.ok(html.includes('Confirm and save each suggestion explicitly'));
     assert.ok(html.includes('detection is not exhaustive'));
     assert.ok(html.includes('Aadhaar'));
     assert.ok(html.includes('PAN numbers'));

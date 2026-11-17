@@ -1,3 +1,4 @@
+import { isAnswerTrusted } from './answerProvenance.js';
 import { prisma } from "../lib/db.js";
 import { loadAgreementDraft, assembleAgreementData } from "./templateEngine.js";
 
@@ -19,7 +20,11 @@ export function validateDraftData(draft, assembled = assembleAgreementData(draft
   const warnings = [];
   const valueMap = new Map(draft.template.fields.filter((f) => f.defaultValue != null).map((f) => [f.fieldId, f.defaultValue]));
   for (const fv of draft.fieldValues) {
-    valueMap.set(fv.fieldId, fv.value);
+    if(isAnswerTrusted(fv))valueMap.set(fv.fieldId,fv.value);
+    else {
+      valueMap.delete(fv.fieldId);
+      errors.push({fieldId:fv.fieldId,code:'unconfirmed_ai_value',message:'An AI value has no valid confirmation receipt. Confirm a current suggestion or enter the answer manually.'});
+    }
   }
 
   // 1. Completeness & Type Checks
@@ -31,7 +36,8 @@ export function validateDraftData(draft, assembled = assembleAgreementData(draft
       errors.push({
         fieldKey: field.fieldKey,
         fieldId: field.fieldId,
-        message: `"${label}" is required to generate a legally sound agreement.`,
+        code: (draft.fieldSuggestions||[]).some(s=>s.fieldId===field.fieldId&&s.status==='PENDING')?'pending_ai_suggestion':'required_field_missing',
+        message: (draft.fieldSuggestions||[]).some(s=>s.fieldId===field.fieldId&&s.status==='PENDING')?`Review and confirm the suggestion for "${label}", or enter an answer manually.`:`"${label}" is required to generate a legally sound agreement.`,
       });
       continue;
     }

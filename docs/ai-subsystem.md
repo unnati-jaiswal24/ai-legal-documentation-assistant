@@ -87,11 +87,11 @@ invalid options/dates and fabricated evidence reject the whole output. Missing-k
 lists are advisory; the deterministic validator remains authoritative. Evidence
 matching does not prove that a model interpreted the statement correctly.
 
-No AI service writes DraftFieldValue or workflow status. The questionnaire displays
-proposals separately and requires Confirm value before an edit changes. A separate
-normal Save persists the answer. Dismiss leaves it unchanged. Model confidence is
-not displayed as a calibrated accuracy claim. Database provenance / confirmedAt
-and persisted pending suggestions are the next delivery, not claimed here.
+AI inference never writes DraftFieldValue or workflow status. Step 6 now persists
+validated proposals separately with consent v3. An owned explicit confirmation
+transaction saves the exact answer and provenance; pending proposals cannot satisfy
+required fields. Dismiss leaves answers unchanged. Model confidence is not displayed
+as calibrated accuracy. See [field provenance](field-provenance.md).
 
 `POST /api/ai/explain-clause` now accepts only draftId, clauseId and consent and
 requires ownership. It loads the pinned ClauseVersion's unfilled reviewed text
@@ -114,8 +114,9 @@ Migration 202611170006_ai_runs adds feature, actor/draft references where verifi
 provider/model, prompt/schema versions, status, duration, SHA-256 input hash,
 source IDs, nullable output JSON and safe error code. An audit row is created before
 inference; completion/failure updates are required before returning an output.
-Audit failure returns unavailable. No feature persists raw prompts, conversation,
-prepared inputs or outputJson. Input hashes are metadata, not anonymization; low
+Audit failure returns unavailable. No feature persists raw prompts, full conversation,
+prepared input or AiRun.outputJson. Step 6 stores the validated proposal value and
+short user-evidence quote separately as owned product data with consent v3. Input hashes are metadata, not anonymization; low
 entropy inputs can be guessed. No retention policy was invented. A process crash
 may leave PENDING metadata; reconciliation is future observability work.
 
@@ -126,13 +127,14 @@ failures. Explicit development mock mode is distinct from provider failure.
 
 PII detection/redaction is heuristic and not exhaustive. Prompts/schema/semantic
 bindings cannot guarantee absence of unsupported legal statements inside prose.
-Consent version v2 describes actual data sent, metadata retention, detection limits
-and confirmation. Provider-neutral user disclosures replace hardcoded Gemini claims.
+Consent version v3 additionally describes durable proposal values/quotes and is
+required by intake before inference; other disclosures retain detection limits
+and explicit confirmation. Provider-neutral user disclosures replace hardcoded Gemini claims.
 None of these checks constitutes legal approval or regulatory compliance advice.
 
 ## Deployment and verification
 
-Run server db:generate and db:migrate:deploy before serving the new API. All seven
+Run server db:generate and db:migrate:deploy before serving the new API. All eight
 migrations were applied to the local development DB. Use the exact installed
 Ollama tag. If the model is absent/unreachable, AI returns unavailable and manual
 questionnaire/rule validation/snapshot generation remains functional.

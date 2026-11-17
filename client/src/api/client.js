@@ -2,8 +2,6 @@ import {
   mockTemplate,
   mockState,
   newMockDraft,
-  getMockDraft,
-  saveMockDraftValues,
   deleteMockDraft,
 } from './mock.js';
 
@@ -57,14 +55,8 @@ export const api = {
     () => call(`/drafts/${id}`, { method: 'DELETE' }),
     () => deleteMockDraft(id),
   ),
-  draft: (id) => withMock(
-    () => call(`/drafts/${id}`),
-    () => getMockDraft(id) || newMockDraft(),
-  ),
-  saveValues: (id, values) => withMock(
-    () => call(`/drafts/${id}/values`, { method: 'PUT', body: { values } }),
-    () => saveMockDraftValues(id, values),
-  ),
+  draft: (id) => call(`/drafts/${id}`),
+  saveValues: (id, values) => call(`/drafts/${id}/values`, { method: 'PUT', body: { values } }),
   validate: (id) => call(`/drafts/${id}/validate`, { method: 'POST' }),
   clauses: (id) => call(`/drafts/${id}/clauses`),
   generate: (id) => call(`/drafts/${id}/generate`, { method: 'POST' }),

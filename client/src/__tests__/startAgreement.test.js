@@ -62,19 +62,17 @@ describe('Start Agreement Button & Guided Intake Flow', () => {
       }
     });
 
-    it('fetches draft by ID and saves questionnaire values successfully', async () => {
-      const draft = await clientModule.api.createDraft();
-      const testValues = [
-        { fieldId: 'f-freelancer', value: 'Ananya Deshmukh' },
-        { fieldId: 'f-fee', value: 65000 },
-      ];
-
-      await clientModule.api.saveValues(draft.id, testValues);
-      const fetched = await clientModule.api.draft(draft.id);
-      assert.equal(fetched.id, draft.id);
-      assert.equal(fetched.values.length, 2);
-      assert.equal(fetched.values[0].value, 'Ananya Deshmukh');
-      assert.equal(fetched.values[1].value, 65000);
+    it('reads and saves actual server answer metadata without a mock fallback', async () => {
+      const originalFetch=globalThis.fetch;
+      const row={fieldId:1,value:'65000',source:'USER',confirmedAt:null,revision:2,suggestionId:null};
+      let sent;
+      try {
+        globalThis.fetch=async(url,options)=>{sent={url,options};return {ok:true,status:200,json:async()=>options.method==='PUT'?{values:[row]}:{id:'owned-draft',values:[row]}};};
+        const result=await clientModule.api.saveValues('owned-draft',[{fieldId:1,value:'65000',expectedRevision:1}]);
+        assert.equal(result.values[0].revision,2);assert.equal(JSON.parse(sent.options.body).values[0].expectedRevision,1);
+        const fetched=await clientModule.api.draft('owned-draft');assert.equal(fetched.values[0].source,'USER');
+        for(const status of [401,404,409,503]){globalThis.fetch=async()=>({ok:false,status,json:async()=>({error:'Unavailable'})});await assert.rejects(clientModule.api.draft('owned-draft'),{status});await assert.rejects(clientModule.api.saveValues('owned-draft',[]),{status});}
+      } finally {globalThis.fetch=originalFetch;}
     });
   });
 

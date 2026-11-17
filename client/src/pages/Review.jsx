@@ -1,3 +1,4 @@
+import AnswerProvenance from '../components/AnswerProvenance';
 import ClauseChoices from '../components/ClauseChoices';
 import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -78,12 +79,13 @@ export default function Review() {
             <dl className="divide-y divide-[#ecece6] dark:divide-[#303a31]">
               {fields.map((field) => {
                 const saved = values.find((item) => (item.fieldId || item.field_id) === field.id);
-                const value = saved?.value ?? field.defaultValue;
+                const value = saved?.source==='AI_SUGGESTED'?undefined:saved?.value ?? field.defaultValue;
                 return (
                   <div key={field.id} className="grid gap-1 py-4 sm:grid-cols-[minmax(150px,0.6fr)_1fr] sm:gap-5">
                     <dt className="text-xs font-medium text-[#788176] dark:text-[#aab3a9]">{fieldLabel(field)}</dt>
                     <dd className="break-words text-xs text-[#354136] dark:text-[#e0e6df]">
                       {value === undefined || value === null || value === '' ? <span className="text-[#9b6555]">Not answered</span> : typeof value === 'boolean' ? value ? 'Yes' : 'No' : String(value)}
+                      <AnswerProvenance answer={saved} isDefault={field.defaultValue!=null}/>
                     </dd>
                   </div>
                 );

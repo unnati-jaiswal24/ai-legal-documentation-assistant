@@ -9,6 +9,15 @@ Deterministic validation/rules/assembly remain independent of inference. See the
 [current subsystem](ai-subsystem.md) and [delivery report](phase-5-report.md) for
 configuration, exact boundaries and remaining provenance/RAG work.
 
+## Step 6 provenance
+
+Validated intake proposals now persist separately from accepted answers. Owned
+confirmation atomically saves the exact value and source/confirmation receipt;
+stale proposals cannot overwrite changed answers. Consent v3 covers proposal values
+and short evidence quotes. Unconfirmed/invalid provenance stays out of rules and
+generation, and new snapshots freeze accepted provenance. See
+[field provenance](field-provenance.md) and the [step 6 report](phase-6-report.md).
+
 ## Historical baseline
 
 `server/src/services/aiService.js` handles local intake/explanation and optional

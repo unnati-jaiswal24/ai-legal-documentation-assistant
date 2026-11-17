@@ -1,3 +1,4 @@
+import { fieldProvenance } from './answerProvenance.js';
 import { prisma } from "../lib/db.js";
 import { draftAnswers, evaluateTemplateRules } from "./templateRuleEngine.js";
 import { pinnedClauseMaterial } from "./clauseVersionService.js";
@@ -34,8 +35,9 @@ export async function loadAgreementDraft(draftId, db = prisma) {
         },
       },
       fieldValues: {
-        include: { field: true },
+        include: { field: true, suggestion: true },
       },
+      fieldSuggestions: { where: { status: "PENDING" } },
       draftClauses: true,
     },
   });
@@ -124,6 +126,7 @@ export function assembleAgreementData(draft, languageCode = "en") {
     versionNo: draft.template.versionNo,
     languageCode: lang,
     fields: answers,
+    fieldProvenance: fieldProvenance(draft,answers),
     ruleEvaluation, unresolvedFields,
     clauseSelections: draft.draftClauses.map(({ clauseId, isIncluded, customText }) => ({
       clauseId, isIncluded, customText,

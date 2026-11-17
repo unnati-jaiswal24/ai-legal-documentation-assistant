@@ -260,7 +260,7 @@ export default function AiChatbox({
                             </div>
                           )}
 
-                          {msg.fieldSuggestions?.length>0&&<a href="#ai-field-suggestions" onClick={()=>{if(isDocked)onClose();}} className="mt-3 block text-xs font-semibold underline">Review suggested values before applying them</a>}
+                          {msg.fieldSuggestions?.length>0&&<a href="#ai-field-suggestions" onClick={()=>{if(isDocked)onClose();}} className="mt-3 block text-xs font-semibold underline">Review and confirm saved suggestions</a>}
                           {/* Still Missing Checklist */}
                           {msg.missing_fields && msg.missing_fields.length > 0 && (
                             <div className="mt-2.5 rounded-lg bg-[#f8f9f6] p-2 dark:bg-[#222c23]">
