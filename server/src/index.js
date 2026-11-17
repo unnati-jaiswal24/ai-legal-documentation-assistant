@@ -15,6 +15,8 @@ import { createDraftRouter } from "./routes/draftRoutes.js";
 import { createConsultationRouter } from "./routes/consultationRoutes.js";
 import { createReviewRouter } from "./routes/reviewRoutes.js";
 
+import { createStudioRouter, createLegalReviewRouter } from "./routes/studioRoutes.js";
+
 const app = express();
 
 // Security and CORS
@@ -62,6 +64,8 @@ app.use(cookieParser());
 app.use(express.json());
 
 // API Routers
+app.use("/api/admin", createStudioRouter());
+app.use("/api/legal-review", createLegalReviewRouter());
 const authRouter = createAuthRouter();
 app.use("/api/auth", authRouter);
 app.use("/api", authRouter); // Exposes /api/me and /api/me PUT directly

@@ -76,6 +76,7 @@ model Expert {
   specializations      ExpertSpecialization[]
   languages            ExpertLanguage[]
   templateReviews      TemplateReview[]
+  clauseReviews        ClauseVersionReview[]
   consultations        Consultation[]
 
   @@map("experts")
@@ -170,15 +171,33 @@ model ClauseVersion {
   approvedByUserId String?   @map("approved_by_user_id") @db.Uuid
   approvedAt      DateTime? @map("approved_at") @db.Timestamptz(6)
   changeSummary   String    @default("") @map("change_summary")
+  reviewStatus    String    @default("NOT_SUBMITTED") @map("review_status")
+  submittedContentHash String? @map("submitted_content_hash")
   clause          Clause    @relation(fields: [clauseId], references: [clauseId], onDelete: Restrict)
   texts           ClauseVersionText[]
   sources         ClauseVersionSource[]
   templateLinks   TemplateClause[]
+  reviews         ClauseVersionReview[]
 
   @@unique([clauseId, versionNo])
   // Composite FK below guarantees that a template pin belongs to its logical clause.
   @@unique([clauseVersionId, clauseId])
   @@map("clause_versions")
+}
+
+model ClauseVersionReview {
+  reviewId Int @id @default(autoincrement()) @map("review_id")
+  clauseVersionId Int @map("clause_version_id")
+  expertId Int @map("expert_id")
+  outcome String
+  comments String
+  contentHash String @map("content_hash")
+  policyId String @map("policy_id")
+  reviewedAt DateTime @default(now()) @map("reviewed_at") @db.Timestamptz(6)
+  version ClauseVersion @relation(fields: [clauseVersionId], references: [clauseVersionId], onDelete: Restrict)
+  expert Expert @relation(fields: [expertId], references: [expertId], onDelete: Restrict)
+
+  @@map("clause_version_reviews")
 }
 
 model ClauseVersionText {
@@ -219,6 +238,8 @@ model DocumentType {
   documentTypeId   Int            @id @default(autoincrement()) @map("document_type_id")
   typeName         String         @unique @map("type_name")
   description      String
+  code             String? @unique
+  active           Boolean @default(true)
   specializationId Int            @map("specialization_id")
   specialization   Specialization @relation(fields: [specializationId], references: [specializationId], onDelete: Restrict)
   templates        Template[]
@@ -231,6 +252,16 @@ model Template {
   documentTypeId Int              @map("document_type_id")
   versionNo      Int              @map("version_no")
   status         String           @default("DRAFT")
+  title          String?
+  description    String           @default("")
+  languageCode   String           @default("en") @map("language_code")
+  changeSummary  String           @default("") @map("change_summary")
+  revision       Int              @default(1)
+  reviewStatus   String           @default("NOT_SUBMITTED") @map("review_status")
+  submittedContentHash String?     @map("submitted_content_hash")
+  createdByUserId String?          @map("created_by_user_id") @db.Uuid
+  publishedByUserId String?        @map("published_by_user_id") @db.Uuid
+  publishedAt    DateTime?         @map("published_at") @db.Timestamptz(6)
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   documentType   DocumentType     @relation(fields: [documentTypeId], references: [documentTypeId], onDelete: Restrict)
   reviews        TemplateReview[]
@@ -249,6 +280,9 @@ model TemplateReview {
   expertId   Int      @map("expert_id")
   outcome    String
   comments   String?
+  templateRevision Int? @map("template_revision")
+  contentHash String? @map("content_hash")
+  policyId String? @map("policy_id")
   reviewedAt DateTime @default(now()) @map("reviewed_at") @db.Timestamptz(6)
   template   Template @relation(fields: [templateId], references: [templateId], onDelete: Cascade)
   expert     Expert   @relation(fields: [expertId], references: [expertId], onDelete: Restrict)
@@ -288,13 +322,29 @@ model TemplateField {
   dataType     String             @map("data_type")
   isRequired   Boolean            @default(true) @map("is_required")
   displayOrder Int                @map("display_order")
+  placeholder  String             @default("")
+  defaultValue String?            @map("default_value")
   template     Template           @relation(fields: [templateId], references: [templateId], onDelete: Cascade)
   labels       FieldLabel[]
   values       DraftFieldValue[]
+  options      TemplateFieldOption[]
 
   @@unique([templateId, fieldKey])
   @@unique([templateId, displayOrder])
   @@map("template_fields")
+}
+
+model TemplateFieldOption {
+  optionId Int @id @default(autoincrement()) @map("option_id")
+  fieldId Int @map("field_id")
+  value String
+  label String
+  displayOrder Int @map("display_order")
+  field TemplateField @relation(fields: [fieldId], references: [fieldId], onDelete: Cascade)
+
+  @@unique([fieldId, value])
+  @@unique([fieldId, displayOrder])
+  @@map("template_field_options")
 }
 
 model FieldLabel {

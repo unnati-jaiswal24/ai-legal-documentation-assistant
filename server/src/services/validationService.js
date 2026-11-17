@@ -6,15 +6,15 @@ import { prisma } from "../lib/db.js";
  *
  * @param {string} draftId
  */
-export async function validateDraft(draftId) {
-  const draft = await prisma.draft.findUnique({
+export async function validateDraft(draftId, { db = prisma } = {}) {
+  const draft = await db.draft.findUnique({
     where: { draftId },
     include: {
       template: {
         include: {
           fields: {
             orderBy: { displayOrder: "asc" },
-            include: { labels: true },
+            include: { labels: true, options: true },
           },
         },
       },
@@ -26,9 +26,14 @@ export async function validateDraft(draftId) {
     throw new Error(`Draft ${draftId} not found`);
   }
 
+  return validateDraftData(draft);
+}
+
+export function validateDraftData(draft) {
+  const draftId = draft.draftId;
   const errors = [];
   const warnings = [];
-  const valueMap = new Map();
+  const valueMap = new Map(draft.template.fields.filter((f) => f.defaultValue != null).map((f) => [f.fieldId, f.defaultValue]));
   for (const fv of draft.fieldValues) {
     valueMap.set(fv.fieldId, fv.value);
   }
@@ -36,7 +41,7 @@ export async function validateDraft(draftId) {
   // 1. Completeness & Type Checks
   for (const field of draft.template.fields) {
     const rawValue = valueMap.get(field.fieldId);
-    const label = field.labels[0]?.labelPlain || field.fieldKey;
+    const label = (field.labels.find((l) => l.languageCode === draft.languageCode) || field.labels[0])?.labelPlain || field.fieldKey;
 
     if (field.isRequired && (rawValue === undefined || rawValue === null || String(rawValue).trim() === "")) {
       errors.push({
@@ -52,7 +57,7 @@ export async function validateDraft(draftId) {
 
       if (field.dataType === "number" || field.dataType === "amount") {
         const num = Number(val);
-        if (Number.isNaN(num) || num <= 0) {
+        if (!Number.isFinite(num) || num <= 0) {
           errors.push({
             fieldKey: field.fieldKey,
             fieldId: field.fieldId,
@@ -61,6 +66,12 @@ export async function validateDraft(draftId) {
         }
       }
 
+      if (field.dataType === "select" && !(field.options || []).some((o) => o.value === val)) {
+        errors.push({ fieldKey: field.fieldKey, fieldId: field.fieldId, message: `"${label}" must be an allowed option.` });
+      }
+      if (field.dataType === "boolean" && !["true", "false"].includes(val)) {
+        errors.push({ fieldKey: field.fieldKey, fieldId: field.fieldId, message: `"${label}" must be Yes or No.` });
+      }
       if (field.dataType === "date") {
         const parsedDate = new Date(val);
         if (Number.isNaN(parsedDate.getTime())) {

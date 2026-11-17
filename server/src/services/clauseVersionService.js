@@ -39,7 +39,8 @@ const textSchema = z.object({
 const inputSchema = z.object({
   clauseId: z.number().int().positive(),
   fromVersionId: z.number().int().positive(),
-  createdByUserId: z.string().uuid(),
+  // PostgreSQL/legacy seed IDs include UUID-shaped values with reserved version bits.
+  createdByUserId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i),
   changeSummary: z.string().trim().min(1).max(2000),
   texts: z.array(textSchema).min(1).max(50).optional(),
   sources: z.array(z.object({ sectionId: z.number().int().positive(), note: z.string().max(2000).nullable().optional() }).strict()).max(100).optional(),

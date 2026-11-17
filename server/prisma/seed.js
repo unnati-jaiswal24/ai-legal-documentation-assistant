@@ -282,6 +282,7 @@ async function main() {
   const docType = await prisma.documentType.create({
     data: {
       typeName: "Freelance Service Agreement",
+      code: "FREELANCE_SERVICE_AGREEMENT",
       description: "Independent contractor agreement between an individual service provider and client under Indian law.",
       specializationId: specMap["Contract Law & Commercial Agreements"],
     },
@@ -291,6 +292,7 @@ async function main() {
   const template = await prisma.template.create({
     data: {
       documentTypeId: docType.documentTypeId,
+      title: docType.typeName,
       versionNo: 1,
       status: "DRAFT",
       states: {

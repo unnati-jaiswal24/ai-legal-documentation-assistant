@@ -9,6 +9,7 @@ export function createTemplateRouter({ db = prisma } = {}) {
   router.get("/document-types", async (_req, res) => {
     try {
       const types = await db.documentType.findMany({
+        where: { active: true },
         include: { specialization: true },
       });
       return res.json(
@@ -31,16 +32,15 @@ export function createTemplateRouter({ db = prisma } = {}) {
 
     try {
       const templates = await db.template.findMany({
-        where: { status: "APPROVED" },
+        where: { status: "APPROVED", documentType: { active: true } },
         include: {
           documentType: true,
           states: { include: { state: true } },
           fields: {
             orderBy: { displayOrder: "asc" },
             include: {
-              labels: {
-                where: { languageCode: { in: [lang, "en"] } },
-              },
+              options: { orderBy: { displayOrder: "asc" } },
+              labels: true,
             },
           },
           clauses: {
@@ -56,7 +56,7 @@ export function createTemplateRouter({ db = prisma } = {}) {
       const formatted = templates.map((t) => {
         const fields = t.fields.map((f) => {
           // Prefer requested language, fallback to english
-          const label = f.labels.find((l) => l.languageCode === lang) || f.labels[0];
+          const label = f.labels.find((l) => l.languageCode === lang) || f.labels.find((l) => l.languageCode === t.languageCode) || f.labels[0];
           return {
             id: f.fieldId,
             fieldKey: f.fieldKey,
@@ -65,6 +65,7 @@ export function createTemplateRouter({ db = prisma } = {}) {
             displayOrder: f.displayOrder,
             labelPlain: label?.labelPlain || f.fieldKey,
             helpText: label?.helpText || "",
+            placeholder: f.placeholder, defaultValue: f.defaultValue, options: f.options,
           };
         });
 
@@ -89,7 +90,7 @@ export function createTemplateRouter({ db = prisma } = {}) {
         return {
           id: t.templateId,
           documentTypeId: t.documentTypeId,
-          title: t.documentType.typeName,
+          title: t.title || t.documentType.typeName,
           version: `${t.versionNo}.0`,
           status: t.status,
           isActive: t.status === "APPROVED",

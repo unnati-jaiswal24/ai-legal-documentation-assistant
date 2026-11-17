@@ -10,6 +10,15 @@ material and published clause assignments are protected by database triggers.
 See [Phase 2 report](phase-2-report.md). The baseline account below is retained as
 the historical Phase 0 checkpoint.
 
+Phase 3 update: authenticated Admin Studio and verified-EXPERT review APIs/UI now
+manage document types, draft template configuration, field options, clause drafts,
+preview, validation, import/export, revision comparison, review and publishing.
+Published template metadata/fields/options/labels/jurisdictions are immutable.
+Approval receipts reference content hashes and revisions; edits invalidate review.
+The owner selected verified EXPERT accounts as legal approvers. Configuration is
+`LEGAL_REVIEW_ROLE=EXPERT`; unset disables approval/publishing. See the
+[Phase 3 report](phase-3-report.md). The rule engine remains Phase 4.
+
 ## Runtime and data
 
 SaralDocs is a JavaScript modular monolith: React 19/Vite 8/Tailwind 4 in `client/`,

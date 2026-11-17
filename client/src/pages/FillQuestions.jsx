@@ -73,7 +73,7 @@ export default function FillQuestions() {
   const { data: draft, loading, error, reload } = useAsyncData(loadDraft);
 
   const answers = draft
-    ? { ...valuesByFieldId(draft), ...(edits.draftId === draft.id ? edits.values : {}) }
+    ? { ...Object.fromEntries((draft.template?.fields || []).filter(f => f.defaultValue != null).map(f => [f.id, f.dataType === 'boolean' ? f.defaultValue === 'true' : f.defaultValue])), ...valuesByFieldId(draft), ...(edits.draftId === draft.id ? edits.values : {}) }
     : {};
 
   const fields = useMemo(

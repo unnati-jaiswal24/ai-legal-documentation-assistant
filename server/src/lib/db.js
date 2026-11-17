@@ -5,7 +5,8 @@ import { PrismaClient } from "@prisma/client";
 
 const connectionString = process.env.DATABASE_URL || "postgresql://postgres:postgres@localhost:5432/saraldocs";
 const pool = new pg.Pool({ connectionString });
-const adapter = new PrismaPg(pool);
+const schema = new URL(connectionString).searchParams.get("schema") || "public";
+const adapter = new PrismaPg(pool, { schema });
 
 export const prisma = new PrismaClient({ adapter });
 

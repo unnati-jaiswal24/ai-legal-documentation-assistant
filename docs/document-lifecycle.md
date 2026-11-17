@@ -100,3 +100,19 @@ not infer historical pins or rewrite document versions. Archived clause versions
 remain available for templates that already pinned them. New assignments require
 an APPROVED version. Full template authoring and legal-review policy remain later
 work; see [template authoring](template-authoring.md).
+
+## Phase 3 template lifecycle
+
+Template status remains DRAFT → APPROVED → ARCHIVED. A separate reviewStatus is
+NOT_SUBMITTED → PENDING → APPROVED / CHANGES_REQUESTED. Saving increments revision
+and resets the review status/hash; the legal decision only applies to its exact
+content hash. Verified EXPERT accounts approve; ADMIN publishes after deterministic
+validation and a fresh verification check. These authoring transitions are
+separate from the existing user-document review workflow.
+
+Published template titles are pinned on Template rather than read live from a
+renamed DocumentType. Existing titles are backfilled by the additive migration.
+Field labels/options/defaults are driven by template metadata, and the same pure
+assembly function powers the admin sample preview and persisted agreement generation.
+New select/boolean value checks remain deterministic; existing business warnings
+and the golden agreement text are preserved. No AI call enters this path.

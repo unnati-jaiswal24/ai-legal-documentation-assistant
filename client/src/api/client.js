@@ -25,8 +25,10 @@ export async function call(path, { method = 'GET', body, auth = true } = {}) {
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   if (!r.ok) {
-    const errorMsg = (await r.json().catch(() => ({}))).error || `HTTP ${r.status}`;
-    throw Object.assign(new Error(errorMsg), { status: r.status });
+    const payload = await r.json().catch(() => ({}));
+    const errorMsg = payload.error || `HTTP ${r.status}`;
+    const details = Array.isArray(payload.details) ? payload.details.join(' ') : '';
+    throw Object.assign(new Error(details ? `${errorMsg} ${details}` : errorMsg), { status: r.status, code: payload.code, details: payload.details });
   }
   return r.status === 204 ? null : r.json();
 }

@@ -37,8 +37,13 @@ export async function assembleAgreement(draftId, languageCode = "en", { db = pri
     throw new Error(`Draft ${draftId} not found`);
   }
 
+  return assembleAgreementData(draft, languageCode);
+}
+
+/** Shared deterministic assembly for persisted drafts and admin previews. */
+export function assembleAgreementData(draft, languageCode = "en") {
   // Build answer map by field_key
-  const answers = {};
+  const answers = Object.fromEntries((draft.template.fields || []).filter((f) => f.defaultValue != null).map((f) => [f.fieldKey, f.defaultValue]));
   for (const fv of draft.fieldValues) {
     answers[fv.field.fieldKey] = fv.value;
   }
@@ -96,7 +101,7 @@ export async function assembleAgreement(draftId, languageCode = "en", { db = pri
   }
 
   // Generate full contract document text
-  const title = draft.template.documentType.typeName;
+  const title = draft.template.title || draft.template.documentType.typeName;
   const fullDocumentText = generateFullText(title, assembledClauses, answers);
 
   return {

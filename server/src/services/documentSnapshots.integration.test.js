@@ -44,6 +44,7 @@ test("PostgreSQL migration, historical integrity, concurrency and rollback", {
     await client.query(await readFile(new URL("../../prisma/migrations/202611170001_document_snapshots/migration.sql", import.meta.url), "utf8"));
     await client.query(await readFile(new URL("../../prisma/migrations/202611170002_clause_versions/migration.sql", import.meta.url), "utf8"));
     await client.query(await readFile(new URL("../../prisma/migrations/202611170003_clause_pin_guards/migration.sql", import.meta.url), "utf8"));
+    await client.query(await readFile(new URL("../../prisma/migrations/202611170004_template_studio/migration.sql", import.meta.url), "utf8"));
     db = new PrismaClient({ adapter: new PrismaPg(pool, { schema }) });
 
     await t.test("legacy metadata remains intact and cannot masquerade as historical content", async () => {
@@ -58,7 +59,7 @@ test("PostgreSQL migration, historical integrity, concurrency and rollback", {
     const originalPdf = await generatePdfBuffer(draftId, first.versionNo, ownerId, { db });
     await t.test("stored JSONB roundtrip and original PDF survive live DB edits", async () => {
       await db.clauseText.update({ where: { clauseId_languageCode: { clauseId: 4, languageCode: "en" } }, data: { legalText: "Changed clause" } });
-      await db.template.update({ where: { templateId: 1 }, data: { versionNo: 2 } });
+      await assert.rejects(db.template.update({ where: { templateId: 1 }, data: { versionNo: 2 } }), /immutable/);
       await db.documentType.update({ where: { documentTypeId: 1 }, data: { typeName: "Changed title" } });
       await db.draftFieldValue.update({ where: { draftId_fieldId: { draftId, fieldId: 1 } }, data: { value: "Changed Client" } });
       await db.actSection.update({ where: { sectionId: 7 }, data: { excerpt: "Changed excerpt" } });

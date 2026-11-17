@@ -21,6 +21,8 @@ roadmap. See the [verified architecture](docs/current-architecture.md) and
 snapshot migration, verification results, and remaining limitations.
 The [Phase 2 report](docs/phase-2-report.md) covers clause versioning, frozen legal
 sources, pinned template clauses, and the safe database setup workflow.
+The [Phase 3 report](docs/phase-3-report.md) covers the Admin Template Studio at
+`/admin/templates` and the verified-expert review queue at `/legal-review/studio`.
 
 [Overview](#-overview) · [Features](#-key-features) · [Architecture](#-architecture) · [Roadmap](#-interactive-project-roadmap) · [Security](#-privacy--security)
 

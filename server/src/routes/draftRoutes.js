@@ -8,7 +8,7 @@ import { generateDocumentVersion, getDocumentVersionSnapshot, renderSnapshotPdf 
 
 const createDraftSchema = z.object({
   templateId: z.coerce.number().int().positive(),
-  languageCode: z.string().default("en"),
+  languageCode: z.string().optional(),
 });
 
 const saveValuesSchema = z.object({
@@ -121,7 +121,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
         include: { documentType: true },
       });
 
-      if (!template || template.status !== "APPROVED") {
+      if (!template || (template.status !== "APPROVED" || !template.documentType.active)) {
         return res.status(400).json({ error: "Drafts can only be created from an APPROVED template." });
       }
 
@@ -129,7 +129,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
         data: {
           userId: req.user.id,
           templateId,
-          languageCode: languageCode || req.user.languageCode || "en",
+          languageCode: languageCode || template.languageCode || req.user.languageCode || "en",
           status: "IN_PROGRESS",
         },
         include: {
@@ -172,9 +172,8 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
               fields: {
                 orderBy: { displayOrder: "asc" },
                 include: {
-                  labels: {
-                    where: { languageCode: { in: [req.user.languageCode, "en"] } },
-                  },
+                  options: { orderBy: { displayOrder: "asc" } },
+                  labels: true,
                 },
               },
             },
@@ -189,7 +188,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
       }
 
       const formattedFields = draft.template.fields.map((f) => {
-        const label = f.labels.find((l) => l.languageCode === req.user.languageCode) || f.labels[0];
+        const label = f.labels.find((l) => l.languageCode === draft.languageCode) || f.labels.find((l) => l.languageCode === "en") || f.labels[0];
         return {
           id: f.fieldId,
           fieldKey: f.fieldKey,
@@ -198,6 +197,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
           displayOrder: f.displayOrder,
           labelPlain: label?.labelPlain || f.fieldKey,
           helpText: label?.helpText || "",
+          placeholder: f.placeholder, defaultValue: f.defaultValue, options: f.options,
         };
       });
 
@@ -242,6 +242,10 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
         return res.status(404).json({ error: "Draft not found." });
       }
 
+      const fieldIds = parse.data.values.map((v) => v.fieldId);
+      if (new Set(fieldIds).size !== fieldIds.length || await db.templateField.count({ where: { templateId: draft.templateId, fieldId: { in: fieldIds } } }) !== fieldIds.length) {
+        return res.status(400).json({ error: "Values must refer to unique fields in this draft template." });
+      }
       // Upsert each field value inside a transaction
       await db.$transaction(
         parse.data.values.map((item) =>
@@ -334,7 +338,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
         return res.status(404).json({ error: "Draft not found." });
       }
 
-      const result = await validateDraft(draft.draftId);
+      const result = await validateDraft(draft.draftId, { db });
       return res.json(result);
     } catch (err) {
       console.error("Validate draft error:", err);
@@ -353,7 +357,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
         return res.status(404).json({ error: "Draft not found." });
       }
 
-      const assembled = await assembleAgreement(draft.draftId, req.user.languageCode);
+      const assembled = await assembleAgreement(draft.draftId, draft.languageCode, { db });
       return res.json(assembled.clauses);
     } catch (err) {
       console.error("Assemble draft clauses error:", err);

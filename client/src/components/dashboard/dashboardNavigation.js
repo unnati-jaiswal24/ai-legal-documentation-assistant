@@ -36,6 +36,7 @@ export const dashboardNavigation = {
   ],
   admin: [
     { label: 'Dashboard', icon: LayoutDashboard, path: '' },
+    { label: 'Template Studio', icon: Files, path: '/admin/templates' },
     { label: 'User Management', icon: Users, path: 'users' },
     { label: 'Client Management', icon: UserRound, path: 'clients' },
     { label: 'Law Student Management', icon: GraduationCap, path: 'students' },
@@ -55,6 +56,7 @@ export const rolePresentation = {
 };
 
 export function dashboardPath(role, section = '') {
+  if (section.startsWith('/')) return section;
   const base = `/dashboard/${role}`;
   return section ? `${base}/${section}` : base;
 }

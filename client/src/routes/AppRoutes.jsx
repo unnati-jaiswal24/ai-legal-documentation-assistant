@@ -7,6 +7,15 @@ import ProtectedRoute from '../components/ProtectedRoute';
 import SaralDocsHero from '../components/SaralDocsHero';
 import { LoadingState } from '../components/StatePanel';
 
+const studioPage = (name) => lazy(() => import('../pages/admin/Studio').then((m) => ({ default: m[name] })));
+const StudioLayout = studioPage('StudioLayout');
+const StudioTypes = studioPage('DocumentTypes');
+const StudioTemplates = studioPage('Templates');
+const StudioTemplate = studioPage('TemplateEditor');
+const StudioClauses = studioPage('Clauses');
+const StudioClause = studioPage('ClauseEditor');
+const StudioQueue = studioPage('LegalQueue');
+
 const Home = lazy(() => import('../pages/Home'));
 const Auth = lazy(() => import('../pages/Auth'));
 const Dashboard = lazy(() => import('../pages/Dashboard'));
@@ -50,7 +59,7 @@ export default function AppRoutes() {
 
   return (
     <>
-      {!location.pathname.startsWith('/dashboard/') && <SaralDocsHero />}
+      {!location.pathname.startsWith('/dashboard/') && !location.pathname.startsWith('/admin') && !location.pathname.startsWith('/legal-review/studio') && <SaralDocsHero />}
       <Suspense fallback={<PageFallback />}>
         <Routes>
           <Route element={<PublicLayout />}>
@@ -63,6 +72,17 @@ export default function AppRoutes() {
           </Route>
 
           <Route element={<ProtectedRoute />}>
+            <Route element={<StudioLayout />}>
+              <Route path="admin" element={<Navigate to="/admin/templates" replace />} />
+              <Route path="admin/document-types" element={<StudioTypes />} />
+              <Route path="admin/templates" element={<StudioTemplates />} />
+              <Route path="admin/templates/:id" element={<StudioTemplate />} />
+              <Route path="admin/clauses" element={<StudioClauses />} />
+              <Route path="admin/clauses/:id" element={<StudioClause />} />
+              <Route path="legal-review/studio" element={<StudioQueue />} />
+              <Route path="legal-review/studio/templates/:id" element={<StudioTemplate reviewMode />} />
+              <Route path="legal-review/studio/clauses/:id" element={<StudioClause reviewMode />} />
+            </Route>
             <Route element={<DashboardLayout />}>
               <Route path="dashboard" element={<DashboardRedirect />} />
               <Route path="assistant" element={<Navigate to="/dashboard/client/ai-review" replace />} />

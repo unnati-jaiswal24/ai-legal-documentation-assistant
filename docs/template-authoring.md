@@ -1,6 +1,6 @@
 # Template authoring
 
-## Current mechanism
+## Historical seed mechanism (before Phase 3)
 
 Templates and clauses are database records populated by `server/prisma/seed.js`
 and `server/src/scripts/setupDb.js` (now additive migration deployment plus seed).
@@ -72,3 +72,50 @@ workflow. `npm run db:setup` now deploys migrations and runs the existing seed,
 which skips an already populated catalog. It preserves document history rather
 than dropping tables. Do not use development seed fixtures as production legal
 approval, and do not execute the historical raw SQL dump against existing data.
+
+## Phase 3 — Admin Template Studio
+
+Authenticated ADMIN users can open `/admin/document-types`, `/admin/templates`,
+`/admin/templates/:id`, `/admin/clauses`, and `/admin/clauses/:id`. New authoring
+APIs live under `/api/admin` and never use mock data. The existing admin dashboard
+links to Template Studio. A verified EXPERT uses `/legal-review/studio` for the
+separate review queue and decision forms.
+
+Create an active document type with a stable uppercase code; its display name and
+active flag can change. Create a template DRAFT, configure title, language,
+description/change summary, fields, field options, jurisdiction and approved
+clause pins. Simple move-up/down controls set clause ordering. Existing localized
+labels/options survive version cloning. The editor supports text, textarea,
+number, amount, date, boolean and select fields, with placeholder/default/help text.
+
+Save before preview/validation/submission. Sample previews call the same pure
+assembly function as persisted drafts and show deterministic field errors.
+Validation checks metadata, jurisdictions, field keys/types/defaults/options,
+mandatory clauses, approved versions, legal sources, localized text and placeholder
+definitions. Unknown/malformed placeholders block submission and publishing.
+
+Submit the saved template for review. The owner explicitly selected verified
+EXPERT accounts for template and clause approvals on 2026-11-17. Enable that policy
+with `LEGAL_REVIEW_ROLE=EXPERT`; without it legal decisions/publication fail closed.
+The reviewer must have EXPERT in their current roles and an Expert profile with
+verificationStatus VERIFIED. ADMIN alone confers no approval authority.
+
+A review decision records expert identity, comments, policy ID, revision and
+content hash. Publishing revalidates the exact revision, approval and the reviewer's
+current verification/role. Editing a template resets submission/review state;
+previous approvals remain history but cannot authorize the changed revision.
+Approved/archived templates cannot be patched. New version/clone/import always
+creates DRAFT and requires fresh review. Archive prevents new catalog selection;
+existing drafts and document snapshots retain their content.
+
+The clause editor always saves new DRAFT versions. Select source records from the
+database, provide languages and a change summary, save, then submit that exact
+version. Only a verified expert can approve it. Approval never replaces existing
+template pins automatically. An approved clause must be selected explicitly in a
+template draft. The import/export JSON refers to existing document-type codes and
+approved clause code/version pairs; it cannot import unpublished legal language.
+
+Version comparisons and approval/source history are available in the editor.
+Exported JSON can be copied from the export panel and imported on the templates
+page. Deterministic rule configuration/evaluation is Phase 4; nonempty `rules`
+payloads are rejected in this phase rather than silently ignored.
