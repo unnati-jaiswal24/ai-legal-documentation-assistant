@@ -58,6 +58,7 @@ jobs:
           NODE_ENV: test
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/saraldocs_test
           JWT_SECRET: test_ci_jwt_secret_key_12345
+          RUN_DATABASE_TESTS: "true"
         run: npm test
 
       - name: Install client dependencies

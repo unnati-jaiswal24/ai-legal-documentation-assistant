@@ -8,8 +8,8 @@ import { prisma } from "../lib/db.js";
  * @param {string} draftId
  * @param {string} [languageCode='en']
  */
-export async function assembleAgreement(draftId, languageCode = "en") {
-  const draft = await prisma.draft.findUnique({
+export async function assembleAgreement(draftId, languageCode = "en", { db = prisma } = {}) {
+  const draft = await db.draft.findUnique({
     where: { draftId },
     include: {
       template: {
@@ -86,6 +86,8 @@ export async function assembleAgreement(draftId, languageCode = "en") {
 
     assembledClauses.push({
       id: tc.clauseId,
+      // TemplateClause has a composite identity in the existing schema.
+      templateClause: { templateId: tc.templateId, clauseId: tc.clauseId },
       clauseCode: tc.clause.clauseCode,
       position: tc.position,
       isOptional,
@@ -94,6 +96,15 @@ export async function assembleAgreement(draftId, languageCode = "en") {
       plainText: basePlainText,
       source: sourceObj ? `${sourceObj.act.actName} (${sourceObj.act.actYear}), ${sourceObj.sectionNo}` : null,
       citationExcerpt: sourceObj?.excerpt || null,
+      sources: tc.clause.sources.map(({ section }) => ({
+        sectionId: section.sectionId,
+        actId: section.actId,
+        actName: section.act.actName,
+        actYear: section.act.actYear,
+        sectionNo: section.sectionNo,
+        excerpt: section.excerpt,
+        lastReviewed: section.lastReviewed?.toISOString().slice(0, 10) || null,
+      })),
     });
   }
 
@@ -103,9 +114,15 @@ export async function assembleAgreement(draftId, languageCode = "en") {
 
   return {
     draftId: draft.draftId,
+    templateId: draft.templateId,
+    documentTypeId: draft.template.documentTypeId,
     templateTitle: title,
     versionNo: draft.template.versionNo,
     languageCode: lang,
+    fields: answers,
+    clauseSelections: draft.draftClauses.map(({ clauseId, isIncluded, customText }) => ({
+      clauseId, isIncluded, customText,
+    })),
     clauses: assembledClauses,
     fullDocumentText,
   };

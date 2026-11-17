@@ -305,6 +305,14 @@ model DocumentVersion {
   draftId     String         @map("draft_id") @db.Uuid
   versionNo   Int            @map("version_no")
   generatedAt DateTime       @default(now()) @map("generated_at") @db.Timestamptz(6)
+  // Nullable only for legacy records whose historical content was never saved.
+  contentText String?        @map("content_text")
+  contentJson Json?          @map("content_json")
+  contentHash String?        @map("content_hash") @db.VarChar(64)
+  // Historical identity/provenance, deliberately independent of mutable relations.
+  templateId Int?            @map("template_id")
+  templateVersionNo Int?     @map("template_version_no")
+  generatedByUserId String?  @map("generated_by_user_id") @db.Uuid
   draft       Draft          @relation(fields: [draftId], references: [draftId], onDelete: Cascade)
   files       DocumentFile[]
 

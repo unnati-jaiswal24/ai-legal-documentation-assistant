@@ -1,82 +1,124 @@
 import PDFDocument from "pdfkit";
-import { prisma, audit } from "../lib/db.js";
+import { prisma } from "../lib/db.js";
 import { assembleAgreement } from "./templateEngine.js";
+import { agreementSnapshotSchema, createAgreementSnapshot, hashSnapshot } from "./agreementSnapshot.js";
 
-/**
- * Compiles and generates exportable document files for a validated draft.
- * Records the new version in `document_versions` and `document_files`.
- *
- * @param {string} draftId
- * @param {string} userId
- */
-export async function generateDocumentVersion(draftId, userId) {
-  const assembled = await assembleAgreement(draftId);
-
-  // Determine next version number
-  const latestVersion = await prisma.documentVersion.findFirst({
-    where: { draftId },
-    orderBy: { versionNo: "desc" },
-  });
-
-  const nextVersionNo = (latestVersion?.versionNo || 0) + 1;
-
-  // Create version in transaction
-  const version = await prisma.documentVersion.create({
-    data: {
-      draftId,
-      versionNo: nextVersionNo,
-      files: {
-        create: [
-          {
-            fileFormat: "PDF",
-            fileUrl: `/api/drafts/${draftId}/download/${nextVersionNo}/pdf`,
-          },
-          {
-            fileFormat: "DOCX",
-            fileUrl: `/api/drafts/${draftId}/download/${nextVersionNo}/docx`,
-          },
-        ],
-      },
-    },
-    include: {
-      files: true,
-    },
-  });
-
-  // Update draft status to GENERATED
-  await prisma.draft.update({
-    where: { draftId },
-    data: { status: "GENERATED" },
-  });
-
-  await audit(prisma, userId, "DOCUMENT_GENERATED", "DocumentVersion", version.versionId);
-
-  return {
-    id: version.versionId,
-    draftId,
-    versionNo: version.versionNo,
-    generatedAt: version.generatedAt.toISOString(),
-    status: "GENERATED",
-    files: version.files.map((f) => ({
-      format: f.fileFormat.toLowerCase(),
-      fileUrl: f.fileUrl,
-    })),
-    // Fallback fileUrl for legacy client compatibility
-    fileUrl: `/api/drafts/${draftId}/download/${nextVersionNo}/pdf`,
-    format: "pdf",
-    contentText: assembled.fullDocumentText,
-  };
+export class DocumentExportError extends Error {
+  constructor(message, code, status) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
 }
 
-/**
- * Generates genuine PDF binary Buffer using PDFKit.
- *
- * @param {string} draftId
- * @returns {Promise<Buffer>}
- */
-export async function generatePdfBuffer(draftId) {
-  const assembled = await assembleAgreement(draftId);
+/** Assemble exactly once inside the transaction that records the version. */
+export async function generateDocumentVersion(draftId, userId, { db = prisma } = {}) {
+  if (!userId) throw new DocumentExportError("Authentication required.", "authentication_required", 401);
+  // Serializable transactions plus a draft row write serialize version allocation.
+  // Retry PostgreSQL serialization/deadlock conflicts, never arbitrary failures.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await db.$transaction(async (tx) => {
+        const draft = await tx.draft.findFirst({ where: { draftId, userId } });
+        if (!draft) throw new DocumentExportError("Draft not found.", "draft_not_found", 404);
 
+        await tx.draft.update({ where: { draftId }, data: { status: "GENERATED" } });
+        const assembled = await assembleAgreement(draftId, draft.languageCode, { db: tx });
+        const generatedAt = new Date();
+        const snapshot = createAgreementSnapshot(assembled, generatedAt);
+        const contentHash = hashSnapshot(snapshot);
+        const latest = await tx.documentVersion.findFirst({
+          where: { draftId }, orderBy: { versionNo: "desc" },
+        });
+        const nextVersionNo = (latest?.versionNo || 0) + 1;
+        const fileUrl = `/api/drafts/${draftId}/download/${nextVersionNo}/pdf`;
+        const version = await tx.documentVersion.create({
+          data: {
+            draftId,
+            versionNo: nextVersionNo,
+            generatedAt,
+            contentText: snapshot.contentText,
+            contentJson: snapshot,
+            contentHash,
+            templateId: snapshot.template.templateId,
+            templateVersionNo: snapshot.template.versionNo,
+            generatedByUserId: userId,
+            files: { create: [
+              { fileFormat: "PDF", fileUrl },
+              { fileFormat: "DOCX", fileUrl: `/api/drafts/${draftId}/download/${nextVersionNo}/docx` },
+            ] },
+          },
+          include: { files: true },
+        });
+        // Failure rolls back generation as well as its status/file metadata.
+        await tx.auditLog.create({ data: {
+          userId, action: "DOCUMENT_GENERATED", entityType: "DocumentVersion",
+          entityId: String(version.versionId),
+        } });
+        return {
+          id: version.versionId,
+          draftId,
+          versionNo: version.versionNo,
+          generatedAt: version.generatedAt.toISOString(),
+          status: "GENERATED",
+          files: version.files.map((f) => ({ format: f.fileFormat.toLowerCase(), fileUrl: f.fileUrl })),
+          fileUrl,
+          format: "pdf",
+          contentText: snapshot.contentText,
+          contentHash,
+        };
+      }, { isolationLevel: "Serializable" });
+    } catch (error) {
+      if (error.code !== "P2034" || attempt === 2) throw error;
+    }
+  }
+}
+
+/** Owned historical reads never assemble a live draft or load current clauses. */
+export async function getDocumentVersionSnapshot(draftId, versionNo, userId, { db = prisma } = {}) {
+  if (!userId) throw new DocumentExportError("Authentication required.", "authentication_required", 401);
+  if (!Number.isSafeInteger(versionNo) || versionNo < 1) {
+    throw new DocumentExportError("Invalid document version.", "invalid_version", 400);
+  }
+  const version = await db.documentVersion.findFirst({
+    where: { draftId, versionNo, draft: { userId } },
+  });
+  if (!version) throw new DocumentExportError("Document version not found.", "version_not_found", 404);
+  if (!version.contentJson || !version.contentHash || version.contentText === null) {
+    throw new DocumentExportError(
+      "This legacy version has no saved snapshot. Generate a new version to create an immutable document.",
+      "snapshot_unavailable", 409,
+    );
+  }
+  const parsed = agreementSnapshotSchema.safeParse(version.contentJson);
+  if (!parsed.success || hashSnapshot(version.contentJson) !== version.contentHash
+    || version.contentText !== version.contentJson.contentText
+    || version.draftId !== version.contentJson.draftId
+    || version.templateId !== version.contentJson.template.templateId
+    || version.templateVersionNo !== version.contentJson.template.versionNo
+    || version.generatedAt.toISOString() !== version.contentJson.generatedAt) {
+    throw new DocumentExportError("Document snapshot integrity check failed.", "snapshot_integrity_error", 409);
+  }
+  return version;
+}
+
+export async function generatePdfBuffer(draftId, versionNo, userId, options) {
+  const version = await getDocumentVersionSnapshot(draftId, versionNo, userId, options);
+  return renderSnapshotPdf(version.contentJson, version.versionNo);
+}
+
+export async function getDocumentExportContent(draftId, versionNo, userId, options) {
+  const version = await getDocumentVersionSnapshot(draftId, versionNo, userId, options);
+  return version.contentText;
+}
+
+/** Pure renderer: accepts persisted content, has no database or model access. */
+export function renderSnapshotPdf(snapshot, versionNo) {
+  const assembled = {
+    templateTitle: snapshot.template.documentType,
+    versionNo,
+    clauses: snapshot.clauses,
+  };
   return new Promise((resolve, reject) => {
     try {
       const doc = new PDFDocument({
@@ -86,6 +128,8 @@ export async function generatePdfBuffer(draftId) {
           Title: assembled.templateTitle || "Legal Agreement",
           Author: "SaralDocs Assistant",
           Subject: "Indian Freelance Service Agreement",
+          CreationDate: new Date(snapshot.generatedAt),
+          ModDate: new Date(snapshot.generatedAt),
         },
       });
 
@@ -185,7 +229,7 @@ export async function generatePdfBuffer(draftId) {
         .fontSize(8)
         .font("Helvetica")
         .fillColor("#6d776b")
-        .text("Authorized Signatory", 54, y + 17);
+        .text(`Name: ${snapshot.fields.client_name || "[CLIENT NAME]"}\nDate: ${snapshot.fields.effective_date || "the Effective Date"}`, 54, y + 17, { width: 186 });
 
       // Freelancer signature box
       doc
@@ -203,22 +247,12 @@ export async function generatePdfBuffer(draftId) {
         .fontSize(8)
         .font("Helvetica")
         .fillColor("#6d776b")
-        .text("Signature & Date", 330, y + 17);
+        .text(`Name: ${snapshot.fields.freelancer_name || "[FREELANCER NAME]"}\nDate: ${snapshot.fields.effective_date || "the Effective Date"}`, 330, y + 17, { width: 211 });
 
       doc.end();
     } catch (err) {
       reject(err);
     }
   });
-}
-
-/**
- * Returns formatted text/HTML for download.
- *
- * @param {string} draftId
- */
-export async function getDocumentExportContent(draftId) {
-  const assembled = await assembleAgreement(draftId);
-  return assembled.fullDocumentText;
 }
 

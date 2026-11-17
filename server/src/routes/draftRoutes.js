@@ -4,7 +4,7 @@ import { prisma, audit } from "../lib/db.js";
 import { requireAuth } from "../middlewares/authMiddleware.js";
 import { assembleAgreement } from "../services/templateEngine.js";
 import { validateDraft } from "../services/validationService.js";
-import { generateDocumentVersion, getDocumentExportContent, generatePdfBuffer } from "../services/documentExportService.js";
+import { generateDocumentVersion, getDocumentVersionSnapshot, renderSnapshotPdf } from "../services/documentExportService.js";
 
 const createDraftSchema = z.object({
   templateId: z.coerce.number().int().positive(),
@@ -30,16 +30,16 @@ const saveClausesSchema = z.object({
   ),
 });
 
-export function createDraftRouter() {
+export function createDraftRouter({ db = prisma, authenticate = requireAuth } = {}) {
   const router = Router();
 
   // All draft routes require authentication
-  router.use(requireAuth);
+  router.use(authenticate);
 
   // GET /api/drafts
   router.get("/", async (req, res) => {
     try {
-      const drafts = await prisma.draft.findMany({
+      const drafts = await db.draft.findMany({
         where: { userId: req.user.id },
         orderBy: { updatedAt: "desc" },
         include: {
@@ -85,7 +85,7 @@ export function createDraftRouter() {
   // DELETE /api/drafts/:id
   router.delete("/:id", async (req, res) => {
     try {
-      const draft = await prisma.draft.findFirst({
+      const draft = await db.draft.findFirst({
         where: { draftId: req.params.id, userId: req.user.id },
       });
 
@@ -93,11 +93,11 @@ export function createDraftRouter() {
         return res.status(404).json({ error: "Draft not found." });
       }
 
-      await prisma.draft.delete({
+      await db.draft.delete({
         where: { draftId: req.params.id },
       });
 
-      await audit(prisma, req.user.id, "DRAFT_DELETED", "Draft", req.params.id);
+      await audit(db, req.user.id, "DRAFT_DELETED", "Draft", req.params.id);
 
       return res.json({ success: true, message: "Draft deleted successfully." });
     } catch (err) {
@@ -116,7 +116,7 @@ export function createDraftRouter() {
     const { templateId, languageCode } = parse.data;
 
     try {
-      const template = await prisma.template.findUnique({
+      const template = await db.template.findUnique({
         where: { templateId },
         include: { documentType: true },
       });
@@ -125,7 +125,7 @@ export function createDraftRouter() {
         return res.status(400).json({ error: "Drafts can only be created from an APPROVED template." });
       }
 
-      const draft = await prisma.draft.create({
+      const draft = await db.draft.create({
         data: {
           userId: req.user.id,
           templateId,
@@ -139,7 +139,7 @@ export function createDraftRouter() {
         },
       });
 
-      await audit(prisma, req.user.id, "DRAFT_CREATED", "Draft", draft.draftId);
+      await audit(db, req.user.id, "DRAFT_CREATED", "Draft", draft.draftId);
 
       return res.status(201).json({
         id: draft.draftId,
@@ -163,7 +163,7 @@ export function createDraftRouter() {
   // GET /api/drafts/:id
   router.get("/:id", async (req, res) => {
     try {
-      const draft = await prisma.draft.findFirst({
+      const draft = await db.draft.findFirst({
         where: { draftId: req.params.id, userId: req.user.id },
         include: {
           template: {
@@ -234,7 +234,7 @@ export function createDraftRouter() {
     }
 
     try {
-      const draft = await prisma.draft.findFirst({
+      const draft = await db.draft.findFirst({
         where: { draftId: req.params.id, userId: req.user.id },
       });
 
@@ -243,9 +243,9 @@ export function createDraftRouter() {
       }
 
       // Upsert each field value inside a transaction
-      await prisma.$transaction(
+      await db.$transaction(
         parse.data.values.map((item) =>
-          prisma.draftFieldValue.upsert({
+          db.draftFieldValue.upsert({
             where: {
               draftId_fieldId: {
                 draftId: draft.draftId,
@@ -265,7 +265,7 @@ export function createDraftRouter() {
       );
 
       // Touch updated_at
-      await prisma.draft.update({
+      await db.draft.update({
         where: { draftId: draft.draftId },
         data: { updatedAt: new Date() },
       });
@@ -285,7 +285,7 @@ export function createDraftRouter() {
     }
 
     try {
-      const draft = await prisma.draft.findFirst({
+      const draft = await db.draft.findFirst({
         where: { draftId: req.params.id, userId: req.user.id },
       });
 
@@ -293,9 +293,9 @@ export function createDraftRouter() {
         return res.status(404).json({ error: "Draft not found." });
       }
 
-      await prisma.$transaction(
+      await db.$transaction(
         parse.data.clauses.map((item) =>
-          prisma.draftClause.upsert({
+          db.draftClause.upsert({
             where: {
               draftId_clauseId: {
                 draftId: draft.draftId,
@@ -326,7 +326,7 @@ export function createDraftRouter() {
   // POST /api/drafts/:id/validate
   router.post("/:id/validate", async (req, res) => {
     try {
-      const draft = await prisma.draft.findFirst({
+      const draft = await db.draft.findFirst({
         where: { draftId: req.params.id, userId: req.user.id },
       });
 
@@ -345,7 +345,7 @@ export function createDraftRouter() {
   // GET /api/drafts/:id/clauses
   router.get("/:id/clauses", async (req, res) => {
     try {
-      const draft = await prisma.draft.findFirst({
+      const draft = await db.draft.findFirst({
         where: { draftId: req.params.id, userId: req.user.id },
       });
 
@@ -364,7 +364,7 @@ export function createDraftRouter() {
   // POST /api/drafts/:id/generate
   router.post("/:id/generate", async (req, res) => {
     try {
-      const draft = await prisma.draft.findFirst({
+      const draft = await db.draft.findFirst({
         where: { draftId: req.params.id, userId: req.user.id },
       });
 
@@ -372,20 +372,27 @@ export function createDraftRouter() {
         return res.status(404).json({ error: "Draft not found." });
       }
 
-      const result = await generateDocumentVersion(draft.draftId, req.user.id);
+      const result = await generateDocumentVersion(draft.draftId, req.user.id, { db });
       return res.status(201).json(result);
     } catch (err) {
-      console.error("Generate document error:", err);
-      return res.status(500).json({ error: err.message || "Failed to generate document version." });
+      console.error("Generate document error:", { code: err.code || "generation_failed" });
+      return res.status(err.status || 500).json({ error: "Failed to generate document version.", code: err.code || "generation_failed" });
     }
   });
 
   // GET /api/drafts/:id/documents
   router.get("/:id/documents", async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
     try {
-      const versions = await prisma.documentVersion.findMany({
-        where: { draftId: req.params.id },
+      const draft = await db.draft.findFirst({
+        where: { draftId: req.params.id, userId: req.user.id },
+        select: { draftId: true },
+      });
+      if (!draft) return res.status(404).json({ error: "Draft not found." });
+      const versions = await db.documentVersion.findMany({
+        where: { draftId: req.params.id, draft: { userId: req.user.id } },
         orderBy: { versionNo: "desc" },
+        omit: { contentJson: true, contentText: true },
         include: { files: true },
       });
 
@@ -397,6 +404,9 @@ export function createDraftRouter() {
             draftId: v.draftId,
             versionNo: v.versionNo,
             generatedAt: v.generatedAt.toISOString(),
+            contentHash: v.contentHash,
+            snapshotAvailable: Boolean(v.contentHash),
+            contentUrl: `/api/drafts/${v.draftId}/documents/${v.versionNo}`,
             format: pdfFile?.fileFormat.toLowerCase() || "pdf",
             fileUrl: pdfFile?.fileUrl || `/api/drafts/${v.draftId}/download/${v.versionNo}/pdf`,
             files: v.files.map((f) => ({
@@ -412,29 +422,55 @@ export function createDraftRouter() {
     }
   });
 
+  // Historical browser preview: the editable /clauses endpoint stays live.
+  router.get("/:id/documents/:versionNo", async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    try {
+      const version = await getDocumentVersionSnapshot(req.params.id, Number(req.params.versionNo), req.user.id, { db });
+      return res.json({
+        id: version.versionId, draftId: version.draftId, versionNo: version.versionNo,
+        generatedAt: version.generatedAt.toISOString(), contentHash: version.contentHash,
+        contentText: version.contentText, contentJson: version.contentJson,
+      });
+    } catch (err) {
+      return res.status(err.status || 500).json({
+        error: err.status ? err.message : "Failed to retrieve document version.",
+        code: err.code || "snapshot_failed",
+      });
+    }
+  });
+
   // GET /api/drafts/:id/download/:versionNo/:format
   router.get("/:id/download/:versionNo/:format", async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
     try {
-      const { id, format } = req.params;
+      const { id, format, versionNo } = req.params;
       const lowerFormat = (format || "").toLowerCase();
+      if (!["pdf", "docx", "txt"].includes(lowerFormat)) {
+        return res.status(400).json({ error: "Unsupported document format.", code: "invalid_format" });
+      }
+      const version = await getDocumentVersionSnapshot(id, Number(versionNo), req.user.id, { db });
 
       if (lowerFormat === "pdf") {
-        const pdfBuffer = await generatePdfBuffer(id);
+        const pdfBuffer = await renderSnapshotPdf(version.contentJson, version.versionNo);
         const filename = `Agreement_${id.slice(0, 8)}.pdf`;
         res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
         res.setHeader("Content-Type", "application/pdf");
         return res.send(pdfBuffer);
       }
 
-      const content = await getDocumentExportContent(id);
+      const content = version.contentText;
       const ext = lowerFormat === "docx" ? "docx" : "txt";
       const filename = `Agreement_${id.slice(0, 8)}.${ext}`;
       res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
       res.setHeader("Content-Type", lowerFormat === "docx" ? "application/msword; charset=utf-8" : "text/plain; charset=utf-8");
       return res.send(content);
     } catch (err) {
-      console.error("Download error:", err);
-      return res.status(500).json({ error: "Failed to export document." });
+      if (!err.status || err.status >= 500) console.error("Download error:", { code: err.code || "export_failed" });
+      return res.status(err.status || 500).json({
+        error: err.status ? err.message : "Failed to export document.",
+        code: err.code || "export_failed",
+      });
     }
   });
 

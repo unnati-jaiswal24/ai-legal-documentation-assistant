@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ClipboardCheck, Download, FileText, MessageSquare, RefreshCw, Sparkles } from 'lucide-react';
 import { versions as fetchVersions } from '../api/drafts';
-import { API } from '../api/client';
+import { API, api } from '../api/client';
 import Card from '../components/Card';
 import LimitationsNotice from '../components/LimitationsNotice';
 import PageHeader from '../components/PageHeader';
@@ -40,11 +40,27 @@ export default function Documents() {
   const location = useLocation();
   const report = location.state?.report;
   const [checked, setChecked] = useState({});
+  const [savedVersion, setSavedVersion] = useState(null);
+  const [versionLoading, setVersionLoading] = useState(false);
+  const [versionError, setVersionError] = useState('');
   const loadVersions = useCallback(() => fetchVersions(id).then(unwrapVersions), [id]);
   const { data: versions, loading, error, reload } = useAsyncData(loadVersions);
   const items = [...(versions || [])].sort((a, b) => (b.versionNo ?? b.version_no ?? 0) - (a.versionNo ?? a.version_no ?? 0));
   const latestId = items[0]?.id;
   const doneCount = checklist.filter((_, index) => checked[index]).length;
+
+  async function viewVersion(versionNo) {
+    setVersionLoading(true);
+    setVersionError('');
+    setSavedVersion(null);
+    try {
+      setSavedVersion(await api.version(id, versionNo));
+    } catch (error) {
+      setVersionError(error.message || 'This saved version could not be loaded.');
+    } finally {
+      setVersionLoading(false);
+    }
+  }
 
   return (
     <div>
@@ -124,11 +140,17 @@ export default function Documents() {
                               {version.id === latestId && <StatusBadge status="generated" />}
                             </p>
                             <p className="mt-1 text-[10px] text-[#858c82] dark:text-[#9ca69c]">{formatDateTime(generatedAt)}</p>
+                            {version.snapshotAvailable === false && (
+                              <p className="mt-1 text-xs text-[#858c82] dark:text-[#9ca69c]">Original content was not saved. Generate a new version to download.</p>
+                            )}
                           </div>
                         </div>
                         <div className="flex items-center justify-between gap-3 sm:justify-end">
                           <span className="rounded-full bg-[#f0f1ee] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#687067] dark:bg-[#303530] dark:text-[#b6bdb4]">{format}</span>
-                          {fileUrl && fileUrl !== '#' ? (
+                          {version.snapshotAvailable === true && (
+                            <button type="button" disabled={versionLoading} onClick={() => viewVersion(versionNo)} className="app-link text-xs font-semibold disabled:opacity-50">View saved version</button>
+                          )}
+                          {version.snapshotAvailable !== false && fileUrl && fileUrl !== '#' ? (
                             <a href={fileUrl} download className="inline-flex min-h-9 items-center gap-2 rounded-full bg-[#31583b] px-4 text-[11px] font-semibold text-white hover:bg-[#284b32] dark:bg-[#779779] dark:text-[#101a12]"><Download size={13} /> Download</a>
                           ) : (
                             <span className="text-[10px] text-[#92998f]">Download unavailable</span>
@@ -140,8 +162,22 @@ export default function Documents() {
                 </ul>
               )}
           <p className="border-t border-[#ecece6] px-5 py-3 text-[10px] leading-5 text-[#858c82] dark:border-[#303a31] dark:text-[#9ca69c] sm:px-6">
-            Generating after editing creates a new version. Earlier versions remain available.
+            Generating after editing creates a new version. Saved versions keep their original content.
           </p>
+          <div aria-live="polite">
+            {versionLoading && <div className="p-5"><LoadingState label="Loading saved version…" /></div>}
+            {versionError && <div className="p-5"><ErrorState message={versionError} /></div>}
+            {savedVersion && (
+              <section className="border-t border-[#ecece6] p-5 dark:border-[#303a31]" aria-label={`Saved version ${savedVersion.versionNo}`}>
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <h2 className="text-sm font-semibold">Saved version {savedVersion.versionNo}</h2>
+                  <button type="button" onClick={() => setSavedVersion(null)} className="app-link text-xs">Close saved version</button>
+                </div>
+                <p className="mb-4 text-xs">This is the agreement as generated on {formatDateTime(savedVersion.generatedAt)}.</p>
+                <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-6">{savedVersion.contentText}</pre>
+              </section>
+            )}
+          </div>
         </Card>
 
         <Card className="p-5">

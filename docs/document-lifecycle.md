@@ -14,15 +14,15 @@
 7. A separate review request can be pending/accepted/completed/rejected without
    updating the draft status. Signing/finalization is not implemented.
 
-## Phase 1 target and compatibility decision
+## Phase 1 implementation and compatibility decision
 
-Generation will assemble once and store complete JSON/text, SHA-256 hash,
+Generation assembles once and stores complete JSON/text, SHA-256 hash,
 template/version identity, generation time and generating user in DocumentVersion.
-Version downloads and the new version-content API must read only that snapshot.
+Version downloads and the new version-content API read only that snapshot.
 The live draft preview remains an editable preview, not a historical version.
 
-Legacy versions have no historical content. The additive migration must leave
-their snapshot columns null. They must return an explicit snapshot-unavailable
+Legacy versions have no historical content. The additive migration leaves
+their snapshot columns null. They return an explicit snapshot-unavailable
 response; rendering current content as an old version would falsify history.
 Users can explicitly generate a new snapshot-backed version. A reconstructed
 legacy snapshot cannot truthfully be labeled the original historical content.
@@ -32,3 +32,55 @@ PDF byte-for-byte stability across future PDFKit/font upgrades is a different
 requirement and would require retained PDF bytes or a pinned rendering environment.
 Existing draft deletion/cascading deletion remains unchanged; retention policy is
 outside Phase 1.
+
+## Storage, hashing, and concurrency
+
+Snapshot schema version 1 contains template identity/title, language, saved field
+values, clause choices/overrides, interpolated clauses, all linked legal source
+IDs and source metadata/excerpts, complete text and generation time. The existing
+TemplateClause composite key is captured as `{templateId, clauseId}`.
+
+SHA-256 covers the complete recursively key-sorted JSON snapshot, including its
+complete text and timestamp. JSONB object-key reordering does not change the hash;
+array order does. New generations have new timestamps and normally new hashes.
+Historical reads validate the JSON shape, hash, text copy and row identity/time.
+
+Generation performs a draft write, assembly, version-number allocation, snapshot,
+file metadata and audit insert inside one Serializable transaction. A maximum of
+three attempts handles serialization conflicts. Errors roll back the complete
+operation. A PostgreSQL trigger blocks updates to snapshot-backed version rows;
+an all-or-none constraint permits untouched legacy rows while rejecting partial
+snapshots. A SHA-256 digest is an integrity check, not a digital signature or a
+defense against a database administrator who can replace triggers/data.
+
+## API and browser behavior
+
+Existing generation/list/download URLs and response keys are retained.
+Generation additionally returns `contentHash`. Version listing adds `contentHash`,
+`snapshotAvailable`, and `contentUrl` without returning the full snapshot payload.
+Both listing and reads require ownership, returning 404 for another user's data.
+
+`GET /api/drafts/:id/documents/:versionNo` returns the exact stored version's
+`contentText`, `contentJson`, hash and metadata. The versions page exposes
+**View saved version** and renders text safely with React. Historical fetches have
+no mock/live-draft fallback. The existing draft-clause preview remains live.
+
+PDF, existing DOCX text fallback, and TXT downloads all load the requested
+snapshot. Missing versions return 404, invalid version numbers/formats 400,
+missing legacy snapshots 409 (`snapshot_unavailable`), and failed integrity
+checks 409 (`snapshot_integrity_error`). Responses use `Cache-Control: private,
+no-store`. PDF generation is a pure renderer with fixed generation-date metadata,
+and signature names/dates come from saved fields.
+
+## Deployment
+
+From `server/`, run `npm run db:generate` and `npm run db:migrate:deploy` before
+running the updated backend. The new migration is
+`202611170001_document_snapshots`; no seeds or legacy text reconstruction are
+required. It was applied to the local development database during Phase 1.
+
+Do not roll back by dropping snapshot columns: doing so would destroy retained
+historical content. The older backend is not a safe operational rollback because
+it ignores snapshots. Prefer a forward fix, or disable generation/download while
+recovering a compatible backend. Back up PostgreSQL snapshots with other private
+document data. Retention and restore policy still need product decisions/testing.

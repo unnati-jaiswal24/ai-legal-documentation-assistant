@@ -15,6 +15,11 @@ An AI-assisted platform that helps Indian freelancers and small businesses draft
 
 **Reviewed templates · Deterministic rules · Retrieval-grounded AI**
 
+Implementation status (2026-11-17): the sections below include the original product
+roadmap. See the [verified architecture](docs/current-architecture.md) and
+[Phase 0/1 completion report](docs/phase-0-1-report.md) for implemented behavior,
+snapshot migration, verification results, and remaining limitations.
+
 [Overview](#-overview) · [Features](#-key-features) · [Architecture](#-architecture) · [Roadmap](#-interactive-project-roadmap) · [Security](#-privacy--security)
 
 </div>
