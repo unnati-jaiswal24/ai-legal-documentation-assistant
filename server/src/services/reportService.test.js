@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateDraftReport } from "./reportService.js";
+import { generateDraftReport as reportService } from "./reportService.js";
+
+const generateDraftReport=(input,options)=>reportService(input,{db:{aiRun:{create:async()=>({runId:'test-run'}),update:async()=>({})}},...options});
 
 const reportInput = {
   templateTitle: "Freelance Service Agreement",

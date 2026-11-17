@@ -1,0 +1,20 @@
+export const questionnaireFields = {
+  effective_date: "the date the agreement should begin",
+  freelancer_name: "the freelancer's legal name",
+  client_name: "the client's legal name",
+  scope_description: "the services and work included in the project",
+  fee_amount: "the total contractual fee",
+  payment_days: "the number of days allowed for an invoice to be paid",
+  include_nda: "whether the parties want confidentiality terms",
+  notice_days: "the notice period stated in the agreement",
+  arbitration_city: "the city named for dispute resolution",
+  deliverables: "the items or outcomes the freelancer will provide",
+  project_timeline: "the project start, milestone, and completion dates",
+  ip_arrangement: "the intended ownership or licence arrangement for work product",
+  confidentiality_requirements: "the kinds of information the parties intend to keep confidential",
+  termination_conditions: "the circumstances and process for ending the agreement",
+  governing_law: "the law the parties propose to govern the agreement",
+  jurisdiction: "the location the parties propose for dispute proceedings",
+  payment_milestones: "the contractual fee schedule and milestone amounts",
+};
+

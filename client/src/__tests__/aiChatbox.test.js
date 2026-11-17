@@ -51,7 +51,7 @@ describe('AI Chatbox Component States', () => {
 
   it('renders status indicators for configured, mock, not_configured, and error states', () => {
     const configuredHtml = renderToString(React.createElement(AiStatusIndicator, { status: 'configured' }));
-    assert.ok(configuredHtml.includes('AI Connected'));
+    assert.ok(configuredHtml.includes('AI Enabled'));
 
     const mockHtml = renderToString(React.createElement(AiStatusIndicator, { status: 'mock' }));
     assert.ok(mockHtml.includes('Mock Mode'));

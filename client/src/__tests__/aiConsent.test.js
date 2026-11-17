@@ -41,13 +41,15 @@ describe('AI Consent Dialog & Gate', () => {
     assert.ok(html.includes('AI Drafting Assistance Consent'));
   });
 
-  it('displays clear DPDPA and data minimization explanation', () => {
+  it('displays the actual data flow, limits of detection and explicit confirmation requirement', () => {
     const html = renderToString(React.createElement(AiConsentDialog, {
       isOpen: true,
       onConsent: () => {},
       onCancel: () => {},
     }));
-    assert.ok(html.includes('Digital Personal Data Protection Act'));
+    assert.ok(html.includes('without saving conversation text'));
+    assert.ok(html.includes('Confirm suggestions explicitly'));
+    assert.ok(html.includes('detection is not exhaustive'));
     assert.ok(html.includes('Aadhaar'));
     assert.ok(html.includes('PAN numbers'));
     assert.ok(html.includes('I consent &amp; continue') || html.includes('I consent'));

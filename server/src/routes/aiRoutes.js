@@ -1,5 +1,12 @@
 import { Router } from "express";
 import { z } from "zod";
+import { prisma } from '../lib/db.js';
+import { requireAuth } from '../middlewares/authMiddleware.js';
+import { loadAgreementDraft } from '../services/templateEngine.js';
+import { pinnedClauseMaterial } from '../services/clauseVersionService.js';
+import { intakeInputSchema } from '../ai/services/intakeService.js';
+import { featureEnabled } from '../ai/config/modelConfig.js';
+import { aiHealth } from '../ai/gateway/modelGateway.js';
 import { explainQuestionnaireFields, explainSingleClause, intakeChat } from "../services/aiService.js";
 import { generateDraftReport, reportInputSchema } from "../services/reportService.js";
 
@@ -12,6 +19,14 @@ const reportRequestSchema = reportInputSchema.extend({ consent: z.literal(true) 
 const LIMIT = 10;
 const WINDOW_MS = 60_000;
 const REPORT_LIMIT = 5;
+function requestSignal(req,res) {
+  const controller=new AbortController();
+  const abort=()=>{if(!res.writableEnded)controller.abort();cleanup();};
+  const cleanup=()=>{req.off('aborted',abort);res.off('close',abort);res.off('finish',cleanup);};
+  req.once('aborted',abort);res.once('close',abort);res.once('finish',cleanup);
+  return controller.signal;
+}
+
 
 function isRateLimited(requestCounts, req, limit) {
   const clientKey = req.ip || req.socket.remoteAddress || "unknown";
@@ -33,19 +48,22 @@ function statusFor(errorCode) {
   if (errorCode === "rate_limited") return 429;
   if (errorCode === "ai_disabled" || errorCode === "ai_not_configured") return 503;
   if (errorCode === "quota_exceeded") return 429;
-  if (errorCode === "invalid_input") return 400;
+  if (["invalid_input","input_too_large","personal_data_blocked","consent_required"].includes(errorCode)) return 400;
+  if (["cloud_provider_disabled","model_not_available","ai_configuration_invalid","audit_unavailable"].includes(errorCode)) return 503;
   return 502;
 }
 
 export function createAiRouter({
-  enabled = process.env.ENABLE_DEV_AI_ROUTE === "true" && process.env.NODE_ENV === "development",
-  reportsEnabled = process.env.GEMINI_REPORT_GENERATION_ENABLED === "true",
+  enabled = process.env.AI_GENERIC_EXPLANATIONS_ENABLED === "true" || (process.env.AI_GENERIC_EXPLANATIONS_ENABLED === undefined && process.env.ENABLE_DEV_AI_ROUTE === "true" && process.env.NODE_ENV === "development"),
+  reportsEnabled = featureEnabled("AI_REPORT_GENERATION_ENABLED","GEMINI_REPORT_GENERATION_ENABLED"),
+  db = prisma, authenticate = requireAuth, createIntake = intakeChat, explainClause = explainSingleClause, health = aiHealth,
   explainFields = explainQuestionnaireFields,
   createReport = generateDraftReport,
 } = {}) {
   const router = Router();
   const requestCounts = new Map();
   const reportRequestCounts = new Map();
+  router.use((_req,res,next)=>{res.setHeader("Cache-Control","private, no-store");next();});
 
   router.post("/report-content", async (req, res) => {
     if (!reportsEnabled) {
@@ -74,12 +92,12 @@ export function createAiRouter({
 
     try {
       const { consent, ...input } = parsed.data;
-      const result = await createReport(input, { consent });
+      const result = await createReport(input, { consent, db, signal:requestSignal(req,res) });
       if (result.status !== "ready") {
         const code = result.errorCode || "provider_error";
         const message = {
           ai_disabled: "AI report generation is disabled.",
-          ai_not_configured: "Gemini is not configured on the server.",
+          ai_not_configured: "AI is not configured on the server.",
           quota_exceeded: "The AI service quota is temporarily unavailable.",
           timeout: "The AI service took too long to respond. Please retry.",
           invalid_provider_response: "The AI service returned an invalid report.",
@@ -127,7 +145,7 @@ export function createAiRouter({
     }
 
     try {
-      const result = await explainFields(parsed.data.fieldKeys, { consent: parsed.data.consent });
+      const result = await explainFields(parsed.data.fieldKeys, { consent: parsed.data.consent, db, signal:requestSignal(req,res) });
       if (result.status !== "ready") {
         const code = result.errorCode || "provider_error";
         const message = {
@@ -157,122 +175,39 @@ export function createAiRouter({
     }
   });
 
-  router.get("/status", async (_req, res) => {
-    const provider = process.env.AI_PROVIDER || (process.env.GEMINI_API_KEY ? "gemini" : "ollama");
-    const model = provider === "ollama" ? (process.env.OLLAMA_MODEL || "llama3.2:3b") : (process.env.GEMINI_MODEL || "gemini-2.5-flash");
-    const isLocal = provider === "ollama";
+  router.get('/status',async(req,res)=>res.json(await health({signal:requestSignal(req,res)})));
 
-    if (isLocal) {
-      const baseUrl = process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434";
-      try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 2000);
-        const pingRes = await fetch(`${baseUrl}/api/tags`, { signal: controller.signal });
-        clearTimeout(timeout);
-
-        if (pingRes.ok) {
-          const data = await pingRes.json().catch(() => ({}));
-          const models = Array.isArray(data.models) ? data.models.map((m) => m.name) : [];
-          const modelNamePrefix = model.split(":")[0];
-          const modelFound = models.some((m) => m.startsWith(modelNamePrefix));
-          return res.json({
-            status: "ready",
-            provider: "ollama",
-            model,
-            isLocal: true,
-            modelFound,
-            availableModels: models,
-          });
-        }
-
-        return res.json({
-          status: "degraded",
-          provider: "ollama",
-          model,
-          isLocal: true,
-          error: `Ollama returned HTTP ${pingRes.status}`,
-        });
-      } catch (err) {
-        return res.json({
-          status: "degraded",
-          provider: "ollama",
-          model,
-          isLocal: true,
-          error: `Ollama service unreachable at ${baseUrl} (${err.name === "AbortError" ? "timed out" : err.message})`,
-        });
-      }
-    }
-
-    if (!process.env.GEMINI_API_KEY) {
-      return res.json({
-        status: "not_configured",
-        provider: "gemini",
-        model,
-        isLocal: false,
-        error: "GEMINI_API_KEY is not configured",
-      });
-    }
-
-    return res.json({
-      status: "ready",
-      provider: "gemini",
-      model,
-      isLocal: false,
-    });
+  router.post('/intake-chat',authenticate,async(req,res)=>{
+    const parsed=intakeInputSchema.safeParse(req.body);
+    if(!parsed.success)return res.status(400).json({status:'unavailable',error:'Provide an owned draft, a bounded conversation and explicit consent.',code:'invalid_input'});
+    if(isRateLimited(requestCounts,req,LIMIT))return res.status(429).json({status:'unavailable',error:'Too many AI requests. Please try again later.',code:'rate_limited'});
+    try {
+      const owned=await db.draft.findFirst({where:{draftId:parsed.data.draftId,userId:req.user.id},select:{draftId:true}});
+      if(!owned)return res.status(404).json({status:'unavailable',error:'Draft not found.',code:'draft_not_found'});
+      const draft=await loadAgreementDraft(owned.draftId,db);
+      const result=await createIntake(parsed.data,{draft,db,context:{userId:req.user.id,draftId:draft.draftId},signal:requestSignal(req,res)});
+      if(result.status!=='ready')return res.status(statusFor(result.errorCode)).json({...result,code:result.errorCode,error:'AI intake is unavailable. You can continue filling the questionnaire manually.'});
+      return res.json(result);
+    } catch { return res.status(503).json({status:'unavailable',error:'AI intake is unavailable.',code:'provider_error'}); }
   });
 
-  router.post("/intake-chat", async (req, res) => {
-    const { draftId, message, history, consent } = req.body || {};
-    if (!consent) {
-      return res.status(400).json({
-        status: "unavailable",
-        error: "Please review and grant AI consent before using drafting assistant.",
-        code: "consent_required",
-      });
-    }
-
-    if (!message || typeof message !== "string" || !message.trim()) {
-      return res.status(400).json({
-        status: "unavailable",
-        error: "Message is required.",
-        code: "invalid_input",
-      });
-    }
-
+  const explanationRequest=z.object({draftId:z.string().uuid(),clauseId:z.coerce.number().int().positive(),consent:z.literal(true)}).strict();
+  router.post('/explain-clause',authenticate,async(req,res)=>{
+    const parsed=explanationRequest.safeParse(req.body);
+    if(!parsed.success)return res.status(400).json({status:'unavailable',error:'Provide an owned draft, assigned clause ID and explicit consent.',code:'invalid_input'});
+    if(isRateLimited(requestCounts,req,LIMIT))return res.status(429).json({status:'unavailable',error:'Too many AI requests. Please try again later.',code:'rate_limited'});
     try {
-      const result = await intakeChat({ draftId, message, history, consent: true });
+      const owned=await db.draft.findFirst({where:{draftId:parsed.data.draftId,userId:req.user.id},select:{draftId:true}});
+      if(!owned)return res.status(404).json({status:'unavailable',error:'Draft not found.',code:'draft_not_found'});
+      const draft=await loadAgreementDraft(owned.draftId,db);
+      const link=draft.template.clauses.find(c=>c.clauseId===parsed.data.clauseId);
+      if(!link)return res.status(404).json({status:'unavailable',error:'Clause not found.',code:'clause_not_found'});
+      const {texts,sources}=pinnedClauseMaterial(link);
+      const text=texts.find(t=>t.languageCode===draft.languageCode)||texts.find(t=>t.languageCode==='en')||texts[0];
+      const result=await explainClause({clauseId:link.clauseId,clauseTitle:text.title,legalText:text.legalText,sources,consent:true},{db,context:{userId:req.user.id,draftId:draft.draftId,retrievedSourceIds:sources.map(s=>s.sectionId)},signal:requestSignal(req,res)});
+      if(result.status!=='ready')return res.status(statusFor(result.errorCode)).json({...result,code:result.errorCode,error:'AI explanation is unavailable. Read the reviewed clause and source information instead.'});
       return res.json(result);
-    } catch (err) {
-      console.error("Intake chat route failed:", err);
-      return res.status(500).json({
-        status: "unavailable",
-        error: "AI drafting assistant encountered an error.",
-        code: "provider_error",
-      });
-    }
-  });
-
-  router.post("/explain-clause", async (req, res) => {
-    const { clauseId, clauseTitle, legalText, consent } = req.body || {};
-    if (!consent) {
-      return res.status(400).json({
-        status: "unavailable",
-        error: "User consent is required before explaining clauses.",
-        code: "consent_required",
-      });
-    }
-
-    try {
-      const result = await explainSingleClause({ clauseId, clauseTitle, legalText, consent: true });
-      return res.json(result);
-    } catch (err) {
-      console.error("Explain clause route failed:", err);
-      return res.status(500).json({
-        status: "unavailable",
-        error: "Clause explanation failed.",
-        code: "provider_error",
-      });
-    }
+    } catch {return res.status(503).json({status:'unavailable',error:'AI explanation is unavailable.',code:'provider_error'});}
   });
 
   return router;

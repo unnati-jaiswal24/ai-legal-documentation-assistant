@@ -87,7 +87,7 @@ export default function useAiAssistant({ draftId = null, onFieldsExtracted = nul
         const response = await sendIntakeChat({
           draftId,
           message: trimmed,
-          history: [...messages, userMessage],
+          history: messages.slice(-8),
           consent: true,
         });
 
@@ -95,8 +95,9 @@ export default function useAiAssistant({ draftId = null, onFieldsExtracted = nul
           id: `assistant-${Date.now()}`,
           role: 'assistant',
           content: response.reply_text,
+          fieldSuggestions: response.fieldSuggestions,
           extracted_fields: response.extracted_fields,
-          missing_fields: response.missing_fields,
+          missing_fields: response.missingFieldKeys || response.missing_fields,
           next_question: response.next_question,
           needs_legal_review: Boolean(response.needs_legal_review),
           disclaimer: response.disclaimer,
@@ -105,9 +106,10 @@ export default function useAiAssistant({ draftId = null, onFieldsExtracted = nul
 
         setMessages((prev) => [...prev, assistantMessage]);
 
-        // Notify parent if fields were extracted
-        if (response.extracted_fields && onFieldsExtracted) {
-          onFieldsExtracted(response.extracted_fields);
+        // Proposals remain separate from answers until the user explicitly confirms.
+        if (onFieldsExtracted) {
+          const proposals = response.fieldSuggestions || Object.entries(response.extracted_fields || {}).map(([fieldKey,value])=>({fieldKey,value,confidence:null,evidence:'Development mock suggestion'}));
+          onFieldsExtracted(proposals);
         }
       } catch (err) {
         if (err instanceof AiConsentRequiredError) {

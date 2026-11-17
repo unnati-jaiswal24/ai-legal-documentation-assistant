@@ -1,0 +1,144 @@
+# Bounded AI subsystem
+
+Broad implementation step 5 replaces feature-owned provider calls with one
+server-owned, audited boundary. It does not add RAG, clause recommendation,
+pre-review or AI authority over legal content or workflow.
+
+## Runtime boundary
+
+Feature services under `server/src/ai/services` validate consent/input and prepare
+minimal context. `gateway/modelGateway.js` owns provider policy, versioned system
+prompts, JSON Schema conversion, inference bounds, cancellation, Zod output checks,
+semantic checks, PII output screening and required AiRun metadata writes.
+`gateway/ollamaGateway.js` owns the local HTTP transport. Features do not import a
+provider SDK or call provider endpoints directly. Existing aiService/reportService
+module paths remain compatibility facades.
+
+Prompts are defined only in promptRegistry.js: intake:v2, clause-explanation:v2,
+reviewed-explanations:v2, questionnaire-help:v2 and report-summary:v2. Each has a
+schema version recorded in AiRun. The browser cannot supply a system prompt,
+model, provider or output schema. History roles are user/assistant only.
+
+Each feature has a strict Zod output schema. Its JSON Schema is passed as Ollama's
+`format`, then the returned JSON is parsed, checked with Zod and checked for
+feature-specific identity/type constraints. This follows the provider's
+[structured-output API](https://ollama.com/blog/structured-outputs). A schema does
+not establish legal accuracy: untrusted values remain data, and no AI response
+enters deterministic validation, template approval or legal-text assembly.
+
+Inference uses temperature 0.1, bounded context/output, no application retries and
+one configured SDK attempt. Request cancellation and timeout bound even injected
+transports that ignore cancellation. Provider bodies/errors are never returned or
+logged. Health checks require the exact installed model tag, not a matching prefix.
+There is no fabricated explanation, rule-parser fallback, cloud failover or implicit
+browser mock fallback when an inference fails.
+
+## Provider policy
+
+Ollama is the default, regardless of whether a Gemini API key happens to exist.
+Intake and single-clause explanation always use Ollama. Generic guidance and
+redacted report summaries use the configured provider. Explicit Gemini remains a
+development compatibility path; every cloud call is rejected in production.
+
+Production Ollama URLs are restricted to loopback, Docker hostname `ollama`, or
+private IPv4 addresses. Public hosts are rejected. Before sending agreement data,
+production inference fetches model tags and rejects missing tags, remote_host /
+remote_model entries and cloud-tagged models. Operators must still isolate the
+model service and control egress: these checks do not attest to a malicious proxy
+or provide infrastructure-level privacy guarantees. Other internal DNS names and
+private IPv6 endpoints are not supported by this initial production allowlist.
+
+## Configuration
+
+| Setting | Default / behavior |
+| --- | --- |
+| AI_ENABLED | true for compatibility; false blocks inference and health checks |
+| AI_PROVIDER | ollama; gemini is explicit and development-only |
+| OLLAMA_BASE_URL | http://127.0.0.1:11434 |
+| OLLAMA_CHAT_MODEL | OLLAMA_MODEL compatibility alias, then llama3.2:3b |
+| OLLAMA_EMBEDDING_MODEL | optional reserved config; no embeddings requested yet |
+| AI_REQUEST_TIMEOUT_MS | 30000; range 100–120000 |
+| AI_MAX_INPUT_CHARS | 12000 across prepared input and history; range 100–100000 |
+| AI_MAX_HISTORY_MESSAGES | 8; range 0–30; excess rejected, not silently trusted |
+| AI_MAX_OUTPUT_CHARS | 16000; range 100–100000; HTTP envelope also bounded |
+| AI_CONTEXT_SIZE | 8192; range 1024–32768 |
+| AI_MAX_OUTPUT_TOKENS | 2048; range 128–8192 |
+| AI_GENERIC_EXPLANATIONS_ENABLED | explicit flag; legacy GEMINI_GENERIC_EXPLANATIONS_ENABLED fallback in services |
+| AI_REPORT_GENERATION_ENABLED | explicit flag; legacy GEMINI_REPORT_GENERATION_ENABLED fallback |
+
+Invalid limits/provider/URL/master flag fail closed. Generic questionnaire routes
+are enabled by the new generic flag, or the legacy development-only
+ENABLE_DEV_AI_ROUTE when the new flag is absent. Existing Gemini model/key settings
+remain server-only and are never exposed by health responses. Compose enables the
+local feature flags and disables legacy Gemini flags. Production browser builds
+always disable mocks; development mocks require explicit VITE_AI_MOCK_MODE=true.
+
+## Context and APIs
+
+`POST /api/ai/intake-chat` requires authentication, an owned draft UUID, explicit
+consent, a bounded message and bounded history. It loads the template's fields,
+types and select options on the server. All supplied history is scanned for common
+identifiers, including assistant history supplied by a client.
+
+Intake returns fieldSuggestions, missingFieldKeys and nextQuestion. Suggestions
+must reference known fields, have unique keys, type-compatible values and verbatim
+evidence present in a user turn. Unknown keys, duplicates, unsupported types,
+invalid options/dates and fabricated evidence reject the whole output. Missing-key
+lists are advisory; the deterministic validator remains authoritative. Evidence
+matching does not prove that a model interpreted the statement correctly.
+
+No AI service writes DraftFieldValue or workflow status. The questionnaire displays
+proposals separately and requires Confirm value before an edit changes. A separate
+normal Save persists the answer. Dismiss leaves it unchanged. Model confidence is
+not displayed as a calibrated accuracy claim. Database provenance / confirmedAt
+and persisted pending suggestions are the next delivery, not claimed here.
+
+`POST /api/ai/explain-clause` now accepts only draftId, clauseId and consent and
+requires ownership. It loads the pinned ClauseVersion's unfilled reviewed text
+and frozen source excerpts; submitted legalText/title are rejected. It does not
+send interpolated personal answers or custom legal-text overrides. The explanation
+is of reviewed template wording, not a review of a user's edited agreement.
+Server source IDs are recorded with the run. This is pinned-source context, not the
+later retrieval/citation-validation pipeline.
+
+`GET /api/ai/status` reports safe configuration/model readiness without provider
+URLs or raw errors. Generic questionnaire-help and report-content retain their
+strict consent schemas and rate limits; they remain anonymous compatibility APIs.
+Questionnaire help sends only allowlisted generic descriptions. Report summaries
+redact name/identifier fields and common identifiers before inference. Their runs
+have null user/draft IDs and outputs are not persisted or exposed in history APIs.
+
+## Audit, privacy and failure behavior
+
+Migration 202611170006_ai_runs adds feature, actor/draft references where verified,
+provider/model, prompt/schema versions, status, duration, SHA-256 input hash,
+source IDs, nullable output JSON and safe error code. An audit row is created before
+inference; completion/failure updates are required before returning an output.
+Audit failure returns unavailable. No feature persists raw prompts, conversation,
+prepared inputs or outputJson. Input hashes are metadata, not anonymization; low
+entropy inputs can be guessed. No retention policy was invented. A process crash
+may leave PENDING metadata; reconciliation is future observability work.
+
+Generic and report responses keep their previous ready/unavailable shapes. Intake
+uses the explicit suggestion contract instead of extracted_fields. The browser
+propagates authentication, missing-route, disabled-service, provider and network
+failures. Explicit development mock mode is distinct from provider failure.
+
+PII detection/redaction is heuristic and not exhaustive. Prompts/schema/semantic
+bindings cannot guarantee absence of unsupported legal statements inside prose.
+Consent version v2 describes actual data sent, metadata retention, detection limits
+and confirmation. Provider-neutral user disclosures replace hardcoded Gemini claims.
+None of these checks constitutes legal approval or regulatory compliance advice.
+
+## Deployment and verification
+
+Run server db:generate and db:migrate:deploy before serving the new API. All seven
+migrations were applied to the local development DB. Use the exact installed
+Ollama tag. If the model is absent/unreachable, AI returns unavailable and manual
+questionnaire/rule validation/snapshot generation remains functional.
+
+The automated suites use a deterministic local HTTP model fixture and disposable
+PostgreSQL schemas. The browser check used real application/authentication and the
+same isolated model transport. A live local Ollama check could not run because
+nothing was listening on 127.0.0.1:11434. No provider/model-quality evaluation,
+cloud inference or production deployment is claimed by those tests.

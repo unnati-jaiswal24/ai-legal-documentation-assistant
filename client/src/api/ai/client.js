@@ -108,6 +108,7 @@ export async function sendIntakeChat(request) {
     const res = await fetch(`${API_BASE_URL}/ai/intake-chat`, {
       method: 'POST',
       headers,
+      credentials: 'include',
       body: JSON.stringify({
         draftId: request.draftId,
         message: request.message,
@@ -125,21 +126,16 @@ export async function sendIntakeChat(request) {
     }
 
     if (!res.ok) {
-      // If the backend endpoint does not exist yet (404/503), fall back gracefully to mock adapter
-      if (res.status === 404 || res.status === 503) {
-        devLog(`Backend endpoint not available (${res.status}); using mock fallback`);
-        return mockIntakeChat(request);
-      }
       const errJson = await res.json().catch(() => ({}));
       throw new AiError(errJson.error || `AI service returned error HTTP ${res.status}`, 'HTTP_ERROR', res.status);
     }
 
-    return await res.json();
+    const result = await res.json();
+    if (result.status !== 'ready') throw new AiError('AI assistance is unavailable.', result.errorCode || 'SERVICE_UNAVAILABLE');
+    return result;
   } catch (error) {
     if (error instanceof AiError) throw error;
-    // Network failure (server down or offline) -> fallback to mock adapter
-    devLog('Network failure calling backend; using mock fallback');
-    return mockIntakeChat(request);
+    throw new AiError('AI intake is unavailable. Continue filling the questionnaire manually.', 'SERVICE_UNAVAILABLE');
   }
 }
 
@@ -172,10 +168,10 @@ export async function explainClause(request) {
     const res = await fetch(`${API_BASE_URL}/ai/explain-clause`, {
       method: 'POST',
       headers,
+      credentials: 'include',
       body: JSON.stringify({
         clauseId: request.clauseId,
-        clauseTitle: request.clauseTitle,
-        legalText: request.legalText,
+        draftId: request.draftId,
         consent: true,
       }),
     });
@@ -185,18 +181,15 @@ export async function explainClause(request) {
     }
 
     if (!res.ok) {
-      if (res.status === 404 || res.status === 503) {
-        devLog(`Backend endpoint not available (${res.status}); using mock fallback`);
-        return mockExplainClause(request);
-      }
       const errJson = await res.json().catch(() => ({}));
       throw new AiError(errJson.error || `HTTP ${res.status}`, 'HTTP_ERROR', res.status);
     }
 
-    return await res.json();
+    const result = await res.json();
+    if (result.status !== 'ready') throw new AiError('AI assistance is unavailable.', result.errorCode || 'SERVICE_UNAVAILABLE');
+    return result;
   } catch (error) {
     if (error instanceof AiError) throw error;
-    devLog('Network failure in explainClause; using mock fallback');
-    return mockExplainClause(request);
+    throw new AiError('AI explanations are unavailable. Read the reviewed clause instead.', 'SERVICE_UNAVAILABLE');
   }
 }

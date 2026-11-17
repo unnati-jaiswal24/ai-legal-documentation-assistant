@@ -25,6 +25,9 @@ The [Phase 3 report](docs/phase-3-report.md) covers the Admin Template Studio at
 
 Phase 4: [deterministic template rules](docs/template-rules.md) and
 [implementation report](docs/phase-4-report.md).
+
+Step 5: [bounded AI subsystem](docs/ai-subsystem.md) and
+[delivery report](docs/phase-5-report.md).
 `/admin/templates` and the verified-expert review queue at `/legal-review/studio`.
 
 [Overview](#-overview) · [Features](#-key-features) · [Architecture](#-architecture) · [Roadmap](#-interactive-project-roadmap) · [Security](#-privacy--security)

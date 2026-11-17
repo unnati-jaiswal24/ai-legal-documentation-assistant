@@ -16,6 +16,7 @@ import { isAiEnabled, hasUserConsented } from '../../api/ai/config';
 export default function ClauseExplanationPanel({
   isOpen,
   clause,
+  draftId,
   onClose,
   onRequestConsent,
 }) {
@@ -59,8 +60,7 @@ export default function ClauseExplanationPanel({
     try {
       const result = await explainClause({
         clauseId: clause.id,
-        clauseTitle: clause.title,
-        legalText: clause.legalText || clause.legal_text || clause.plainText || clause.plain_text,
+        draftId,
         consent: true,
       });
       setExplanation(result);

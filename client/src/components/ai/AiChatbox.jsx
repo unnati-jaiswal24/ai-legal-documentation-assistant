@@ -37,6 +37,7 @@ export default function AiChatbox({
     loading,
     error,
     aiStatus,
+    hasConsent,
     showConsentModal,
     setShowConsentModal,
     grantConsent,
@@ -61,6 +62,7 @@ export default function AiChatbox({
 
   const handleSend = () => {
     if (!inputText.trim() || loading) return;
+    if (!hasConsent) { setShowConsentModal(true); return; }
     const textToSend = inputText;
     setInputText('');
     clearSensitiveWarning();
@@ -174,7 +176,7 @@ export default function AiChatbox({
                   The platform is running in safe mode. You can still complete and generate agreements using our verified questionnaire forms and templates.
                 </p>
                 <p className="mt-4 text-[11px] text-[#838c82] dark:text-[#8f998e]">
-                  When an administrator configures the backend AI key, interactive intake will activate automatically.
+                  An administrator can enable the local model service. You can continue completing the questionnaire manually.
                 </p>
               </div>
             ) : (
@@ -201,7 +203,7 @@ export default function AiChatbox({
                       <div className="mt-4 flex flex-wrap justify-center gap-1.5">
                         {[
                           'I am drafting a web design contract for ₹75,000.',
-                          'Who owns the intellectual property after payment?',
+                          'The project includes source files and design assets.',
                           'Include a 30-day payment term and mutual NDA.',
                         ].map((promptText) => (
                           <button
@@ -258,6 +260,7 @@ export default function AiChatbox({
                             </div>
                           )}
 
+                          {msg.fieldSuggestions?.length>0&&<a href="#ai-field-suggestions" onClick={()=>{if(isDocked)onClose();}} className="mt-3 block text-xs font-semibold underline">Review suggested values before applying them</a>}
                           {/* Still Missing Checklist */}
                           {msg.missing_fields && msg.missing_fields.length > 0 && (
                             <div className="mt-2.5 rounded-lg bg-[#f8f9f6] p-2 dark:bg-[#222c23]">
@@ -268,7 +271,7 @@ export default function AiChatbox({
                                 {msg.missing_fields.map((field) => (
                                   <li key={field} className="flex items-center gap-1 text-[10px] text-[#6d776c] dark:text-[#a2aca1]">
                                     <span className="h-1 w-1 rounded-full bg-[#8b948a]" />
-                                    <span>{field}</span>
+                                    <span>{field.replaceAll("_"," ")}</span>
                                   </li>
                                 ))}
                               </ul>

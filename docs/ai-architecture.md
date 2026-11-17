@@ -1,6 +1,15 @@
 # AI architecture and boundaries
 
-## Baseline
+## Current subsystem (broad step 5)
+
+AI feature services now use one bounded, audited, schema-constrained gateway.
+Production rejects cloud providers/models, intake proposals require explicit UI
+confirmation, and explanation routes load pinned material from owned drafts.
+Deterministic validation/rules/assembly remain independent of inference. See the
+[current subsystem](ai-subsystem.md) and [delivery report](phase-5-report.md) for
+configuration, exact boundaries and remaining provenance/RAG work.
+
+## Historical baseline
 
 `server/src/services/aiService.js` handles local intake/explanation and optional
 Gemini batch explanations/questionnaire guidance. `config/aiConfig.js` wraps

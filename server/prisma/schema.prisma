@@ -42,6 +42,7 @@ model User {
   consultationMessages ConsultationMessage[]
   reviewRequestsAsClient ReviewRequest[]       @relation("ClientReviewRequests")
   notifications        Notification[]
+  aiRuns               AiRun[]
   auditLogs            AuditLog[]
 
   @@map("users")
@@ -395,6 +396,8 @@ model Draft {
   consultations Consultation[]
   reviewRequests ReviewRequest[]
 
+  aiRuns       AiRun[]
+
   @@map("drafts")
 }
 
@@ -548,4 +551,28 @@ model Notification {
   user           User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
 
   @@map("notifications")
+}
+
+model AiRun {
+  runId              String @id @default(dbgenerated("gen_random_uuid()")) @map("run_id") @db.Uuid
+  feature            String
+  userId             String? @map("user_id") @db.Uuid
+  draftId            String? @map("draft_id") @db.Uuid
+  provider           String
+  modelName          String @map("model_name")
+  promptVersion      String @map("prompt_version")
+  schemaVersion      String @map("schema_version")
+  status             String
+  durationMs         Int? @map("duration_ms")
+  inputHash          String @map("input_hash")
+  retrievedSourceIds Json @default("[]") @map("retrieved_source_ids")
+  outputJson         Json? @map("output_json")
+  errorCode          String? @map("error_code")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user               User? @relation(fields:[userId],references:[userId],onDelete:SetNull)
+  draft              Draft? @relation(fields:[draftId],references:[draftId],onDelete:SetNull)
+
+  @@index([userId,createdAt])
+  @@index([draftId,createdAt])
+  @@map("ai_runs")
 }

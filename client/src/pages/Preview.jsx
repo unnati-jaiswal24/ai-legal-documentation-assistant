@@ -117,8 +117,10 @@ export default function Preview() {
       />
 
       <ClauseExplanationPanel
+        key={`${id}:${explainingClause?.id || "none"}`}
         isOpen={Boolean(explainingClause) && !consentOpen}
         clause={explainingClause}
+        draftId={id}
         onClose={() => setExplainingClause(null)}
         onRequestConsent={() => setConsentOpen(true)}
       />
@@ -146,7 +148,7 @@ export default function Preview() {
             className="mt-1 h-4 w-4 rounded accent-[#45674c]"
           />
           <span>
-            I agree to send my saved agreement answers to Google Gemini to create a non-binding report summary. The server masks common identifiers and name fields first, but other agreement details are sent to the configured AI provider. Do not include highly sensitive information.
+            I agree to send my saved agreement answers to the configured AI service to create a non-binding report summary. The server masks common identifiers and name fields first, but other agreement details are sent to the configured AI provider. Do not include highly sensitive information.
           </span>
         </label>
       </div>

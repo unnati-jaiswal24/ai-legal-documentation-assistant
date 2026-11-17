@@ -1,3 +1,4 @@
+import AiFieldSuggestions from '../components/ai/AiFieldSuggestions';
 import { useCallback, useMemo, useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Save, Sparkles } from 'lucide-react';
@@ -67,6 +68,8 @@ export default function FillQuestions() {
   const [aiConsent, setAiConsent] = useState(false);
   const [aiHelp, setAiHelp] = useState({});
   const [aiHelpLoading, setAiHelpLoading] = useState({});
+  const [aiProposalState,setAiProposalState]=useState({draftId:null,suggestions:[]});
+  const aiSuggestions=aiProposalState.draftId===id?aiProposalState.suggestions:[];
   const [aiChatOpen, setAiChatOpen] = useState(false);
 
   const loadDraft = useCallback(() => fetchDraft(id).then(unwrapDraft), [id]);
@@ -144,21 +147,18 @@ export default function FillQuestions() {
     return Object.keys(errors).length === 0;
   }
 
-  // Auto-populate questionnaire fields when the AI chat extracts values
-  const handleFieldsExtracted = useCallback((extracted) => {
-    if (!extracted || !fields.length || !draft) return;
-    setEdits((current) => {
-      const nextValues = { ...(current.draftId === draft.id ? current.values : {}) };
-      for (const [key, val] of Object.entries(extracted)) {
-        const matched = fields.find((f) => (f.fieldKey || f.field_key) === key);
-        if (matched && val !== undefined) {
-          nextValues[matched.id] = val;
-        }
-      }
-      return { draftId: draft.id, values: nextValues };
-    });
-    setSaved(false);
-  }, [fields, draft]);
+  const handleFieldsExtracted = useCallback((proposals) => {
+    setAiProposalState({draftId:id,suggestions:proposals.filter(s=>fields.some(f=>(f.fieldKey||f.field_key)===s.fieldKey))});
+  }, [fields,id]);
+  function confirmSuggestion(suggestion) {
+    const field=fields.find(f=>(f.fieldKey||f.field_key)===suggestion.fieldKey);
+    if(field)update(field.id,suggestion.value);
+    dismissSuggestion(suggestion.fieldKey);
+  }
+
+  function dismissSuggestion(key) {
+    setAiProposalState(current=>current.draftId===id?{...current,suggestions:current.suggestions.filter(s=>s.fieldKey!==key)}:current);
+  }
 
   async function requestAiHelp(fieldKey) {
     setAiHelpLoading((current) => ({ ...current, [fieldKey]: true }));
@@ -221,7 +221,6 @@ export default function FillQuestions() {
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!draft) return <ErrorState message="This draft could not be found." />;
 
-  const templateTitle = draft.template?.title || 'Freelance service agreement';
   return (
     <div>
       <StepBar id={id} active="fill" />
@@ -262,6 +261,7 @@ export default function FillQuestions() {
         <div className="h-full rounded-full bg-[#78977b] transition-[width] duration-300" style={{ width: fields.length ? `${(filledCount / fields.length) * 100}%` : '0%' }} />
       </div>
 
+      <AiFieldSuggestions suggestions={aiSuggestions} fields={fields} onConfirm={confirmSuggestion} onDismiss={dismissSuggestion}/>
       <form onSubmit={handleSaveSubmit}>
         <Card className="p-5 sm:p-8">
           {fields.some((field) => AI_HELP_FIELDS.has(field.fieldKey || field.field_key)) && (
@@ -277,7 +277,7 @@ export default function FillQuestions() {
                   className="mt-1 h-4 w-4 rounded accent-[#45674c]"
                 />
                 <span>
-                  I consent to sending only the selected generic question identifier to Gemini for general guidance. My answers, personal details, and document text will not be sent.
+                  I consent to sending only the selected generic question identifier to the configured AI service for general guidance. My answers, personal details, and document text will not be sent.
                 </span>
               </label>
             </div>
@@ -381,6 +381,7 @@ export default function FillQuestions() {
 
       {/* Docked AI Chatbox on the intake questionnaire */}
       <AiChatbox
+        key={id}
         isDocked
         isOpen={aiChatOpen}
         onClose={() => setAiChatOpen(false)}

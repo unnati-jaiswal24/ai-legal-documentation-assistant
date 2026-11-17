@@ -129,3 +129,13 @@ The Review screen saves choices before validation and exposes explanations.
 New snapshots add optional matched-rule/decision provenance to schemaVersion 1.
 Old snapshots retain their exact JSON/hash and historical exports do not run the
 rule engine. See [template rules](template-rules.md) for precedence and deployment.
+
+## Step 5 AI boundary
+
+Intake AI returns typed fieldSuggestions and never writes draft answers or status.
+The questionnaire requires explicit confirmation to copy a proposal into an edit,
+then a separate normal save. Explanation requests load only an owned draft's pinned
+reviewed clause text and frozen sources, not interpolated/custom content. AiRun
+records metadata without raw prompts/outputs. No AI response can approve a template,
+change a rule result or bypass the transactional generation gate. Persistent field
+provenance is the next delivery; see [AI subsystem](ai-subsystem.md).

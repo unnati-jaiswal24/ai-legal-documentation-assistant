@@ -83,3 +83,13 @@ immutable. User review exposes explicit clause choices and deterministic guidanc
 Generation enforces rules, fields and placeholders atomically, with saved decision
 provenance. No AI is called and existing snapshots remain independent of live rules.
 See [template rules](template-rules.md) and the [Phase 4 report](phase-4-report.md).
+
+## Step 5 bounded AI subsystem
+
+AI feature logic lives under server/src/ai with a single audited model gateway,
+versioned prompts, strict output schemas and semantic/PII guards. Ollama is the
+default; cloud inference and cloud-backed model tags are blocked in production.
+Owned intake/explanation APIs use server-selected template context. Intake proposals
+require UI confirmation and a normal save. The additive AiRun table records metadata
+without raw conversations or generated outputs. Existing legal snapshots/rules and
+manual generation remain independent. See [AI subsystem](ai-subsystem.md).
