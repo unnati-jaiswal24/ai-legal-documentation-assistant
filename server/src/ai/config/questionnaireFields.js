@@ -17,4 +17,3 @@ export const questionnaireFields = {
   jurisdiction: "the location the parties propose for dispute proceedings",
   payment_milestones: "the contractual fee schedule and milestone amounts",
 };
-

@@ -21,4 +21,3 @@ export const generatedReportSchema = z.object({
     content: z.string().trim().min(1).max(1200),
   }).strict()).min(1).max(6),
 }).strict();
-
