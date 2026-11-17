@@ -1,3 +1,4 @@
+import ClauseChoices from '../components/ClauseChoices';
 import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, CircleAlert, ClipboardCheck } from 'lucide-react';
@@ -24,6 +25,7 @@ function fieldLabel(field) {
 
 export default function Review() {
   const { id } = useParams();
+  const [choicesDirty, setChoicesDirty] = useState(false);
   const [validation, setValidation] = useState(null);
   const [validating, setValidating] = useState(false);
   const [validationError, setValidationError] = useState('');
@@ -50,16 +52,17 @@ export default function Review() {
   const fields = template.fields || template.templateFields || template.template_fields || [];
   const values = draft.values || draft.fieldValues || draft.field_values || [];
   const validationErrors = unwrapErrors(validation);
-  const valid = validation && !validationErrors.length && ['validated', 'generated', 'exported'].includes(validation.status);
+  const valid = !choicesDirty && validation && !validationErrors.length && ['validated', 'generated', 'exported'].includes(String(validation.status).toLowerCase());
 
   return (
     <div>
       <StepBar id={id} active="review" />
       <PageHeader
         title="Review your details."
-        description="Check the answers attached to this draft, then ask the existing validation service to check required fields and consistency."
+        description="Check your answers and clause choices, then validate before generating the agreement."
       />
 
+      {template.clauses?.length>0&&<ClauseChoices key={JSON.stringify(draft.clauses)} draftId={id} clauses={template.clauses} saved={draft.clauses||[]} evaluation={draft.ruleEvaluation} onDirty={setChoicesDirty} onSaved={async()=>{setChoicesDirty(false);setValidation(null);await reload();}}/>}
       <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
         <Card className="p-5 sm:p-7">
           <div className="flex items-center gap-3 border-b border-[#ecece6] pb-4 dark:border-[#303a31]">
@@ -75,7 +78,7 @@ export default function Review() {
             <dl className="divide-y divide-[#ecece6] dark:divide-[#303a31]">
               {fields.map((field) => {
                 const saved = values.find((item) => (item.fieldId || item.field_id) === field.id);
-                const value = saved?.value;
+                const value = saved?.value ?? field.defaultValue;
                 return (
                   <div key={field.id} className="grid gap-1 py-4 sm:grid-cols-[minmax(150px,0.6fr)_1fr] sm:gap-5">
                     <dt className="text-xs font-medium text-[#788176] dark:text-[#aab3a9]">{fieldLabel(field)}</dt>
@@ -102,8 +105,9 @@ export default function Review() {
                 <span>{valid ? 'Validation complete. Continue to preview when ready.' : `Status: ${String(validation.status || 'needs review').replaceAll('_', ' ')}`}</span>
               </div>
             )}
+            {choicesDirty&&<p className="mt-3 text-xs" role="status">Save clause choices before validating.</p>}
             {validationError && <p className="mt-3 text-xs text-[#a14f3d] dark:text-[#e3a18d]" role="alert">{validationError}</p>}
-            <Button className="mt-5 w-full" onClick={runValidation} disabled={validating}>
+            <Button className="mt-5 w-full" onClick={runValidation} disabled={validating||choicesDirty}>
               {validating ? 'Checking…' : 'Validate agreement'}
             </Button>
           </Card>

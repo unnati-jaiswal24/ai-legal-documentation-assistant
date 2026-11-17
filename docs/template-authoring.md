@@ -117,5 +117,5 @@ approved clause code/version pairs; it cannot import unpublished legal language.
 
 Version comparisons and approval/source history are available in the editor.
 Exported JSON can be copied from the export panel and imported on the templates
-page. Deterministic rule configuration/evaluation is Phase 4; nonempty `rules`
-payloads are rejected in this phase rather than silently ignored.
+page. Phase 4 now adds reviewed deterministic rules; see
+[rule configuration and semantics](template-rules.md).

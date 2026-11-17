@@ -65,9 +65,9 @@ export const api = {
     () => call(`/drafts/${id}/values`, { method: 'PUT', body: { values } }),
     () => saveMockDraftValues(id, values),
   ),
-  validate: (id) => withMock(() => call(`/drafts/${id}/validate`, { method: 'POST' }), () => ({ status: 'valid' })),
-  clauses: (id) => withMock(() => call(`/drafts/${id}/clauses`), () => mockTemplate.clauses),
-  generate: (id) => withMock(() => call(`/drafts/${id}/generate`, { method: 'POST' }), () => ({ id: `doc-${Date.now()}`, draftId: id, generatedAt: new Date().toISOString() })),
+  validate: (id) => call(`/drafts/${id}/validate`, { method: 'POST' }),
+  clauses: (id) => call(`/drafts/${id}/clauses`),
+  generate: (id) => call(`/drafts/${id}/generate`, { method: 'POST' }),
   versions: (id) => withMock(() => call(`/drafts/${id}/documents`), () => []),
   // Historical content must never fall back to a live draft or mock response.
   version: (id, versionNo) => call(`/drafts/${id}/documents/${versionNo}`),

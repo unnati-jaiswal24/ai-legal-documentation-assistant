@@ -269,6 +269,7 @@ model Template {
   clauses        TemplateClause[]
   fields         TemplateField[]
   drafts         Draft[]
+  rules          TemplateRule[]
 
   @@unique([documentTypeId, versionNo])
   @@map("templates")
@@ -308,11 +309,29 @@ model TemplateClause {
   isOptional Boolean  @default(false) @map("is_optional")
   template   Template @relation(fields: [templateId], references: [templateId], onDelete: Cascade)
   clause     Clause   @relation(fields: [clauseId], references: [clauseId], onDelete: Restrict)
+  rules      TemplateRule[]
   clauseVersion ClauseVersion? @relation(fields: [clauseVersionId, clauseId], references: [clauseVersionId, clauseId], onDelete: Restrict)
 
   @@id([templateId, clauseId])
   @@unique([templateId, position])
   @@map("template_clauses")
+}
+
+model TemplateRule {
+  ruleId         Int @id @default(autoincrement()) @map("rule_id")
+  templateId     Int @map("template_id")
+  name           String
+  effect         String
+  conditionJson  Json @map("condition_json")
+  targetClauseId Int? @map("target_clause_id")
+  message        String
+  priority       Int @default(0)
+  enabled        Boolean @default(true)
+  template       Template @relation(fields: [templateId], references: [templateId], onDelete: Cascade)
+  target         TemplateClause? @relation(fields: [templateId, targetClauseId], references: [templateId, clauseId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([templateId, name])
+  @@map("template_rules")
 }
 
 model TemplateField {

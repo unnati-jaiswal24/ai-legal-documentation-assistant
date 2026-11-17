@@ -116,3 +116,16 @@ Field labels/options/defaults are driven by template metadata, and the same pure
 assembly function powers the admin sample preview and persisted agreement generation.
 New select/boolean value checks remain deterministic; existing business warnings
 and the golden agreement text are preserved. No AI call enters this path.
+
+## Phase 4 generation gate
+
+Generation now loads one complete saved draft, evaluates rules and assembles once,
+then validates that same data inside the version-writing Serializable transaction.
+Missing required answers/clauses, selected exclusions, removed mandatory clauses
+and unresolved selected-text placeholders return 422 with structured details and
+roll back all writes. Optional recommendations require explicit user selection.
+The Review screen saves choices before validation and exposes explanations.
+
+New snapshots add optional matched-rule/decision provenance to schemaVersion 1.
+Old snapshots retain their exact JSON/hash and historical exports do not run the
+rule engine. See [template rules](template-rules.md) for precedence and deployment.

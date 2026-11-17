@@ -45,6 +45,7 @@ test("PostgreSQL migration, historical integrity, concurrency and rollback", {
     await client.query(await readFile(new URL("../../prisma/migrations/202611170002_clause_versions/migration.sql", import.meta.url), "utf8"));
     await client.query(await readFile(new URL("../../prisma/migrations/202611170003_clause_pin_guards/migration.sql", import.meta.url), "utf8"));
     await client.query(await readFile(new URL("../../prisma/migrations/202611170004_template_studio/migration.sql", import.meta.url), "utf8"));
+    await client.query(await readFile(new URL("../../prisma/migrations/202611170005_template_rules/migration.sql", import.meta.url), "utf8"));
     db = new PrismaClient({ adapter: new PrismaPg(pool, { schema }) });
 
     await t.test("legacy metadata remains intact and cannot masquerade as historical content", async () => {

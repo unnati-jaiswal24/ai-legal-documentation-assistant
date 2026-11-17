@@ -59,6 +59,7 @@ test("PostgreSQL clause version backfill, immutability and draft authoring", {
     // Save through the same Prisma writer Phase 1 used, before clause migrations.
     db = new PrismaClient({ adapter: new PrismaPg(pool, { schema }) });
     const oldSnapshot = createAgreementSnapshot(await assembleAgreement(draftId, "en", { db: memoryDatabase().db }), new Date("2026-11-17T00:00:00.000Z"));
+    delete oldSnapshot.ruleEvaluation;
     delete oldSnapshot.clauses[0].clauseVersionId;
     delete oldSnapshot.clauses[0].clauseVersionNo;
     delete oldSnapshot.clauses[0].sources[0].note;
@@ -71,6 +72,7 @@ test("PostgreSQL clause version backfill, immutability and draft authoring", {
     await client.query(await readFile(new URL("../../prisma/migrations/202611170002_clause_versions/migration.sql", import.meta.url), "utf8"));
     await client.query(await readFile(new URL("../../prisma/migrations/202611170003_clause_pin_guards/migration.sql", import.meta.url), "utf8"));
     await client.query(await readFile(new URL("../../prisma/migrations/202611170004_template_studio/migration.sql", import.meta.url), "utf8"));
+    await client.query(await readFile(new URL("../../prisma/migrations/202611170005_template_rules/migration.sql", import.meta.url), "utf8"));
     const first = await db.clauseVersion.findFirst({ where: { clauseId: 4, versionNo: 1 }, include: { texts: true, sources: true } });
     const baseInput = { clauseId: 4, fromVersionId: first.clauseVersionId, createdByUserId: ownerId, changeSummary: "Synthetic change" };
 

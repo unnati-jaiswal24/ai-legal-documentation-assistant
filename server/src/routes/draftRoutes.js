@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma, audit } from "../lib/db.js";
 import { requireAuth } from "../middlewares/authMiddleware.js";
+import { draftAnswers, evaluateTemplateRules } from "../services/templateRuleEngine.js";
 import { assembleAgreement } from "../services/templateEngine.js";
 import { validateDraft } from "../services/validationService.js";
 import { generateDocumentVersion, getDocumentVersionSnapshot, renderSnapshotPdf } from "../services/documentExportService.js";
@@ -25,7 +26,7 @@ const saveClausesSchema = z.object({
     z.object({
       clauseId: z.coerce.number().int().positive(),
       isIncluded: z.boolean(),
-      customText: z.string().optional(),
+      customText: z.string().max(50000).optional(),
     })
   ),
 });
@@ -169,6 +170,8 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
           template: {
             include: {
               documentType: true,
+              rules: true,
+              clauses: { orderBy: { position: "asc" }, include: { clause: true, clauseVersion: { include: { texts: true } } } },
               fields: {
                 orderBy: { displayOrder: "asc" },
                 include: {
@@ -209,11 +212,14 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
           title: draft.template.documentType.typeName,
           version: `${draft.template.versionNo}.0`,
           fields: formattedFields,
+          clauses: draft.template.clauses.map(c => ({ clauseId: c.clauseId, clauseCode: c.clause.clauseCode, isOptional: c.isOptional,
+            title: (c.clauseVersion?.texts.find(t => t.languageCode === draft.languageCode) || c.clauseVersion?.texts.find(t => t.languageCode === 'en'))?.title || c.clause.clauseCode })),
         },
         values: draft.fieldValues.map((fv) => ({
           fieldId: fv.fieldId,
           value: fv.value,
         })),
+        ruleEvaluation: evaluateTemplateRules(draft.template, draftAnswers(draft)),
         clauses: draft.draftClauses.map((dc) => ({
           clauseId: dc.clauseId,
           isIncluded: dc.isIncluded,
@@ -291,11 +297,15 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
     try {
       const draft = await db.draft.findFirst({
         where: { draftId: req.params.id, userId: req.user.id },
+        include: { template: { include: { clauses: true } } },
       });
 
       if (!draft) {
         return res.status(404).json({ error: "Draft not found." });
       }
+
+      const assignments = draft.template.clauses;
+      if (new Set(parse.data.clauses.map(c => c.clauseId)).size !== parse.data.clauses.length || parse.data.clauses.some(c => !assignments.some(a => a.clauseId === c.clauseId) || (!c.isIncluded && assignments.some(a => a.clauseId === c.clauseId && !a.isOptional)))) return res.status(400).json({ error: "Choose distinct clauses from this template; mandatory clauses cannot be removed." });
 
       await db.$transaction(
         parse.data.clauses.map((item) =>
@@ -380,7 +390,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
       return res.status(201).json(result);
     } catch (err) {
       console.error("Generate document error:", { code: err.code || "generation_failed" });
-      return res.status(err.status || 500).json({ error: "Failed to generate document version.", code: err.code || "generation_failed" });
+      return res.status(err.status || 500).json({ error: err.status === 422 ? err.message : "Failed to generate document version.", code: err.code || "generation_failed", ...(err.status === 422 ? { details: err.details } : {}) });
     }
   });
 

@@ -1,16 +1,17 @@
 import { pinnedClauseMaterial } from "./clauseVersionService.js";
+import { validateTemplateRules } from "./templateRuleEngine.js";
 import { assembleAgreementData } from "./templateEngine.js";
 
 export function templatePreviewData(template, values = {}, includedClauseIds = []) {
   return {
     draftId: "preview", templateId: template.templateId, languageCode: template.languageCode, template,
     fieldValues: template.fields.filter((f) => values[f.fieldKey] !== undefined).map((field) => ({ fieldId: field.fieldId, field, value: String(values[field.fieldKey]) })),
-    draftClauses: template.clauses.map((c) => ({ clauseId: c.clauseId, isIncluded: includedClauseIds.includes(c.clauseId), customText: null })),
+    draftClauses: template.clauses.map((c) => ({ clauseId: c.clauseId, isIncluded: !c.isOptional || includedClauseIds.includes(c.clauseId), customText: null })),
   };
 }
 
 export function validateTemplate(template) {
-  const errors = [], warnings = [];
+  const errors = [...validateTemplateRules(template)], warnings = [];
   if (!template.documentType?.active) errors.push("An active document type is required.");
   if (!Number.isInteger(template.versionNo) || template.versionNo < 1) errors.push("Invalid version number.");
   if (!template.title?.trim()) errors.push("A template title is required.");

@@ -1,4 +1,5 @@
 import { prisma } from "../lib/db.js";
+import { draftAnswers, evaluateTemplateRules } from "./templateRuleEngine.js";
 import { pinnedClauseMaterial } from "./clauseVersionService.js";
 
 /**
@@ -10,13 +11,19 @@ import { pinnedClauseMaterial } from "./clauseVersionService.js";
  * @param {string} [languageCode='en']
  */
 export async function assembleAgreement(draftId, languageCode = "en", { db = prisma } = {}) {
+  const draft = await loadAgreementDraft(draftId, db);
+  return assembleAgreementData(draft, languageCode);
+}
+
+export async function loadAgreementDraft(draftId, db = prisma) {
   const draft = await db.draft.findUnique({
     where: { draftId },
     include: {
       template: {
         include: {
           documentType: true,
-          fields: true,
+          rules: true,
+          fields: { include: { labels: true, options: true } },
           clauses: {
             orderBy: { position: "asc" },
             include: {
@@ -37,16 +44,14 @@ export async function assembleAgreement(draftId, languageCode = "en", { db = pri
     throw new Error(`Draft ${draftId} not found`);
   }
 
-  return assembleAgreementData(draft, languageCode);
+  return draft;
 }
 
 /** Shared deterministic assembly for persisted drafts and admin previews. */
 export function assembleAgreementData(draft, languageCode = "en") {
-  // Build answer map by field_key
-  const answers = Object.fromEntries((draft.template.fields || []).filter((f) => f.defaultValue != null).map((f) => [f.fieldKey, f.defaultValue]));
-  for (const fv of draft.fieldValues) {
-    answers[fv.field.fieldKey] = fv.value;
-  }
+  const answers = draftAnswers(draft);
+  const ruleEvaluation = evaluateTemplateRules(draft.template, answers);
+  const unresolvedFields = [];
 
   // Build draft clauses map
   const clauseChoices = {};
@@ -65,7 +70,10 @@ export function assembleAgreementData(draft, languageCode = "en") {
     const isOptional = tc.isOptional;
     const choice = clauseChoices[clauseId];
 
-    // If optional and explicitly excluded or not selected, skip
+    const decision = ruleEvaluation.decisions.find(d => d.clauseId === clauseId);
+    if (decision.effect === "EXCLUDE_CLAUSE") continue;
+
+    // Optional clauses require an explicit user selection, including recommendations.
     if (isOptional && (!choice || choice.isIncluded === false)) {
       continue;
     }
@@ -77,6 +85,10 @@ export function assembleAgreementData(draft, languageCode = "en") {
 
     const baseLegalText = choice?.customText || textObj?.legalText || "";
     const basePlainText = textObj?.plainText || "";
+    for (const match of baseLegalText.matchAll(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g)) {
+      if (!Object.hasOwn(answers, match[1]) || String(answers[match[1]] ?? "").trim() === "") unresolvedFields.push({ fieldKey: match[1], clauseId });
+    }
+    if (/[{}]/.test(baseLegalText.replace(/\{\{\s*[a-zA-Z0-9_]+\s*\}\}/g, ""))) unresolvedFields.push({ fieldKey: null, clauseId });
     const title = textObj?.title || tc.clause.clauseCode;
 
     // Interpolate placeholders {{field_key}}
@@ -112,6 +124,7 @@ export function assembleAgreementData(draft, languageCode = "en") {
     versionNo: draft.template.versionNo,
     languageCode: lang,
     fields: answers,
+    ruleEvaluation, unresolvedFields,
     clauseSelections: draft.draftClauses.map(({ clauseId, isIncluded, customText }) => ({
       clauseId, isIncluded, customText,
     })),
@@ -125,7 +138,7 @@ export function assembleAgreementData(draft, languageCode = "en") {
  */
 function interpolateVariables(templateText, answers) {
   return templateText.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key) => {
-    const val = answers[key];
+    const val = Object.hasOwn(answers, key) ? answers[key] : undefined;
     if (val !== undefined && val !== null && String(val).trim() !== "") {
       // Format boolean if applicable
       if (val === "true" || val === true) return "Yes";

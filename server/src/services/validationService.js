@@ -1,4 +1,5 @@
 import { prisma } from "../lib/db.js";
+import { loadAgreementDraft, assembleAgreementData } from "./templateEngine.js";
 
 /**
  * Deterministic validation engine for Indian legal contracts.
@@ -7,29 +8,12 @@ import { prisma } from "../lib/db.js";
  * @param {string} draftId
  */
 export async function validateDraft(draftId, { db = prisma } = {}) {
-  const draft = await db.draft.findUnique({
-    where: { draftId },
-    include: {
-      template: {
-        include: {
-          fields: {
-            orderBy: { displayOrder: "asc" },
-            include: { labels: true, options: true },
-          },
-        },
-      },
-      fieldValues: true,
-    },
-  });
-
-  if (!draft) {
-    throw new Error(`Draft ${draftId} not found`);
-  }
+  const draft = await loadAgreementDraft(draftId, db);
 
   return validateDraftData(draft);
 }
 
-export function validateDraftData(draft) {
+export function validateDraftData(draft, assembled = assembleAgreementData(draft, draft.languageCode)) {
   const draftId = draft.draftId;
   const errors = [];
   const warnings = [];
@@ -107,6 +91,15 @@ export function validateDraftData(draft) {
     }
   }
 
+  const selected = new Map(draft.draftClauses.map(c => [c.clauseId, c.isIncluded]));
+  for (const d of assembled.ruleEvaluation.decisions) {
+    if (d.effect === 'REQUIRE_CLAUSE' && selected.get(d.clauseId) !== true) errors.push({ clauseId: d.clauseId, code: 'required_clause_missing', message: `Select the required clause: ${draft.template.clauses.find(c => c.clauseId === d.clauseId).clause.clauseCode}. ${d.reasons.filter(r => r.effect === d.effect).map(r => r.message).join(' ')}` });
+    if (d.effect === 'MANDATORY' && selected.get(d.clauseId) === false) errors.push({ clauseId: d.clauseId, code: 'mandatory_clause_removed', message: 'Mandatory clauses cannot be removed.' });
+    if (d.effect === 'EXCLUDE_CLAUSE' && selected.get(d.clauseId) === true) errors.push({ clauseId: d.clauseId, code: 'excluded_clause_selected', message: `Deselect the excluded clause. ${d.reasons.filter(r => r.effect === d.effect).map(r => r.message).join(' ')}` });
+  }
+  for (const { fieldKey, clauseId } of assembled.unresolvedFields) errors.push({ fieldKey, clauseId, code: 'unresolved_placeholder', message: fieldKey ? `Provide a value for ${fieldKey} used in the selected clause.` : 'The selected clause contains a malformed placeholder.' });
+  if (/\{\{|\}\}/.test(assembled.fullDocumentText)) errors.push({ code: 'unresolved_placeholder', message: 'The assembled agreement contains unresolved placeholder markers. Review the saved answers and selected clauses.' });
+  warnings.push(...assembled.ruleEvaluation.matchedRules.filter(r => r.effect === 'WARNING').map(r => r.message));
   const isValid = errors.length === 0;
   const newStatus = isValid ? "VALIDATED" : "IN_PROGRESS";
 
@@ -116,6 +109,7 @@ export function validateDraftData(draft) {
     isValid,
     errors,
     warnings,
+    ruleEvaluation: assembled.ruleEvaluation,
   };
 }
 

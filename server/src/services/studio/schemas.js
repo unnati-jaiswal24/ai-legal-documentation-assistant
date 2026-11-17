@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ruleSchema } from "../templateRuleEngine.js";
 export const id = z.coerce.number().int().positive();
 export const key = z.string().regex(/^[a-z][a-z0-9_]{0,79}$/);
 export const code = z.string().regex(/^[A-Z][A-Z0-9_]{0,79}$/);
@@ -15,8 +16,7 @@ export const templateConfig = z.object({
   title: z.string().trim().min(1).max(200), description: z.string().max(4000).default(""),
   languageCode: z.string().min(1).max(20).default("en"), changeSummary: z.string().max(2000).default(""),
   jurisdictions: z.array(z.string().min(1).max(10)).max(50), fields: z.array(field).max(200), clauses: z.array(assignment).max(100),
-  // Rule engine follows in Phase 4; reject unsupported rules instead of ignoring them.
-  rules: z.array(z.never()).max(0).default([]),
+  rules: z.array(ruleSchema).max(100).default([]),
 }).strict();
 export const typeCreate = z.object({ code, typeName: z.string().trim().min(1).max(200), description: z.string().max(4000), specializationId: id, active: z.boolean().default(true) }).strict();
 export const typePatch = typeCreate.omit({ code: true }).partial().strict();
@@ -25,6 +25,6 @@ export const clauseInput = z.object({ clauseCode: code, changeSummary: z.string(
 export const previewInput = z.object({ values: z.record(key, z.union([z.string().max(10000), z.number().finite(), z.boolean()])), includedClauseIds: z.array(id).default([]) }).strict();
 export const decision = z.object({ outcome: z.enum(["APPROVED", "CHANGES_REQUESTED"]), comments: z.string().trim().min(1).max(4000) }).strict();
 export const importSchema = z.object({
-  schemaVersion: z.literal(1), documentType: z.object({ code }).strict(), template: templateConfig.omit({ clauses: true }),
+  schemaVersion: z.literal(1), documentType: z.object({ code }).strict(), template: templateConfig.omit({ clauses: true }).extend({ rules: z.array(ruleSchema.omit({ targetClauseId: true }).extend({ targetClauseCode: code.nullable() })).max(100).default([]) }),
   clauses: z.array(z.object({ clauseCode: code, clauseVersion: id, position: id, optional: z.boolean() }).strict()).max(100),
 }).strict();

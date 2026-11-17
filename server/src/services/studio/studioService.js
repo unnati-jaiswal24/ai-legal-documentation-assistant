@@ -6,6 +6,7 @@ import { validateTemplate, templatePreviewData } from '../templateValidationServ
 import { assembleAgreementData } from '../templateEngine.js';
 import { validateDraftData } from '../validationService.js';
 import * as schemas from './schemas.js';
+import { validateTemplateRules } from '../templateRuleEngine.js';
 
 export class StudioError extends Error {
   constructor(message, status = 409, code = 'studio_conflict', details) { super(message); Object.assign(this, { status, code, details }); }
@@ -19,7 +20,7 @@ export function legalPolicy() {
   return { enabled: process.env.LEGAL_REVIEW_ROLE === 'EXPERT', role: 'EXPERT', id: 'verified-expert-v1' };
 }
 export const templateInclude = {
-  documentType: true, states: true,
+  documentType: true, states: true, rules: { orderBy: [{ priority: 'desc' }, { name: 'asc' }] },
   fields: { orderBy: { displayOrder: 'asc' }, include: { labels: true, options: { orderBy: { displayOrder: 'asc' } } } },
   clauses: { orderBy: { position: 'asc' }, include: { clause: true, clauseVersion: { include: { texts: true, sources: true } } } },
   reviews: { orderBy: { reviewedAt: 'desc' }, include: { expert: { include: { user: { select: { fullName: true } } } } } },
@@ -39,7 +40,7 @@ export function templateConfigOf(t) {
       options: f.options.map(({ value, label, displayOrder }) => ({ value, label, displayOrder })),
       translations: f.labels.filter((l) => l.languageCode !== t.languageCode).sort((a,b) => a.languageCode.localeCompare(b.languageCode)).map(({ languageCode, labelPlain, helpText }) => ({ languageCode, labelPlain, helpText })),
     })),
-    clauses: t.clauses.map(({ clauseId, clauseVersionId, position, isOptional }) => ({ clauseId, clauseVersionId, position, isOptional })), rules: [],
+    clauses: t.clauses.map(({ clauseId, clauseVersionId, position, isOptional }) => ({ clauseId, clauseVersionId, position, isOptional })), rules: (t.rules || []).map(({ name, effect, conditionJson, targetClauseId, message, priority, enabled }) => ({ name, effect, conditionJson, targetClauseId, message, priority, enabled })),
   };
 }
 export const templateHash = (t) => hashSnapshot({ templateId: t.templateId, versionNo: t.versionNo, documentTypeId: t.documentTypeId, ...templateConfigOf(t) });
@@ -68,6 +69,8 @@ function valid(t) {
   return result;
 }
 async function assertReferences(tx, config) {
+  const ruleErrors = validateTemplateRules(config);
+  if (ruleErrors.length) throw new StudioError('Invalid template rules.', 400, 'invalid_template_rules', ruleErrors);
   if (!(await tx.language.findUnique({ where: { languageCode: config.languageCode } }))) throw new StudioError('Unknown template language.', 400);
   const states = await tx.state.count({ where: { stateCode: { in: config.jurisdictions } } });
   if (states !== config.jurisdictions.length) throw new StudioError('Unknown or duplicate jurisdictions.', 400);
@@ -86,6 +89,7 @@ async function assertReferences(tx, config) {
 }
 async function writeConfig(tx, id, config) {
   await assertReferences(tx, config);
+  await tx.templateRule.deleteMany({ where: { templateId: id } });
   await tx.templateClause.deleteMany({ where: { templateId: id } });
   await tx.templateState.deleteMany({ where: { templateId: id } });
   await tx.templateField.deleteMany({ where: { templateId: id } });
@@ -98,6 +102,7 @@ async function writeConfig(tx, id, config) {
       labels: { create: [{ languageCode: config.languageCode, labelPlain: label, helpText }, ...translations] }, options: { create: options },
     })) },
   } });
+  if (config.rules.length) await tx.templateRule.createMany({ data: config.rules.map(r => ({ ...r, templateId: id })) });
 }
 export async function saveTemplate(id, input, userId, db = prisma) {
   const { revision, ...config } = parse(schemas.templateConfig.extend({ revision: schemas.id }), input);
@@ -131,7 +136,8 @@ export async function previewTemplate(t, input) {
   const allowedKeys = new Set(t.fields.map((f) => f.fieldKey));
   if (Object.keys(values).some((k) => !allowedKeys.has(k)) || includedClauseIds.some((id) => !t.clauses.some((c) => c.clauseId===id))) throw new StudioError('Preview contains unknown field or clause IDs.', 400);
   const data = templatePreviewData(t, values, includedClauseIds);
-  return { ...assembleAgreementData(data, t.languageCode), validation: validateDraftData(data) };
+  const assembled = assembleAgreementData(data, t.languageCode);
+  return { ...assembled, validation: validateDraftData(data, assembled) };
 }
 async function expert(tx, userId, policy) {
   if (!policy.enabled) throw new StudioError('Legal-review policy is not configured.', 503, 'policy_disabled');
@@ -184,7 +190,8 @@ export async function archiveTemplate(id, userId, db = prisma) {
   });
 }
 export function exportTemplate(t) {
-  const { clauses, ...config } = templateConfigOf(t);
+  const { clauses: _clauses, rules, ...config } = templateConfigOf(t);
+  config.rules = rules.map(({ targetClauseId, ...r }) => ({ ...r, targetClauseCode: targetClauseId == null ? null : t.clauses.find(c => c.clauseId === targetClauseId).clause.clauseCode }));
   return { schemaVersion: 1, documentType: { code: t.documentType.code }, template: config,
     clauses: t.clauses.map((c) => ({ clauseCode: c.clause.clauseCode, clauseVersion: c.clauseVersion.versionNo, position: c.position, optional: c.isOptional })),
   };
@@ -199,7 +206,12 @@ export async function importTemplate(input, userId, db = prisma) {
     if (!v) throw new StudioError(`Approved clause version unavailable: ${c.clauseCode}`, 400);
     clauses.push({ clauseId: v.clauseId, clauseVersionId: v.clauseVersionId, position: c.position, isOptional: c.optional });
   }
-  return createTemplate(type.documentTypeId, userId, db, { ...data.template, clauses });
+  const rules = data.template.rules.map(({ targetClauseCode, ...r }) => {
+    const target = targetClauseCode == null ? null : data.clauses.findIndex(c => c.clauseCode === targetClauseCode);
+    if (target === -1) throw new StudioError(`Unknown rule clause code: ${targetClauseCode}`, 400);
+    return { ...r, targetClauseId: target == null ? null : clauses[target].clauseId };
+  });
+  return createTemplate(type.documentTypeId, userId, db, { ...data.template, clauses, rules });
 }
 export async function getClause(id, db = prisma) {
   const c = await db.clause.findUnique({ where: { clauseId: id }, include: { versions: { orderBy: { versionNo: 'desc' }, include: { texts: true, sources: true, reviews: { include: { expert: { include: { user: { select: { fullName: true } } } } } } } }, templateLinks: { include: { template: true } } } });

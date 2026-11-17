@@ -39,6 +39,10 @@ export const agreementSnapshotSchema = z.object({
     sourceIds: z.array(positiveId),
     sources: z.array(sourceSchema),
   })),
+  ruleEvaluation: z.object({
+    matchedRules: z.array(z.object({ name: z.string(), effect: z.string(), targetClauseId: positiveId.nullable(), message: z.string(), priority: z.number().int() })),
+    decisions: z.array(z.object({ clauseId: positiveId, effect: z.string(), reasons: z.array(z.object({ name: z.string(), effect: z.string(), targetClauseId: positiveId.nullable(), message: z.string(), priority: z.number().int() })) })),
+  }).optional(),
   contentText: z.string(),
   generatedAt: z.string().datetime(),
 });
@@ -68,6 +72,7 @@ export function createAgreementSnapshot(assembled, generatedAt) {
     },
     language: assembled.languageCode,
     fields: assembled.fields,
+    ruleEvaluation: assembled.ruleEvaluation,
     clauseSelections: assembled.clauseSelections,
     clauses: assembled.clauses.map((clause) => ({
       ...clause,

@@ -32,6 +32,10 @@ export function agreementDraft() {
     ],
     draftClauses: [],
   };
+  draft.template.fields = draft.fieldValues.map((fv, i) => {
+    fv.fieldId = i + 1;
+    return { fieldId: i + 1, fieldKey: fv.field.fieldKey, dataType: i === 1 ? 'amount' : i === 3 ? 'date' : 'text', isRequired: true, labels: [], options: [], defaultValue: null };
+  });
   const link = draft.template.clauses[0];
   link.clauseVersionId = 40;
   link.clauseVersion = {

@@ -73,3 +73,13 @@ These tests do not establish real database integration or production readiness.
 See [AI architecture](ai-architecture.md), [template authoring](template-authoring.md),
 and [document lifecycle](document-lifecycle.md). The complete supplied roadmap is
 preserved in [CODEX_IMPLEMENTATION_PLAN.md](../CODEX_IMPLEMENTATION_PLAN.md).
+
+## Phase 4 deterministic template controls
+
+TemplateRule adds bounded typed conditions, nested groups, reviewed explanations
+and optional-clause effects. The admin editor persists/copies/imports/exports these
+with the template; legal approval hashes cover them and published rule rows are
+immutable. User review exposes explicit clause choices and deterministic guidance.
+Generation enforces rules, fields and placeholders atomically, with saved decision
+provenance. No AI is called and existing snapshots remain independent of live rules.
+See [template rules](template-rules.md) and the [Phase 4 report](phase-4-report.md).

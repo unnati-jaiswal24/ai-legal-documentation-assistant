@@ -14,6 +14,6 @@ export function configFromTemplate(t) {
       label:f.labels.find(l=>l.languageCode===t.languageCode)?.labelPlain || f.fieldKey,helpText:f.labels.find(l=>l.languageCode===t.languageCode)?.helpText || '',
       translations:f.labels.filter(l=>l.languageCode!==t.languageCode).map(({languageCode,labelPlain,helpText})=>({languageCode,labelPlain,helpText})),
       placeholder:f.placeholder || '',defaultValue:f.defaultValue,options:f.options.map(({value,label,displayOrder})=>({value,label,displayOrder})),
-    })),clauses:t.clauses.map(({clauseId,clauseVersionId,position,isOptional})=>({clauseId,clauseVersionId,position,isOptional})),rules:[],
+    })),clauses:t.clauses.map(({clauseId,clauseVersionId,position,isOptional})=>({clauseId,clauseVersionId,position,isOptional})),rules:(t.rules||[]).map(({name,effect,conditionJson,targetClauseId,message,priority,enabled})=>({name,effect,conditionJson,targetClauseId,message,priority,enabled})),
   };
 }

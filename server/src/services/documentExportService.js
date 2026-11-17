@@ -1,6 +1,7 @@
 import PDFDocument from "pdfkit";
 import { prisma } from "../lib/db.js";
-import { assembleAgreement } from "./templateEngine.js";
+import { loadAgreementDraft, assembleAgreementData } from "./templateEngine.js";
+import { validateDraftData } from "./validationService.js";
 import { agreementSnapshotSchema, createAgreementSnapshot, hashSnapshot } from "./agreementSnapshot.js";
 
 export class DocumentExportError extends Error {
@@ -23,7 +24,10 @@ export async function generateDocumentVersion(draftId, userId, { db = prisma } =
         if (!draft) throw new DocumentExportError("Draft not found.", "draft_not_found", 404);
 
         await tx.draft.update({ where: { draftId }, data: { status: "GENERATED" } });
-        const assembled = await assembleAgreement(draftId, draft.languageCode, { db: tx });
+        const loaded = await loadAgreementDraft(draftId, tx);
+        const assembled = assembleAgreementData(loaded, draft.languageCode);
+        const validation = validateDraftData(loaded, assembled);
+        if (!validation.isValid) throw Object.assign(new DocumentExportError('Resolve validation errors before generating.', 'draft_validation_failed', 422), { details: validation });
         const generatedAt = new Date();
         const snapshot = createAgreementSnapshot(assembled, generatedAt);
         const contentHash = hashSnapshot(snapshot);
