@@ -289,7 +289,7 @@ function ClientSection({ section, person, data, reload, creatingRequest, setCrea
   );
   if (section === 'notifications') return <NotificationList userId={person.id} data={data} />;
   if (section === 'profile') return <ProfileEditor role="client" person={person} user={profileUser} reload={reload} />;
-  if (section === 'settings') return <SettingsPanel role="client" />;
+  if (section === 'settings') return <Settings profilePath="/dashboard/client/profile" />;
   if (section === 'documents') return <DataTable columns={clientDocumentColumns} rows={documents} searchPlaceholder="Search your documents" pageSize={8} filterOptions={documentFilters} emptyMessage="No documents found in your workspace." />;
   return <ReviewRequestForm person={person} data={data} reload={reload} />;
 }
@@ -377,7 +377,7 @@ export default function DashboardSection() {
 
   if (['review-requests','review-history','active-reviews','completed-reviews'].includes(section)) return <ReviewHistory statuses={section === 'active-reviews' ? ['accepted'] : section === 'completed-reviews' ? ['completed'] : section === 'review-history' ? ['completed', 'rejected', 'cancelled'] : null}/>;
   if (role === 'admin' && section === 'analytics') return <AdminDashboard />;
-  if (['admin', 'student'].includes(role) && section === 'settings') return <Settings profilePath={`/dashboard/${role}/profile`} />;
+  if (section === 'settings') return <Settings profilePath={`/dashboard/${role}/profile`} />;
   if (loading && !data) return <div className="rounded-2xl border border-[#e6e7df] bg-white p-8 text-center text-xs text-[#879084] dark:border-[#303a31] dark:bg-[#1b231c]">Loading your database records…</div>;
   if (error || !data) return <div role="alert" className="rounded-2xl border border-[#ead5cf] bg-white p-5 text-xs text-[#8d4e3e] dark:border-[#68463d] dark:bg-[#1b231c]">{error || 'Workspace is unavailable.'}</div>;
 
@@ -478,26 +478,6 @@ function NotificationList({ userId, data }) {
   );
 }
 
-function SettingsPanel({ role }) {
-  const [preferences, setPreferences] = useState({ email: true, updates: true, digest: false });
-  return (
-    <SectionCard>
-      <div className="divide-y divide-[#eff0eb] dark:divide-[#303a31]">
-        {[
-          ['email', 'Email notifications', 'Receive updates when a request or document changes.'],
-          ['updates', 'Product updates', 'See product improvements in your workspace.'],
-          ['digest', 'Weekly summary', 'Get a weekly activity summary.'],
-        ].map(([key, title, description]) => (
-          <label key={key} className="flex cursor-pointer items-center justify-between gap-4 px-4 py-4">
-            <span><span className="block text-[11px] font-semibold text-[#465147] dark:text-[#d4dbd2]">{title}</span><span className="mt-1 block text-[9px] text-[#879084]">{description}</span></span>
-            <input type="checkbox" checked={preferences[key]} onChange={(event) => setPreferences((current) => ({ ...current, [key]: event.target.checked }))} aria-label={`${title} preference`} className="h-4 w-4 accent-[#55775d]" />
-          </label>
-        ))}
-      </div>
-      <p className="px-4 pb-4 text-[9px] text-[#92998f]">Role: {titleCase(role)} · Settings have not been saved to an account.</p>
-    </SectionCard>
-  );
-}
 
 const reviewFilters = [
   { value: 'pending', label: 'Pending' },

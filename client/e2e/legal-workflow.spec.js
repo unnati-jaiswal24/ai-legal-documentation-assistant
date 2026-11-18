@@ -150,3 +150,82 @@ test('admin confirms user promotions and deletion while cancelled dialogs do not
     await expect(page.getByRole('row').filter({ hasText: 'admin@saraldocs.in' }).getByRole('button', { name: 'Delete user' })).toBeDisabled();
   } finally { await context.close(); }
 });
+
+test('settings persist across sessions and devices, apply preferences and securely change passwords', async ({ page, browser }) => {
+  await login(page, 'admin@saraldocs.in');
+  const email = `settings-${Date.now()}@synthetic.invalid`;
+  const password = 'Original-settings-password-123';
+  await api(page, 'POST', '/admin/students', { fullName: 'Synthetic Settings Reviewer', email, password, university: 'Synthetic University', degree: 'LLB', academicYear: 3, expertise: [], verificationStatus: 'VERIFIED' });
+  const context = await browser.newContext(); const member = await context.newPage();
+  const second = await browser.newContext(); const device = await second.newPage();
+  try {
+    await member.route('**/api/notifications', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 'synthetic-notification', title: 'Synthetic update', message: 'An unread update.', read: false, createdAt: new Date().toISOString() }]) }));
+    await login(member, email, password); await member.goto('/dashboard/student/settings');
+    await expect(member.getByRole('heading', { name: 'Settings', exact: true })).toHaveCount(1);
+    await expect(member.getByLabel('Theme', { exact: true })).toHaveValue('system');
+    await expect(member.getByLabel('Unread notifications', { exact: true })).toBeVisible();
+    await member.getByLabel('Theme', { exact: true }).selectOption('dark');
+    await member.getByRole('checkbox', { name: /Reduce page transitions/ }).check();
+    await member.getByRole('checkbox', { name: /Show unread notification badge/ }).uncheck();
+    await member.getByRole('button', { name: 'Save preferences', exact: true }).click();
+    await expect(member.getByText('Settings saved to your account.')).toBeVisible();
+    await expect(member.locator('html')).toHaveClass(/dark/);
+    await expect(member.locator('html')).toHaveClass(/reduce-motion/);
+    await expect(member.getByLabel('Unread notifications', { exact: true })).toHaveCount(0);
+    await member.getByRole('button', { name: 'Notifications', exact: true }).click();
+    await expect(member.getByText('Synthetic update', { exact: true })).toBeVisible();
+    await member.getByRole('button', { name: 'Close notifications' }).click();
+    await member.reload();
+    await expect(member.getByLabel('Theme', { exact: true })).toHaveValue('dark');
+    await expect(member.getByRole('checkbox', { name: /Reduce page transitions/ })).toBeChecked();
+    expect(await api(member, 'GET', '/settings')).toEqual({ theme: 'dark', reduceMotion: true, showNotificationBadge: false });
+    await login(device, email, password); await device.goto('/dashboard/student/settings');
+    await expect(device.getByLabel('Theme', { exact: true })).toHaveValue('dark');
+    await expect(device.locator('html')).toHaveClass(/dark/);
+    expect((await api(page, 'GET', '/settings')).theme).toBe('system');
+
+    await member.getByRole('button', { name: 'Switch to light mode' }).click();
+    await expect(member.locator('html')).not.toHaveClass(/dark/);
+    expect((await api(member, 'GET', '/settings')).theme).toBe('light');
+    await member.getByLabel('Theme', { exact: true }).selectOption('system');
+    await member.getByRole('button', { name: 'Save preferences', exact: true }).click();
+    await expect(member.getByText('Settings saved to your account.')).toBeVisible();
+    await member.emulateMedia({ colorScheme: 'dark' }); await expect(member.locator('html')).toHaveClass(/dark/);
+    await member.emulateMedia({ colorScheme: 'light' }); await expect(member.locator('html')).not.toHaveClass(/dark/);
+    await member.route('**/api/settings', route => route.request().method() === 'PUT' ? route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Synthetic preferences unavailable.' }) }) : route.continue());
+    await member.getByLabel('Theme', { exact: true }).selectOption('dark');
+    await member.getByRole('button', { name: 'Save preferences', exact: true }).click();
+    await expect(member.getByRole('alert')).toContainText('Synthetic preferences unavailable.');
+    await expect(member.locator('html')).not.toHaveClass(/dark/);
+    await member.unroute('**/api/settings');
+    await member.getByRole('button', { name: 'Save preferences', exact: true }).click();
+    await expect(member.locator('html')).toHaveClass(/dark/);
+
+    await member.getByLabel('Current password', { exact: true }).fill('wrong');
+    await member.getByLabel('New password', { exact: true }).fill('Updated-settings-password-123');
+    await member.getByLabel('Confirm new password', { exact: true }).fill('Different-settings-password-123');
+    await member.getByRole('button', { name: 'Update password', exact: true }).click();
+    await expect(member.getByText('New passwords do not match.')).toBeVisible();
+    await member.getByLabel('Confirm new password', { exact: true }).fill('Updated-settings-password-123');
+    await member.getByRole('button', { name: 'Update password', exact: true }).click();
+    await expect(member.getByText('Current password is incorrect.')).toBeVisible();
+    await member.getByLabel('Current password', { exact: true }).fill(password);
+    await member.getByRole('button', { name: 'Update password', exact: true }).click();
+    await expect(member).toHaveURL(/login\?passwordUpdated=1$/);
+    await expect(member.getByText('Password updated. Sign in again with your new password.')).toBeVisible();
+    expect((await device.request.get('/api/me')).status()).toBe(401);
+    await login(member, email, 'Updated-settings-password-123');
+    await member.goto('/dashboard/student/settings');
+    await expect(member.getByLabel('Theme', { exact: true })).toHaveValue('dark');
+    await member.setViewportSize({ width: 390, height: 844 });
+    expect(await member.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/dashboard/client/settings');
+    await expect(page).toHaveURL(/\/settings$/);
+    await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    expect((await api(page, 'GET', '/settings')).theme).toBe('dark');
+    await page.reload();
+    await expect(page.getByLabel('Theme', { exact: true })).toHaveValue('dark');
+  } finally { await context.close(); await second.close(); }
+});

@@ -4,25 +4,25 @@ import { motion, useReducedMotion } from 'framer-motion';
 import Footer from '../components/Footer';
 import Navbar from '../components/Navbar';
 import { useLocation } from 'react-router-dom';
-import { toggleThemeWithTransition } from '../utils/themeTransition';
+import { useSettings } from '../settings/SettingsContext';
 
 export default function PublicLayout() {
   const location = useLocation();
-  const reduceMotion = useReducedMotion();
-  const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
+  const { darkMode, preferences, savePreferences } = useSettings();
+  const systemReducedMotion = useReducedMotion();
+  const reduceMotion = systemReducedMotion || preferences.reduceMotion;
+  const [themeError, setThemeError] = useState('');
 
-  function toggleDarkMode(event) {
-    toggleThemeWithTransition(event, () => {
-      const next = !document.documentElement.classList.contains('dark');
-      document.documentElement.classList.toggle('dark', next);
-      localStorage.setItem('saraldocs-theme', next ? 'dark' : 'light');
-      setDarkMode(next);
-    });
+  async function toggleDarkMode() {
+    setThemeError('');
+    try { await savePreferences({ theme: darkMode ? 'light' : 'dark' }); }
+    catch (e) { setThemeError(e.message); }
   }
 
   return (
     <div className="min-h-screen bg-[#faf9f6] dark:bg-[#101410]">
       <Navbar darkMode={darkMode} toggleDarkMode={toggleDarkMode} />
+      {themeError && <p role="alert" className="p-3 text-sm text-red-700">{themeError}</p>}
       <motion.div
         key={location.pathname}
         initial={reduceMotion ? false : { opacity: 0, y: 7 }}

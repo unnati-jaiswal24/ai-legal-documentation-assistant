@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { useSettings } from '../../settings/SettingsContext';
 import { Bell, CheckCheck, X } from 'lucide-react';
 import { markNotificationsRead } from '../../services/notificationService';
 import { formatDashboardDate } from '../../utils/dashboardFormatters';
 
 export default function NotificationDropdown({ notifications }) {
+  const { preferences } = useSettings();
   const [open, setOpen] = useState(false);
   const [readIds, setReadIds] = useState(() => new Set());
   const items = notifications.map(item => readIds.has(item.id) ? { ...item, read: true } : item);
@@ -22,7 +24,7 @@ export default function NotificationDropdown({ notifications }) {
     <div className="relative">
       <button type="button" onClick={() => setOpen((value) => !value)} aria-label="Notifications" aria-expanded={open} className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#6d776c] hover:bg-[#eff2ec] dark:text-[#c0c8bf] dark:hover:bg-[#29332a]">
         <Bell size={17} />
-        {unreadCount > 0 && <span className="absolute right-1 top-1 h-2 w-2 rounded-full border-2 border-[#fbfaf7] bg-[#bd735a] dark:border-[#171e18]" />}
+        {preferences.showNotificationBadge && unreadCount > 0 && <span aria-label="Unread notifications" className="absolute right-1 top-1 h-2 w-2 rounded-full border-2 border-[#fbfaf7] bg-[#bd735a] dark:border-[#171e18]" />}
       </button>
       {open && (
         <div className="absolute right-0 top-12 z-50 w-[min(360px,calc(100vw-32px))] overflow-hidden rounded-2xl border border-[#e6e7df] bg-white shadow-xl dark:border-[#303a31] dark:bg-[#1b231c]">

@@ -15,6 +15,7 @@ import { createDraftRouter } from "./routes/draftRoutes.js";
 import { createConsultationRouter } from "./routes/consultationRoutes.js";
 import { createReviewRouter } from "./routes/reviewRoutes.js";
 import { createDashboardRouter } from './routes/dashboardRoutes.js';
+import { createSettingsRouter } from './routes/settingsRoutes.js';
 
 import { createStudioRouter, createLegalReviewRouter } from "./routes/studioRoutes.js";
 
@@ -63,6 +64,7 @@ app.use("/api/drafts", createDraftRouter()); // /api/drafts, /api/drafts/:id, et
 app.use("/api", createConsultationRouter()); // /api/experts, /api/consultations
 app.use("/api", createReviewRouter()); // /api/students, /api/review-requests, /api/notifications
 app.use('/api', createDashboardRouter());
+app.use('/api/settings', createSettingsRouter());
 
 // Health checks expose availability, never private record counts or database errors.
 app.get('/health',(_req,res)=>res.json({ok:true}));

@@ -3,20 +3,20 @@ import { useNavigate } from 'react-router-dom';
 import { Menu, Moon, Search, Sun } from 'lucide-react';
 import NotificationDropdown from './NotificationDropdown';
 import ProfileDropdown from './ProfileDropdown';
-import { toggleThemeWithTransition } from '../../utils/themeTransition';
+import { useSettings } from '../../settings/SettingsContext';
 
 export default function DashboardNavbar({ role, person, notifications, onMobileMenu }) {
-  const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
+  const { darkMode, loading, error, savePreferences } = useSettings();
+  const [themeError, setThemeError] = useState('');
+  const [savingTheme, setSavingTheme] = useState(false);
   const [search, setSearch] = useState('');
   const navigate = useNavigate();
 
-  function toggleTheme(event) {
-    toggleThemeWithTransition(event, () => {
-      const next = !document.documentElement.classList.contains('dark');
-      document.documentElement.classList.toggle('dark', next);
-      localStorage.setItem('saraldocs-theme', next ? 'dark' : 'light');
-      setDarkMode(next);
-    });
+  async function toggleTheme() {
+    setThemeError(''); setSavingTheme(true);
+    try { await savePreferences({ theme: darkMode ? 'light' : 'dark' }); }
+    catch (e) { setThemeError(e.message); }
+    finally { setSavingTheme(false); }
   }
 
   function submitSearch(event) {
@@ -38,7 +38,8 @@ export default function DashboardNavbar({ role, person, notifications, onMobileM
         <span className="truncate text-[10px] font-medium text-[#879084] sm:hidden">{role === 'admin' ? 'Platform admin' : role === 'student' ? 'Student workspace' : 'Client workspace'}</span>
       </div>
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-        <button type="button" onClick={toggleTheme} aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'} className="flex h-9 w-9 items-center justify-center rounded-full text-[#6d776c] hover:bg-[#eff2ec] dark:text-[#c0c8bf] dark:hover:bg-[#29332a]">{darkMode ? <Sun size={16} /> : <Moon size={16} />}</button>
+        <button type="button" onClick={toggleTheme} disabled={loading || !!error || savingTheme} aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'} className="flex h-9 w-9 items-center justify-center rounded-full text-[#6d776c] hover:bg-[#eff2ec] dark:text-[#c0c8bf] dark:hover:bg-[#29332a]">{darkMode ? <Sun size={16} /> : <Moon size={16} />}</button>
+        {themeError && <span role="alert" className="max-w-48 text-xs text-red-700">{themeError}</span>}
         <NotificationDropdown notifications={notifications} />
         <span className="mx-1 hidden h-7 w-px bg-[#e5e6de] sm:block dark:bg-[#303a31]" />
         <ProfileDropdown role={role} person={person} />

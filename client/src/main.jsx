@@ -6,7 +6,7 @@ import './index.css';
 
 const savedTheme = localStorage.getItem('saraldocs-theme');
 if (savedTheme) {
-  document.documentElement.classList.toggle('dark', savedTheme === 'dark');
+  document.documentElement.classList.toggle('dark', savedTheme === 'dark' || savedTheme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(

@@ -34,6 +34,9 @@ model User {
   passwordHash         String                @map("password_hash")
   sessionVersion       Int                   @default(0) @map("session_version")
   deletedAt            DateTime?             @map("deleted_at") @db.Timestamptz(6)
+  theme                String                @default("system")
+  reduceMotion         Boolean               @default(false) @map("reduce_motion")
+  showNotificationBadge Boolean              @default(true) @map("show_notification_badge")
   passwordResetTokens PasswordResetToken[]
   languageCode         String                @default("en") @map("language_code")
   createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)

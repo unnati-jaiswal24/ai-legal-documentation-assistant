@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
-import { toggleThemeWithTransition } from '../utils/themeTransition';
+import { useSettings } from '../settings/SettingsContext';
 
 const navigation = [
   { to: '/dashboard/client', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -43,15 +43,15 @@ export default function Sidebar() {
     {to:'/settings',label:'Settings',icon:Settings},
   ]:navigation;
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
+  const { darkMode, loading, error, savePreferences } = useSettings();
+  const [themeError, setThemeError] = useState('');
+  const [savingTheme, setSavingTheme] = useState(false);
 
-  function toggleTheme(event) {
-    toggleThemeWithTransition(event, () => {
-      const next = !document.documentElement.classList.contains('dark');
-      document.documentElement.classList.toggle('dark', next);
-      localStorage.setItem('saraldocs-theme', next ? 'dark' : 'light');
-      setDarkMode(next);
-    });
+  async function toggleTheme() {
+    setThemeError(''); setSavingTheme(true);
+    try { await savePreferences({ theme: darkMode ? 'light' : 'dark' }); }
+    catch (e) { setThemeError(e.message); }
+    finally { setSavingTheme(false); }
   }
 
   const closeMenu = () => setMobileOpen(false);
@@ -130,7 +130,8 @@ export default function Sidebar() {
           <span className="min-w-0 flex-1 truncate text-xs font-medium text-[#465147] dark:text-[#d4dbd2]">
             {user?.fullName || user?.full_name || user?.email || 'Your account'}
           </span>
-          <button type="button" onClick={toggleTheme} className="flex h-8 w-8 items-center justify-center rounded-full text-[#778075] hover:bg-[#eff0ea] active:scale-90 transition-all dark:text-[#aeb7ad] dark:hover:bg-[#222b23]" aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}>
+          {themeError && <p role="alert" className="text-xs text-red-700">{themeError}</p>}
+          <button type="button" onClick={toggleTheme} disabled={loading || !!error || savingTheme} className="flex h-8 w-8 items-center justify-center rounded-full text-[#778075] hover:bg-[#eff0ea] active:scale-90 transition-all dark:text-[#aeb7ad] dark:hover:bg-[#222b23]" aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}>
             {darkMode ? <Sun size={15} /> : <Moon size={15} />}
           </button>
           <button type="button" onClick={logout} className="flex h-8 w-8 items-center justify-center rounded-full text-[#778075] hover:bg-[#eff0ea] hover:text-[#9b5545] dark:text-[#aeb7ad] dark:hover:bg-[#222b23]" aria-label="Sign out">

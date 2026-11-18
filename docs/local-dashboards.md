@@ -18,7 +18,7 @@ The document management table exposes metadata. It does not grant an administrat
 
 Academic profile, university and expertise changes persist in PostgreSQL. Review counts use actual completed requests, not seeded profile counters. On-time percentages require saved completion and due dates. Ratings are marked as not collected because there is no client rating submission workflow; legacy default ratings are not presented as feedback.
 
-The role menu lists granted roles only and signs out through the real logout endpoint. Admin and student dashboards are available in both the development server and built client. Unsupported notification preference toggles have been replaced with the existing account settings availability page.
+The role menu lists granted roles only and signs out through the real logout endpoint. Admin and student dashboards are available in both the development server and built client. Account settings now persist appearance and notification badge preferences and support current-password-verified password changes.
 
 ## AI endpoints
 
@@ -39,3 +39,13 @@ Promotion adds LAW_STUDENT or ADMIN while preserving existing roles. Law student
 Account deletion is an irreversible account removal in this UI, implemented with a `deleted_at` tombstone. It revokes sessions, removes roles and reset tokens, anonymizes the account email/name and reviewer profile, hides the user from active listings, and retains immutable documents, review history and audit records. It is not full document erasure. Active review requests involving that user become cancelled; locked drafts return to GENERATED so their remaining owner can request another review. Affected counterpart users receive a notification. The delete and cancellation writes roll back together if auditing fails. The signed-in admin cannot delete their own account. Concurrent writes use serializable transactions and recheck the acting administrator's current access.
 
 Endpoints: `POST /api/admin/users/:id/roles` with `role`, `confirmEmail` and optional academic `profile`; `DELETE /api/admin/users/:id` with `confirmEmail`. No existing working account is promoted or deleted by installing this change. Migration `202611180013_user_administration` only adds the deletion timestamp.
+
+## Account settings
+
+All roles can open Settings. Authenticated `GET /api/settings` reads only the caller's `theme` (light/dark/system), `reduceMotion`, and `showNotificationBadge`; `PUT /api/settings` validates and saves changed fields with an audit record. There is no target-user parameter. Migration `202611180014_account_settings` adds these preference columns with system theme, normal transitions and visible unread indicators as defaults. Preferences load after sign-in on each device. Browser storage only caches appearance for startup and anonymous browsing; it is not the source of truth for an authenticated account.
+
+The workspace theme button uses the same database preference. System mode responds to device appearance changes. Reduced page transitions supplement the operating system preference. Hiding the badge leaves notifications in the inbox and does not change delivery or mark them read. Email alerts, product email and weekly digests are not offered because those delivery features do not exist.
+
+`POST /api/settings/password` requires the current password and a new password of at least 12 characters and at most 72 UTF-8 bytes. The new bcrypt hash, session version increment, reset token deletion and audit record are committed together. A failed audit rolls everything back. The endpoint clears the cookie and requires sign-in again on every device; old recovery links are invalidated. Five attempts per account are allowed per 15 minutes, and the existing exact-origin API protection applies. Passwords are not included in logs or audit metadata.
+
+Tests cover persistence and account isolation, default and partial preferences, rejected fields, authentication/origin restrictions, incorrect passwords, UTF-8 limits, audit rollback, session revocation, recovery token deletion and per-account rate limits. Browser coverage also checks system appearance changes, header theme persistence, unread badge behavior, failed saves, fresh-device loading, password confirmation, login with the changed password and mobile overflow. All password changes in verification use disposable synthetic accounts; installing this feature does not change any existing account password.

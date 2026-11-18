@@ -2,10 +2,13 @@ import { Outlet } from 'react-router-dom';
 import { useLocation } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import Sidebar from '../components/Sidebar';
+import { useSettings } from '../settings/SettingsContext';
 
 export default function DashboardLayout() {
   const location = useLocation();
-  const reduceMotion = useReducedMotion();
+  const { preferences } = useSettings();
+  const systemReducedMotion = useReducedMotion();
+  const reduceMotion = systemReducedMotion || preferences.reduceMotion;
 
   return (
     <div className="workspace-shell md:flex">

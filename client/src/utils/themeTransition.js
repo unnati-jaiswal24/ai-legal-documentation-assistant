@@ -7,7 +7,7 @@
  */
 export function toggleThemeWithTransition(event, onToggle) {
   const isReducedMotion = typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduce-motion'));
 
   // Fallback if View Transitions API is unsupported or reduced motion is preferred
   if (typeof document === 'undefined' || !document.startViewTransition || isReducedMotion) {

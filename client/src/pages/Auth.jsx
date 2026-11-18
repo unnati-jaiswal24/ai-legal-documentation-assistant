@@ -30,7 +30,7 @@ export default function Auth({ isSection = false }) {
 
   // Shared error / success / loading state
   const [error, setError] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState(() => searchParams.get('passwordUpdated') === '1' ? 'Password updated. Sign in again with your new password.' : location.state?.notice || '');
   const [submitting, setSubmitting] = useState(false);
   const [devResetLink, setDevResetLink] = useState('');
 
@@ -229,6 +229,7 @@ export default function Auth({ isSection = false }) {
                 <h1 className="mt-6 font-serif text-2xl tracking-tight text-[#29332a] dark:text-[#e8ece6]">Welcome Back</h1>
                 <p className="mt-1 text-sm leading-6 text-[#747c73] dark:text-[#adb6ab]">Pick up where you left off.</p>
 
+                {successMsg && <p role="status" className="mt-4 rounded-lg border border-[#dce8da] bg-[#f3f8f2] p-3 text-sm text-[#42694a] dark:border-[#354537] dark:bg-[#202820] dark:text-[#b4c8b1]">{successMsg}</p>}
                 <form className="mt-6 space-y-4" onSubmit={handleLogin}>
                   <FormField label="Email address" htmlFor="login-email" required>
                     <input id="login-email" name="email" type="email" autoComplete="email" required value={loginValues.email} onChange={updateLogin} placeholder="you@example.com" className="form-control" />
