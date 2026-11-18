@@ -23,7 +23,7 @@ export async function readBoundedJson(response, maxChars) {
   } finally { reader.releaseLock(); }
 }
 /** Transport only; features use the audited modelGateway, never this function. No inference retries. */
-export async function ollamaChat({config,messages,jsonSchema,signal}, fetchImpl = fetch) {
+export async function ollamaChat({config,messages,jsonSchema,signal,onMetrics}, fetchImpl = fetch) {
   if(config.production) {
     // Check model metadata before sending any agreement data; Ollama can also proxy cloud models.
     const tags=await fetchImpl(`${config.baseUrl}/api/tags`,{signal});
@@ -45,6 +45,7 @@ export async function ollamaChat({config,messages,jsonSchema,signal}, fetchImpl 
   }
   const data = await readBoundedJson(response,config.maxOutputChars * 2);
   if (typeof data?.message?.content !== 'string' || data.message.content.length > config.maxOutputChars || data.done === false) throw new AiGatewayError('invalid_provider_response');
+  if(onMetrics)onMetrics({evalCount:Number.isFinite(data.eval_count)?data.eval_count:null,evalDurationNs:Number.isFinite(data.eval_duration)?data.eval_duration:null,promptEvalCount:Number.isFinite(data.prompt_eval_count)?data.prompt_eval_count:null,loadDurationNs:Number.isFinite(data.load_duration)?data.load_duration:null});
   try { return JSON.parse(data.message.content); } catch { throw new AiGatewayError('invalid_provider_response'); }
 }
 export async function ollamaHealth(config, fetchImpl = fetch, signal) {

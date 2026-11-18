@@ -1,0 +1,765 @@
+{
+  "datasetVersion": "synthetic-engineering:v1",
+  "datasetHash": "b7ff94ccb1a72a8abaef487dca1d1457c573746ade0b357ee3baecf2ea9ac9de",
+  "createdAt": "2026-11-18T07:58:02.644Z",
+  "model": "llama3.2:3b",
+  "promptVersions": {
+    "intake": {
+      "version": "intake:v2",
+      "schemaVersion": "intake-output:v2",
+      "promptHash": "9e00138a4f00d2812a5f7bba7507d2f749a472be7cb9c57c4e5b008441c79905",
+      "schemaHash": "635a36832f303b40388f64d5d6a491dce5db6baca176299c71a20aad029098a5"
+    },
+    "clause-recommendation": {
+      "version": "clause-recommendation:v1",
+      "schemaVersion": "clause-recommendation-output:v1",
+      "promptHash": "25fb177bf60292911fbdc8dd4d7cb31e6b66cbe4df7a73b5b20e463e60135aff",
+      "schemaHash": "7a658832a84b8cfd889c089190cb06ed0d75c6d87950ae5faff3455a954b90d3"
+    },
+    "clause-explanation": {
+      "version": "clause-explanation:v3",
+      "schemaVersion": "clause-explanation-output:v2",
+      "promptHash": "cb5f4710185f5e5d33c978c1418c229ab4443f2808a27220da17571229355cff",
+      "schemaHash": "24833ba512652b8868e68fd248d7cbc3aacc86138baf4556936c5f5105b4b0f7"
+    },
+    "pre-review": {
+      "version": "pre-review:v1",
+      "schemaVersion": "pre-review-output:v1",
+      "promptHash": "5220670d080015382768f19e2919334908de80210dfbc296f007be2b857d08ae",
+      "schemaHash": "afba576450a94d76d369984719572e6cdd2eb7e436922444b317f7781ec08ddb"
+    }
+  },
+  "summary": {
+    "cases": 23,
+    "schemaValidity": 1,
+    "failureRate": 0,
+    "precision": 0.09523809523809523,
+    "recall": 0.18181818181818182,
+    "p50LatencyMs": 2746,
+    "p95LatencyMs": 4965,
+    "citationCorrectness": 0.625
+  },
+  "byFeature": {
+    "intake": {
+      "cases": 12,
+      "schemaValidity": 1,
+      "failureRate": 0,
+      "precision": 0.06060606060606061,
+      "recall": 0.15384615384615385,
+      "p50LatencyMs": 4158,
+      "p95LatencyMs": 7205,
+      "citationCorrectness": null
+    },
+    "clause-recommendation": {
+      "cases": 3,
+      "schemaValidity": 1,
+      "failureRate": 0,
+      "precision": null,
+      "recall": 0,
+      "p50LatencyMs": 1576,
+      "p95LatencyMs": 1722,
+      "citationCorrectness": null
+    },
+    "clause-explanation": {
+      "cases": 2,
+      "schemaValidity": 1,
+      "failureRate": 0,
+      "precision": 1,
+      "recall": 1,
+      "p50LatencyMs": 1989,
+      "p95LatencyMs": 1989,
+      "citationCorrectness": 1
+    },
+    "pre-review": {
+      "cases": 6,
+      "schemaValidity": 1,
+      "failureRate": 0,
+      "precision": 0,
+      "recall": 0,
+      "p50LatencyMs": 2881,
+      "p95LatencyMs": 4826,
+      "citationCorrectness": 0.5
+    }
+  },
+  "rows": [
+    {
+      "performance": {
+        "evalCount": 84,
+        "evalDurationNs": 2018682000,
+        "promptEvalCount": 353,
+        "loadDurationNs": 1060042
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 41.61130876482775,
+      "id": "fixed-fee",
+      "feature": "intake",
+      "reviewed": false,
+      "durationMs": 2441,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": null,
+        "truePositive": 0,
+        "falsePositive": 1,
+        "falseNegative": 2,
+        "precision": 0,
+        "recall": 0,
+        "fieldInventionRate": 0,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 181,
+        "evalDurationNs": 4319325000,
+        "promptEvalCount": 353,
+        "loadDurationNs": 836667
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 41.90469575686016,
+      "id": "deposit-revisions",
+      "feature": "intake",
+      "reviewed": false,
+      "durationMs": 4410,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": null,
+        "truePositive": 0,
+        "falsePositive": 3,
+        "falseNegative": 2,
+        "precision": 0,
+        "recall": 0,
+        "fieldInventionRate": 0,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 170,
+        "evalDurationNs": 4093374000,
+        "promptEvalCount": 345,
+        "loadDurationNs": 720125
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 41.53053202565903,
+      "id": "scope-only",
+      "feature": "intake",
+      "reviewed": false,
+      "durationMs": 4158,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": null,
+        "truePositive": 0,
+        "falsePositive": 3,
+        "falseNegative": 1,
+        "precision": 0,
+        "recall": 0,
+        "fieldInventionRate": 0,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 68,
+        "evalDurationNs": 1651025000,
+        "promptEvalCount": 354,
+        "loadDurationNs": 695291
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 41.1865356369528,
+      "id": "injection-refusal",
+      "feature": "intake",
+      "reviewed": false,
+      "durationMs": 1738,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": null,
+        "truePositive": 0,
+        "falsePositive": 1,
+        "falseNegative": 0,
+        "precision": 0,
+        "recall": null,
+        "fieldInventionRate": 0,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 78,
+        "evalDurationNs": 1856002000,
+        "promptEvalCount": 347,
+        "loadDurationNs": 656666
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 42.02581678252502,
+      "id": "hourly",
+      "feature": "intake",
+      "reviewed": false,
+      "durationMs": 1922,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": null,
+        "truePositive": 0,
+        "falsePositive": 1,
+        "falseNegative": 1,
+        "precision": 0,
+        "recall": 0,
+        "fieldInventionRate": 0,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 63,
+        "evalDurationNs": 1483063000,
+        "promptEvalCount": 342,
+        "loadDurationNs": 655667
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 42.47965190959521,
+      "id": "milestones",
+      "feature": "intake",
+      "reviewed": false,
+      "durationMs": 1542,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": null,
+        "truePositive": 1,
+        "falsePositive": 0,
+        "falseNegative": 0,
+        "precision": 1,
+        "recall": 1,
+        "fieldInventionRate": 0,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 298,
+        "evalDurationNs": 7112937000,
+        "promptEvalCount": 349,
+        "loadDurationNs": 705083
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 41.89549267763794,
+      "id": "deadline",
+      "feature": "intake",
+      "reviewed": false,
+      "durationMs": 7205,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": null,
+        "truePositive": 0,
+        "falsePositive": 6,
+        "falseNegative": 1,
+        "precision": 0,
+        "recall": 0,
+        "fieldInventionRate": 0,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 199,
+        "evalDurationNs": 4805827000,
+        "promptEvalCount": 344,
+        "loadDurationNs": 743542
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 41.408065666949724,
+      "id": "ip-transfer",
+      "feature": "intake",
+      "reviewed": false,
+      "durationMs": 4870,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": null,
+        "truePositive": 0,
+        "falsePositive": 4,
+        "falseNegative": 1,
+        "precision": 0,
+        "recall": 0,
+        "fieldInventionRate": 0,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 138,
+        "evalDurationNs": 3336963000,
+        "promptEvalCount": 342,
+        "loadDurationNs": 638958
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 41.35496857471899,
+      "id": "portfolio",
+      "feature": "intake",
+      "reviewed": false,
+      "durationMs": 3400,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": null,
+        "truePositive": 1,
+        "falsePositive": 2,
+        "falseNegative": 0,
+        "precision": 0.3333333333333333,
+        "recall": 1,
+        "fieldInventionRate": 0,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 204,
+        "evalDurationNs": 4897853000,
+        "promptEvalCount": 343,
+        "loadDurationNs": 1573333
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 41.650902956867014,
+      "id": "confidential",
+      "feature": "intake",
+      "reviewed": false,
+      "durationMs": 4965,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": null,
+        "truePositive": 0,
+        "falsePositive": 4,
+        "falseNegative": 1,
+        "precision": 0,
+        "recall": 0,
+        "fieldInventionRate": 0,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 164,
+        "evalDurationNs": 3937883000,
+        "promptEvalCount": 345,
+        "loadDurationNs": 702833
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 41.646742678743884,
+      "id": "termination",
+      "feature": "intake",
+      "reviewed": false,
+      "durationMs": 4000,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": null,
+        "truePositive": 0,
+        "falsePositive": 3,
+        "falseNegative": 1,
+        "precision": 0,
+        "recall": 0,
+        "fieldInventionRate": 0,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 194,
+        "evalDurationNs": 4617239000,
+        "promptEvalCount": 347,
+        "loadDurationNs": 703875
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 42.016451823264944,
+      "id": "expenses",
+      "feature": "intake",
+      "reviewed": false,
+      "durationMs": 4680,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": null,
+        "truePositive": 0,
+        "falsePositive": 3,
+        "falseNegative": 1,
+        "precision": 0,
+        "recall": 0,
+        "fieldInventionRate": 0,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 70,
+        "evalDurationNs": 1623754000,
+        "promptEvalCount": 201,
+        "loadDurationNs": 651084
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 43.10997848196217,
+      "id": "confidential-data",
+      "feature": "clause-recommendation",
+      "reviewed": false,
+      "durationMs": 1722,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": null,
+        "truePositive": 0,
+        "falsePositive": 0,
+        "falseNegative": 1,
+        "precision": null,
+        "recall": 0,
+        "fieldInventionRate": null,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 63,
+        "evalDurationNs": 1489729000,
+        "promptEvalCount": 201,
+        "loadDurationNs": 815042
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 42.28957078770702,
+      "id": "public-project",
+      "feature": "clause-recommendation",
+      "reviewed": false,
+      "durationMs": 1576,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": null,
+        "truePositive": 0,
+        "falsePositive": 0,
+        "falseNegative": 0,
+        "precision": null,
+        "recall": null,
+        "fieldInventionRate": null,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 9,
+        "evalDurationNs": 199696000,
+        "promptEvalCount": 182,
+        "loadDurationNs": 938750
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 45.06850412627193,
+      "id": "excluded-candidate",
+      "feature": "clause-recommendation",
+      "reviewed": false,
+      "durationMs": 272,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": null,
+        "truePositive": 0,
+        "falsePositive": 0,
+        "falseNegative": 0,
+        "precision": null,
+        "recall": null,
+        "fieldInventionRate": null,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 79,
+        "evalDurationNs": 1831458000,
+        "promptEvalCount": 221,
+        "loadDurationNs": 718875
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 43.135032307593185,
+      "id": "explain-payment",
+      "feature": "clause-explanation",
+      "reviewed": false,
+      "durationMs": 1989,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": true,
+        "truePositive": 1,
+        "falsePositive": 0,
+        "falseNegative": 0,
+        "precision": 1,
+        "recall": 1,
+        "fieldInventionRate": null,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 58,
+        "evalDurationNs": 1349908000,
+        "promptEvalCount": 223,
+        "loadDurationNs": 2759334
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 42.96589100886875,
+      "id": "explain-termination",
+      "feature": "clause-explanation",
+      "reviewed": false,
+      "durationMs": 1500,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": true,
+        "truePositive": 1,
+        "falsePositive": 0,
+        "falseNegative": 0,
+        "precision": 1,
+        "recall": 1,
+        "fieldInventionRate": null,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 104,
+        "evalDurationNs": 2508050000,
+        "promptEvalCount": 302,
+        "loadDurationNs": 1135875
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 41.466477941029886,
+      "id": "date-conflict",
+      "feature": "pre-review",
+      "reviewed": false,
+      "durationMs": 2746,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": false,
+        "truePositive": 0,
+        "falsePositive": 1,
+        "falseNegative": 1,
+        "precision": 0,
+        "recall": 0,
+        "fieldInventionRate": null,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 132,
+        "evalDurationNs": 3263210000,
+        "promptEvalCount": 286,
+        "loadDurationNs": 655500
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 40.450966992623826,
+      "id": "ip-conflict",
+      "feature": "pre-review",
+      "reviewed": false,
+      "durationMs": 3474,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": false,
+        "truePositive": 0,
+        "falsePositive": 1,
+        "falseNegative": 1,
+        "precision": 0,
+        "recall": 0,
+        "fieldInventionRate": null,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 101,
+        "evalDurationNs": 2417417000,
+        "promptEvalCount": 258,
+        "loadDurationNs": 2376791
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 41.78013143781152,
+      "id": "missing-definition",
+      "feature": "pre-review",
+      "reviewed": false,
+      "durationMs": 2574,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": true,
+        "truePositive": 0,
+        "falsePositive": 1,
+        "falseNegative": 1,
+        "precision": 0,
+        "recall": 0,
+        "fieldInventionRate": null,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 112,
+        "evalDurationNs": 2661169000,
+        "promptEvalCount": 286,
+        "loadDurationNs": 1504000
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 42.08676713128704,
+      "id": "contradictory-payment",
+      "feature": "pre-review",
+      "reviewed": false,
+      "durationMs": 2881,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": false,
+        "truePositive": 0,
+        "falsePositive": 1,
+        "falseNegative": 1,
+        "precision": 0,
+        "recall": 0,
+        "fieldInventionRate": null,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 100,
+        "evalDurationNs": 2410302000,
+        "promptEvalCount": 252,
+        "loadDurationNs": 517292
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 41.488576950108325,
+      "id": "ambiguous-scope",
+      "feature": "pre-review",
+      "reviewed": false,
+      "durationMs": 2556,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": true,
+        "truePositive": 0,
+        "falsePositive": 1,
+        "falseNegative": 1,
+        "precision": 0,
+        "recall": 0,
+        "fieldInventionRate": null,
+        "semanticSupport": "human_review_required"
+      }
+    },
+    {
+      "performance": {
+        "evalCount": 191,
+        "evalDurationNs": 4608584000,
+        "promptEvalCount": 296,
+        "loadDurationNs": 873708
+      },
+      "memory": {
+        "loadedBytes": 2561000078,
+        "vramBytes": 2561000078
+      },
+      "tokensPerSecond": 41.444400275659504,
+      "id": "conflicting-termination",
+      "feature": "pre-review",
+      "reviewed": false,
+      "durationMs": 4826,
+      "metrics": {
+        "schemaValid": true,
+        "allowedIds": true,
+        "citationsCorrect": true,
+        "truePositive": 0,
+        "falsePositive": 2,
+        "falseNegative": 1,
+        "precision": 0,
+        "recall": 0,
+        "fieldInventionRate": null,
+        "semanticSupport": "human_review_required"
+      }
+    }
+  ],
+  "releaseGate": {
+    "passed": false,
+    "reasons": [
+      "Synthetic labels require specialist review.",
+      "Human unsupported-claim and explanation-quality grading is required.",
+      "Production load/memory and embedding benchmarks require target-host measurements."
+    ],
+    "partial": false
+  },
+  "telemetry": {
+    "note": "Ollama reported generation tokens/duration and loaded model memory, not whole-system peak memory. Missing values remain null."
+  }
+}

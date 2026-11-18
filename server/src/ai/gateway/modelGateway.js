@@ -18,7 +18,7 @@ function abortable(work,signal) {
 }
 
 /** One boundary for policy, versioned prompts/schemas, timeouts, semantic guards and required metadata audit. */
-export async function runStructured({feature,input,history=[],schema,semantic=()=>true,context={},provider,client,model,apiKey,modelName,signal,db=prisma,fetchImpl=fetch,includeRunMetadata=false}) {
+export async function runStructured({feature,input,history=[],schema,semantic=()=>true,context={},provider,client,model,apiKey,modelName,signal,db=prisma,fetchImpl=fetch,includeRunMetadata=false,onMetrics}) {
   const config = modelConfig();
   if (!config.enabled) throw new AiGatewayError('ai_disabled');
   const selected = provider || config.provider;
@@ -44,7 +44,7 @@ export async function runStructured({feature,input,history=[],schema,semantic=()
     if (combined.aborted) throw new AiGatewayError(signal?.aborted?'aborted':'timeout');
     const generated = await abortable(async()=>{
     let value;
-    if (selected==='ollama') value = await ollamaChat({config,messages,jsonSchema,signal:combined},fetchImpl);
+    if (selected==='ollama') value = await ollamaChat({config,messages,jsonSchema,signal:combined,onMetrics},fetchImpl);
     else if (model) {
       // Compatibility with the existing injected LangChain report transport; same boundary and schema.
       value = await model.withStructuredOutput(schema).invoke(messages.map(m=>[m.role==='user'?'human':m.role,m.content]),{signal:combined,timeout:config.timeoutMs});
