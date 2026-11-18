@@ -3,7 +3,7 @@ services:
   # Database Service (PostgreSQL 16)
   # ==========================================
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     container_name: saraldocs-postgres
     restart: unless-stopped
     environment:

@@ -60,3 +60,9 @@ AI call. Phase 1 snapshots will retain personal agreement details in PostgreSQL,
 so access controls and backups must protect them like draft answers. Retention,
 deletion, reviewer access, and backup policy require owner/legal decisions; this
 document does not invent those policies.
+
+## Step 7 retrieval foundation
+
+Approved template/clause contexts now have a relational/full-text index with optional
+local pgvector expansion and citation allowlisting. No inference consumer is changed
+yet. See [legal retrieval](legal-retrieval.md) for approval boundaries and deployment.

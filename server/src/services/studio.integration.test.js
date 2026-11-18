@@ -1,3 +1,5 @@
+import { indexKnowledge } from '../ai/retrieval/knowledgeIndex.js';
+import { retrieve,validateCitations } from '../ai/retrieval/legalRetriever.js';
 import 'dotenv/config';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -103,6 +105,25 @@ test('Admin Studio author → validate → expert review → publish → immutab
    const generated=await api('post',`/drafts/${id}/generate`,{},client);assert.equal(generated.status,201,generated.text);assert.equal(generated.body.contentText,preview.body.fullDocumentText);
    const historical=await getDocumentVersionSnapshot(id,1,client,{db});assert.equal(historical.contentJson.ruleEvaluation.matchedRules.length,2);
    await api('post',`/admin/templates/${controlled.templateId}/archive`,{});assert.equal((await getDocumentVersionSnapshot(id,1,client,{db})).contentHash,historical.contentHash);
+  });
+  await t.test('knowledge indexing skips unchanged material and retrieval filters current approval, type, state and language',async()=>{
+   const indexed=await indexKnowledge({db,schema});assert.ok(indexed.created>0);
+   const again=await indexKnowledge({db,schema});assert.equal(again.created,0);assert.equal(again.updated,0);assert.ok(again.unchanged>0);
+   const t=await getTemplate(1,db),link=t.clauses[0],state=t.states[0].stateCode;
+   const sources=await retrieve({query:'payment',jurisdiction:state,language:'en',documentType:t.documentTypeId,templateId:1,clauseIds:[link.clauseId],limit:8},{db,schema});assert.ok(sources.length>0);assert.equal(sources[0].sourceType,'ACT_SECTION');assert.ok(validateCitations([sources[0].sourceId],sources));assert.equal(validateCitations(['invented'],sources),false);
+   assert.deepEqual(await retrieve({query:'payment',jurisdiction:'XX',language:'en',documentType:t.documentTypeId},{db,schema}),[]);
+   assert.deepEqual(await retrieve({query:'payment',jurisdiction:state,language:'xx',documentType:t.documentTypeId},{db,schema}),[]);
+   assert.deepEqual(await retrieve({query:'payment',jurisdiction:state,language:'en',documentType:999999},{db,schema}),[]);
+   const oldModel=process.env.OLLAMA_EMBEDDING_MODEL;
+   try {
+    process.env.OLLAMA_EMBEDDING_MODEL='fixture-embed';
+    const embedded=await indexKnowledge({db,schema,embedding:async()=>({model:'fixture-embed',vector:[1,0,0]})});assert.ok(embedded.embedded>0);
+    const semantic=await retrieve({query:'zzunmatchedzz',jurisdiction:state,language:'en',documentType:t.documentTypeId,templateId:1},{db,schema,embedding:async()=>({model:'fixture-embed',vector:[1,0,0]})});assert.ok(semantic.length>0);
+    process.env.OLLAMA_EMBEDDING_MODEL='changed-model';await assert.rejects(indexKnowledge({db,schema}),/rebuild/);
+    const count=await db.legalKnowledgeChunk.count();await assert.rejects(indexKnowledge({db,schema,rebuild:true,embedding:async()=>{throw new Error('offline');}}),/offline/);assert.equal(await db.legalKnowledgeChunk.count(),count);
+   }finally{if(oldModel===undefined)delete process.env.OLLAMA_EMBEDDING_MODEL;else process.env.OLLAMA_EMBEDDING_MODEL=oldModel;}
+   await db.template.update({where:{templateId:1},data:{status:'ARCHIVED'}});
+   assert.deepEqual(await retrieve({query:'payment',jurisdiction:state,language:'en',documentType:t.documentTypeId,templateId:1,clauseIds:[link.clauseId]},{db,schema}),[]);
   });
  }finally{if(originalPolicy===undefined)delete process.env.LEGAL_REVIEW_ROLE;else process.env.LEGAL_REVIEW_ROLE=originalPolicy;if(db)await db.$disconnect();await sql.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);await sql.end();}
 });

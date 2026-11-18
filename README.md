@@ -800,3 +800,5 @@ Features described as planned are not represented as completed or legally approv
 *Making basic contract drafting easier to understand — without pretending that AI replaces legal expertise.*
 
 </div>
+
+Step 7: [approved legal retrieval](docs/legal-retrieval.md) and [report](docs/phase-7-report.md).

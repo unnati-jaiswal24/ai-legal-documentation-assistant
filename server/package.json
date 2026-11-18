@@ -12,7 +12,8 @@
     "db:setup": "node src/scripts/setupDb.js",
     "db:migrate:dev": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "ai:index-knowledge": "node src/scripts/indexKnowledge.js"
   },
   "keywords": [],
   "author": "",

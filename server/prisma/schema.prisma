@@ -136,6 +136,8 @@ model Clause {
   draftClauses DraftClause[]
   versions     ClauseVersion[]
 
+  knowledgeChunks LegalKnowledgeChunk[]
+
   @@map("clauses")
 }
 
@@ -179,6 +181,8 @@ model ClauseVersion {
   sources         ClauseVersionSource[]
   templateLinks   TemplateClause[]
   reviews         ClauseVersionReview[]
+
+  knowledgeChunks LegalKnowledgeChunk[]
 
   @@unique([clauseId, versionNo])
   // Composite FK below guarantees that a template pin belongs to its logical clause.
@@ -271,6 +275,8 @@ model Template {
   fields         TemplateField[]
   drafts         Draft[]
   rules          TemplateRule[]
+
+  knowledgeChunks LegalKnowledgeChunk[]
 
   @@unique([documentTypeId, versionNo])
   @@map("templates")
@@ -608,4 +614,29 @@ model AiFieldSuggestion {
   @@unique([aiRunId,fieldId])
   @@index([draftId,status])
   @@map("ai_field_suggestions")
+}
+
+model LegalKnowledgeChunk {
+  chunkId Int @id @default(autoincrement()) @map("chunk_id")
+  stableKey String @unique @map("stable_key")
+  templateId Int @map("template_id")
+  clauseId Int @map("clause_id")
+  clauseVersionId Int @map("clause_version_id")
+  sourceType String @map("source_type")
+  sourceId String @map("source_id")
+  jurisdictionCode String @map("jurisdiction_code")
+  languageCode String @map("language_code")
+  content String
+  contentHash String @map("content_hash")
+  citationJson Json @map("citation_json")
+  approved Boolean @default(true)
+  embedding Unsupported("public.vector")?
+  embeddingModel String? @map("embedding_model")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  template Template @relation(fields:[templateId],references:[templateId],onDelete:Cascade)
+  clause Clause @relation(fields:[clauseId],references:[clauseId],onDelete:Restrict)
+  clauseVersion ClauseVersion @relation(fields:[clauseVersionId],references:[clauseVersionId],onDelete:Restrict)
+
+  @@map("legal_knowledge_chunks")
 }
