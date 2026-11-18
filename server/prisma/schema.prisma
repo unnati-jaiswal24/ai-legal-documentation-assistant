@@ -454,6 +454,8 @@ model DocumentVersion {
   draft       Draft          @relation(fields: [draftId], references: [draftId], onDelete: Cascade)
   files       DocumentFile[]
 
+  aiRuns AiRun[]
+
   @@unique([draftId, versionNo])
   @@map("document_versions")
 }
@@ -588,6 +590,11 @@ model AiRun {
 
   fieldSuggestions AiFieldSuggestion[]
 
+  documentVersionId Int? @map("document_version_id")
+  documentContentHash String? @map("document_content_hash")
+  documentVersion DocumentVersion? @relation(fields:[documentVersionId],references:[versionId],onDelete:SetNull)
+
+  @@index([documentVersionId])
   @@index([userId,createdAt])
   @@index([draftId,createdAt])
   @@map("ai_runs")

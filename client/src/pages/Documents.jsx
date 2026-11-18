@@ -1,3 +1,4 @@
+import PreReviewPanel from '../components/ai/PreReviewPanel';
 import { useCallback, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ClipboardCheck, Download, FileText, MessageSquare, RefreshCw, Sparkles } from 'lucide-react';
@@ -174,6 +175,7 @@ export default function Documents() {
                   <button type="button" onClick={() => setSavedVersion(null)} className="app-link text-xs">Close saved version</button>
                 </div>
                 <p className="mb-4 text-xs">This is the agreement as generated on {formatDateTime(savedVersion.generatedAt)}.</p>
+                <PreReviewPanel key={`${id}:${savedVersion.contentHash}`} draftId={id} versionNo={savedVersion.versionNo} contentHash={savedVersion.contentHash}/>
                 <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-6">{savedVersion.contentText}</pre>
               </section>
             )}

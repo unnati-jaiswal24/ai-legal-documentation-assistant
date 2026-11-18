@@ -35,7 +35,7 @@ export async function runStructured({feature,input,history=[],schema,semantic=()
   const chosenModel = selected==='ollama'?config.chatModel:modelName || (feature==='report-summary'?config.geminiReportModel:config.geminiModel);
   const started = Date.now(); let run;
   try {
-    run = await db.aiRun.create({data:{feature,userId:context.userId||null,draftId:context.draftId||null,provider:selected,modelName:chosenModel,promptVersion:prompt.version,schemaVersion:prompt.schemaVersion,status:'PENDING',
+    run = await db.aiRun.create({data:{feature,documentVersionId:context.documentVersionId||null,documentContentHash:context.documentContentHash||null,userId:context.userId||null,draftId:context.draftId||null,provider:selected,modelName:chosenModel,promptVersion:prompt.version,schemaVersion:prompt.schemaVersion,status:'PENDING',
       inputHash:createHash('sha256').update(JSON.stringify({input,history})).digest('hex'),retrievedSourceIds:context.retrievedSourceIds||[]}});
   } catch { throw new AiGatewayError('audit_unavailable'); }
   const timeout = AbortSignal.timeout(config.timeoutMs);

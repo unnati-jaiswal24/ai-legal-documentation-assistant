@@ -80,3 +80,12 @@ Owned, consented recommendations use saved trusted non-identifier fields and an
 allowlist of approved optional clauses from the draft template. Deterministic rules
 remove ineligible candidates; AI never saves a selection. Users explicitly choose
 and save through the normal clause workflow. See [step 9 report](phase-9-report.md).
+
+## Step 10 saved-version pre-review
+
+Consented advisory findings use an owned integrity-verified immutable snapshot,
+redacted saved clauses/fields and frozen source context. Deterministic consistency
+checks run before inference. Findings must reference allowed saved clauses, fields
+and citations; results cannot change legal text or workflow. AiRun records the exact
+version ID/hash without raw output. Empty findings do not establish legal validity.
+See the [step 10 report](phase-10-report.md) for deployment and limits.

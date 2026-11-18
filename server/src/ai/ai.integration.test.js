@@ -22,7 +22,8 @@ test('AI routes use owned template context, real HTTP schema transport and metad
    const body=JSON.parse(text);calls.push(body);assert.equal(typeof body.format,'object');assert.equal(body.format.additionalProperties,false);
    const input=JSON.parse(body.messages.at(-1).content);let value;
    if(body.format.properties.fieldSuggestions&&gate){const current=gate;gate=null;current.enter();await current.wait;}
-   if(body.format.properties.recommendations)value={recommendations:[{templateClauseId:input.clauses[0].templateClauseId,recommended:true,confidence:0.8,reason:'Consider the optional wording for the saved project details.',evidenceFieldKeys:[Object.keys(input.fields)[0]]}]};
+   if(body.format.properties.findings)value={findings:[{id:'note-1',category:'DRAFTING_CLARITY',severity:'NOTE',clauseIds:[input.clauses[0].id],fieldKeys:[],message:'The saved wording may need clarification.',reviewQuestion:'Review whether these details reflect the agreed scope.',sourceIds:[input.sources[0].sourceId]}]};
+   else if(body.format.properties.recommendations)value={recommendations:[{templateClauseId:input.clauses[0].templateClauseId,recommended:true,confidence:0.8,reason:'Consider the optional wording for the saved project details.',evidenceFieldKeys:[Object.keys(input.fields)[0]]}]};
    else if(body.format.properties.fieldSuggestions)value={fieldSuggestions:[{fieldKey:badOutput?'unknown_key':'fee_amount',value:5000,confidence:0.9,evidence:'INR 5000'}],missingFieldKeys:['payment_days'],nextQuestion:'When is payment due?'};
    else if(body.format.properties.clauseId)value={clauseId:input.clauseId,summary:'The supplied reviewed clause identifies the parties and work.',practicalEffect:'Check the agreed details.',thingsToCheck:['Read the agreed details.'],sourceIds:input.sources.map(s=>s.sourceId)};
    else if(body.format.properties.guidance)value={guidance:[{fieldKey:'fee_amount',explanation:'Enter the agreed fee.',questions:[]}]};
@@ -155,6 +156,11 @@ test('AI routes use owned template context, real HTTP schema transport and metad
    const s=await db.aiFieldSuggestion.create({data:{draftId:d.draftId,fieldId:feeField,aiRunId:run.runId,value:'5000',confidence:0.9,consentVersion:'ai-consent:v3',evidence:'Synthetic fixture',baseAnswerRevision:0}});
    assert.equal((await request(app).post(`/api/drafts/${d.draftId}/field-suggestions/${s.suggestionId}/confirm`).set('X-Test-User',owner).send({expectedRevision:0})).status,200);
    const deleted=await request(app).delete(`/api/drafts/${d.draftId}`).set('X-Test-User',owner);assert.equal(deleted.status,200,deleted.text);assert.equal(await db.aiFieldSuggestion.count({where:{draftId:d.draftId}}),0);assert.equal((await db.aiRun.findUnique({where:{runId:run.runId}})).draftId,null);
+  });
+  await t.test('pre-review records the immutable version/hash without changing live answers or document content',async()=>{
+   const before=await db.documentVersion.findFirst({where:{draftId:draft.draftId,versionNo:firstDocument.versionNo}}),answers=await db.draftFieldValue.findMany({where:{draftId:draft.draftId}});
+   const r=await request(app).post(`/api/provenance-ai/drafts/${draft.draftId}/pre-review`).set('X-Test-User',owner).send({versionNo:firstDocument.versionNo,consent:true});assert.equal(r.status,200,r.text);assert.equal(r.body.contentHash,firstDocument.contentHash);assert.equal(r.body.findings.length,1);
+   const audit=await db.aiRun.findFirst({where:{feature:'pre-review',documentVersionId:before.versionId}});assert.equal(audit.status,'SUCCEEDED');assert.equal(audit.documentContentHash,before.contentHash);assert.equal(audit.outputJson,null);assert.deepEqual(await db.documentVersion.findUnique({where:{versionId:before.versionId}}),before);assert.deepEqual(await db.draftFieldValue.findMany({where:{draftId:draft.draftId}}),answers);
   });
   await t.test('generic guidance and redacted report use the same gateway; audit failure blocks inference',async()=>{
    assert.equal((await api('/questionnaire-help',{fieldKeys:['fee_amount'],consent:true})).status,200);

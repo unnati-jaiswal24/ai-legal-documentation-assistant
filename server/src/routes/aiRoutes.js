@@ -1,3 +1,4 @@
+import { preReviewVersion } from '../ai/services/preReviewService.js';
 import { recommendClauses } from '../ai/services/clauseRecommendationService.js';
 import { Router } from "express";
 import { z } from "zod";
@@ -58,7 +59,7 @@ function statusFor(errorCode) {
 export function createAiRouter({
   enabled = process.env.AI_GENERIC_EXPLANATIONS_ENABLED === "true" || (process.env.AI_GENERIC_EXPLANATIONS_ENABLED === undefined && process.env.ENABLE_DEV_AI_ROUTE === "true" && process.env.NODE_ENV === "development"),
   reportsEnabled = featureEnabled("AI_REPORT_GENERATION_ENABLED","GEMINI_REPORT_GENERATION_ENABLED"),
-  db = prisma, authenticate = requireAuth, createIntake = intakeChat, explainClause = explainSingleClause, health = aiHealth, createRecommendations = recommendClauses,
+  db = prisma, authenticate = requireAuth, createIntake = intakeChat, explainClause = explainSingleClause, health = aiHealth, createRecommendations = recommendClauses, createPreReview = preReviewVersion,
   explainFields = explainQuestionnaireFields,
   createReport = generateDraftReport,
 } = {}) {
@@ -193,6 +194,19 @@ export function createAiRouter({
       const {runId:_runId,...response}=result;
       return res.json({...response,fieldSuggestions});
     } catch { return res.status(503).json({status:'unavailable',error:'AI suggestions could not be saved. You can continue manually.',code:'suggestions_unavailable'}); }
+  });
+
+  const preReviewRequest=z.object({versionNo:z.number().int().positive(),consent:z.literal(true)}).strict();
+  router.post('/drafts/:id/pre-review',authenticate,async(req,res)=>{
+    const parsed=preReviewRequest.safeParse(req.body);
+    if(!parsed.success||!z.string().uuid().safeParse(req.params.id).success)return res.status(400).json({status:'unavailable',error:'Provide a saved version number and explicit consent.',code:'invalid_input'});
+    if(isRateLimited(reportRequestCounts,req,REPORT_LIMIT))return res.status(429).json({status:'unavailable',error:'Too many AI requests.',code:'rate_limited'});
+    try{
+      const result=await createPreReview({draftId:req.params.id,versionNo:parsed.data.versionNo,userId:req.user.id,consent:true},{db,signal:requestSignal(req,res)});
+      if(result.status==='blocked')return res.status(422).json({...result,error:'Saved-version consistency checks need manual review.',code:'pre_review_checks_failed',details:result.checks});
+      if(result.status!=='ready')return res.status(statusFor(result.errorCode)).json({...result,code:result.errorCode,error:'AI pre-review is unavailable. Human review remains available.'});
+      return res.json(result);
+    }catch(e){return res.status(e.status||503).json({status:'unavailable',error:e.status?e.message:'AI pre-review is unavailable.',code:e.code||'provider_error'});}
   });
 
   const recommendationRequest=z.object({draftId:z.string().uuid(),consent:z.literal(true)}).strict();

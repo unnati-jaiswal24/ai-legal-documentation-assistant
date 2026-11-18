@@ -48,6 +48,16 @@ describe('Bounded AI client',()=>{
   const {default:Panel}=await vite.ssrLoadModule('./src/components/ai/ClauseRecommendations.jsx');
   const html=renderToStaticMarkup(createElement(Panel,{draftId:'owned',clauses:[],evaluation:{decisions:[]},onChoose(){assert.fail('Rendering must not select a clause');}}));assert.match(html,/Unsaved edits are not included/);assert.match(html,/Suggest optional clauses/);assert.match(html,/disabled=""/);
  });
+ it('pre-review requires explicit consent and labels the exact saved version',async()=>{
+  const {default:Panel}=await vite.ssrLoadModule('./src/components/ai/PreReviewPanel.jsx');
+  const html=renderToStaticMarkup(createElement(Panel,{draftId:'owned',versionNo:7,contentHash:'hash'}));assert.match(html,/saved version 7/);assert.match(html,/Edits made after generation are not included/);assert.match(html,/disabled=""/);assert.match(html,/redaction is not exhaustive/);
+ });
+ it('pre-review findings are escaped, cited and advisory; an empty list never signals approval',async()=>{
+  const {PreReviewFindings}=await vite.ssrLoadModule('./src/components/ai/PreReviewPanel.jsx');
+  const result={versionNo:1,findings:[{id:'one',category:'SCOPE',severity:'NOTE',clauseIds:[1],fieldKeys:[],message:'<script>bad</script>',reviewQuestion:'Review the scope?',sourceIds:['s1']}],sources:[{sourceId:'s1',citation:{title:'Saved clause'},content:'<source>'},{sourceId:'unused',citation:{title:'UNCITED'},content:'Unused'}]};
+  const html=renderToStaticMarkup(createElement(PreReviewFindings,{result}));assert.match(html,/&lt;script&gt;/);assert.match(html,/&lt;source&gt;/);assert.doesNotMatch(html,/UNCITED/);assert.match(html,/do not approve/);
+  const empty=renderToStaticMarkup(createElement(PreReviewFindings,{result:{...result,findings:[]}}));assert.match(empty,/does not establish legal validity/);
+ });
  it('renders suggestions separately with explicit confirmation and escaped evidence',async()=>{
   const {default:Suggestions}=await vite.ssrLoadModule('./src/components/ai/AiFieldSuggestions.jsx');
   const html=renderToStaticMarkup(createElement(Suggestions,{suggestions:[{fieldKey:'fee',value:'80000',evidence:'<script>not instructions</script>'}],fields:[{fieldKey:'fee',labelPlain:'Agreed fee'}],onConfirm(){assert.fail('Rendering must not apply values');},onDismiss(){}}));

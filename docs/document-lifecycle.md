@@ -149,3 +149,12 @@ saves preserve provenance. Revisions prevent stale confirmation or multi-field s
 from overwriting a changed answer. Generation excludes unconfirmed values and
 requires valid AI receipts; snapshots add optional frozen fieldProvenance. Old
 snapshots remain independent. See [field provenance](field-provenance.md).
+
+## Step 10 advisory pre-review
+
+An owner can request advisory AI observations for an explicitly selected saved
+version. Integrity verification and deterministic consistency checks precede local
+inference; later live edits are excluded. Findings reference that version's hash,
+clause IDs and frozen source context. They are ephemeral and do not approve the
+agreement, alter the snapshot/status, or complete a human review request. The audit
+stores version identity without raw model output. See [step 10 report](phase-10-report.md).
