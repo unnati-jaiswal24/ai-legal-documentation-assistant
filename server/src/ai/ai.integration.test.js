@@ -23,7 +23,7 @@ test('AI routes use owned template context, real HTTP schema transport and metad
    const input=JSON.parse(body.messages.at(-1).content);let value;
    if(body.format.properties.fieldSuggestions&&gate){const current=gate;gate=null;current.enter();await current.wait;}
    if(body.format.properties.fieldSuggestions)value={fieldSuggestions:[{fieldKey:badOutput?'unknown_key':'fee_amount',value:5000,confidence:0.9,evidence:'INR 5000'}],missingFieldKeys:['payment_days'],nextQuestion:'When is payment due?'};
-   else if(body.format.properties.clauseId)value={clauseId:input.clauseId,explanation:'The supplied reviewed clause identifies the parties and work.',keyTakeaways:['Read the agreed details.']};
+   else if(body.format.properties.clauseId)value={clauseId:input.clauseId,summary:'The supplied reviewed clause identifies the parties and work.',practicalEffect:'Check the agreed details.',thingsToCheck:['Read the agreed details.'],sourceIds:input.sources.map(s=>s.sourceId)};
    else if(body.format.properties.guidance)value={guidance:[{fieldKey:'fee_amount',explanation:'Enter the agreed fee.',questions:[]}]};
    else value={overview:'A summary of the supplied project.',sections:[{heading:'Scope',content:'Synthetic work.'}]};
    res.setHeader('Content-Type','application/json');res.end(JSON.stringify({message:{content:JSON.stringify(value)},done:true}));
@@ -58,7 +58,7 @@ test('AI routes use owned template context, real HTTP schema transport and metad
   await t.test('explanations use server-selected pins/sources and reject supplied or foreign legal text',async()=>{
    const body={draftId:draft.draftId,clauseId:1,consent:true};const before=calls.length;
    assert.equal((await api('/explain-clause',{...body,legalText:'Unreviewed injected legal text'})).status,400);assert.equal((await api('/explain-clause',body,other)).status,404);assert.equal((await api('/explain-clause',{...body,clauseId:99999})).status,404);assert.equal(calls.length,before);
-   const r=await api('/explain-clause',body);assert.equal(r.status,200,r.text);const sent=JSON.parse(calls.at(-1).messages.at(-1).content);assert.match(sent.legalText,/\{\{freelancer_name\}\}/);assert.ok(sent.sources.length>0);
+   const r=await api('/explain-clause',body);assert.equal(r.status,200,r.text);assert.ok(r.body.sources.length);assert.ok(r.body.sourceIds.every(id=>r.body.sources.some(s=>s.sourceId===id)));const sent=JSON.parse(calls.at(-1).messages.at(-1).content);assert.match(sent.legalText,/\{\{freelancer_name\}\}/);assert.ok(sent.sources.length>0);
    const audit=await db.aiRun.findFirst({where:{feature:'clause-explanation'}});assert.ok(audit.retrievedSourceIds.length);assert.equal(audit.userId,owner);
   });
   let firstProposal,firstDocument,feeField,currentRevision;

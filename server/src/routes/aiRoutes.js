@@ -207,7 +207,7 @@ export function createAiRouter({
       if(!link)return res.status(404).json({status:'unavailable',error:'Clause not found.',code:'clause_not_found'});
       const {texts,sources}=pinnedClauseMaterial(link);
       const text=texts.find(t=>t.languageCode===draft.languageCode)||texts.find(t=>t.languageCode==='en')||texts[0];
-      const result=await explainClause({clauseId:link.clauseId,clauseTitle:text.title,legalText:text.legalText,sources,consent:true},{db,context:{userId:req.user.id,draftId:draft.draftId,retrievedSourceIds:sources.map(s=>s.sectionId)},signal:requestSignal(req,res)});
+      const result=await explainClause({clauseId:link.clauseId,clauseVersionId:link.clauseVersionId,clauseTitle:text.title,legalText:text.legalText,sources,consent:true},{db,context:{userId:req.user.id,draftId:draft.draftId,retrievedSourceIds:sources.map(s=>s.sectionId)},signal:requestSignal(req,res)});
       if(result.status!=='ready')return res.status(statusFor(result.errorCode)).json({...result,code:result.errorCode,error:'AI explanation is unavailable. Read the reviewed clause and source information instead.'});
       return res.json(result);
     } catch {return res.status(503).json({status:'unavailable',error:'AI explanation is unavailable.',code:'provider_error'});}

@@ -66,3 +66,10 @@ document does not invent those policies.
 Approved template/clause contexts now have a relational/full-text index with optional
 local pgvector expansion and citation allowlisting. No inference consumer is changed
 yet. See [legal retrieval](legal-retrieval.md) for approval boundaries and deployment.
+
+## Step 8 grounded explanation
+
+Owned single-clause explanations now retrieve pinned clause text and frozen direct
+source relationships, validate structured citation IDs, and show source excerpts.
+Missing legal-source context is explicitly disclosed as clause-only. No AI output
+changes legal text or workflow. See [step 8 report](phase-8-report.md).

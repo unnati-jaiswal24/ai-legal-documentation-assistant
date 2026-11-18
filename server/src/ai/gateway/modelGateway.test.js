@@ -85,7 +85,7 @@ test('intake permits only template fields, typed values and user-grounded eviden
 });
 test('local explanation and report failures return unavailable, never invented explanations or cloud fallback',async()=>{
  const a=audit();const options={db:a.db,fetchImpl:async()=>new Response('private',{status:503})};
- const explanation=await explainSingleClause({clauseId:4,clauseTitle:'Payment',legalText:'The fee is payable.',consent:true},options);assert.equal(explanation.status,'unavailable');assert.equal(explanation.explanation,undefined);
+ const explanation=await explainSingleClause({clauseId:4,clauseVersionId:40,clauseTitle:'Payment',legalText:'The fee is payable.',consent:true},options);assert.equal(explanation.status,'unavailable');assert.equal(explanation.explanation,undefined);
  const report=await generateDraftReport({templateTitle:'Fixture',fields:[{key:'scope',label:'Scope',value:'Synthetic work'}]},{...options,enabled:true,consent:true,provider:'ollama'});assert.equal(report.status,'unavailable');assert.equal(report.report,null);assert.equal(a.rows.length,2);
 });
 

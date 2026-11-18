@@ -21,4 +21,4 @@ export const questionnaireGuidanceSchema = z.object({
   }).strict()).max(10),
 }).strict();
 
-export const singleExplanationSchema = z.object({clauseId:z.string().min(1).max(100),explanation:z.string().trim().min(1).max(1200),keyTakeaways:z.array(z.string().trim().min(1).max(300)).max(5)}).strict();
+export const singleExplanationSchema = z.object({clauseId:z.string().min(1).max(100),summary:z.string().trim().min(1).max(1200),practicalEffect:z.string().trim().min(1).max(1200),thingsToCheck:z.array(z.string().trim().min(1).max(300)).max(5),sourceIds:z.array(z.string().min(1).max(100)).min(1).max(20)}).strict();
