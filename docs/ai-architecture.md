@@ -73,3 +73,10 @@ Owned single-clause explanations now retrieve pinned clause text and frozen dire
 source relationships, validate structured citation IDs, and show source excerpts.
 Missing legal-source context is explicitly disclosed as clause-only. No AI output
 changes legal text or workflow. See [step 8 report](phase-8-report.md).
+
+## Step 9 optional-clause advice
+
+Owned, consented recommendations use saved trusted non-identifier fields and an
+allowlist of approved optional clauses from the draft template. Deterministic rules
+remove ineligible candidates; AI never saves a selection. Users explicitly choose
+and save through the normal clause workflow. See [step 9 report](phase-9-report.md).

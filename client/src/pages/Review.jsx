@@ -63,7 +63,7 @@ export default function Review() {
         description="Check your answers and clause choices, then validate before generating the agreement."
       />
 
-      {template.clauses?.length>0&&<ClauseChoices key={JSON.stringify(draft.clauses)} draftId={id} clauses={template.clauses} saved={draft.clauses||[]} evaluation={draft.ruleEvaluation} onDirty={setChoicesDirty} onSaved={async()=>{setChoicesDirty(false);setValidation(null);await reload();}}/>}
+      {template.clauses?.length>0&&<ClauseChoices key={`${id}:${JSON.stringify(draft.clauses)}`} draftId={id} clauses={template.clauses} saved={draft.clauses||[]} evaluation={draft.ruleEvaluation} onDirty={setChoicesDirty} onSaved={async()=>{setChoicesDirty(false);setValidation(null);await reload();}}/>}
       <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
         <Card className="p-5 sm:p-7">
           <div className="flex items-center gap-3 border-b border-[#ecece6] pb-4 dark:border-[#303a31]">

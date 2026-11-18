@@ -22,7 +22,8 @@ test('AI routes use owned template context, real HTTP schema transport and metad
    const body=JSON.parse(text);calls.push(body);assert.equal(typeof body.format,'object');assert.equal(body.format.additionalProperties,false);
    const input=JSON.parse(body.messages.at(-1).content);let value;
    if(body.format.properties.fieldSuggestions&&gate){const current=gate;gate=null;current.enter();await current.wait;}
-   if(body.format.properties.fieldSuggestions)value={fieldSuggestions:[{fieldKey:badOutput?'unknown_key':'fee_amount',value:5000,confidence:0.9,evidence:'INR 5000'}],missingFieldKeys:['payment_days'],nextQuestion:'When is payment due?'};
+   if(body.format.properties.recommendations)value={recommendations:[{templateClauseId:input.clauses[0].templateClauseId,recommended:true,confidence:0.8,reason:'Consider the optional wording for the saved project details.',evidenceFieldKeys:[Object.keys(input.fields)[0]]}]};
+   else if(body.format.properties.fieldSuggestions)value={fieldSuggestions:[{fieldKey:badOutput?'unknown_key':'fee_amount',value:5000,confidence:0.9,evidence:'INR 5000'}],missingFieldKeys:['payment_days'],nextQuestion:'When is payment due?'};
    else if(body.format.properties.clauseId)value={clauseId:input.clauseId,summary:'The supplied reviewed clause identifies the parties and work.',practicalEffect:'Check the agreed details.',thingsToCheck:['Read the agreed details.'],sourceIds:input.sources.map(s=>s.sourceId)};
    else if(body.format.properties.guidance)value={guidance:[{fieldKey:'fee_amount',explanation:'Enter the agreed fee.',questions:[]}]};
    else value={overview:'A summary of the supplied project.',sections:[{heading:'Scope',content:'Synthetic work.'}]};
@@ -60,6 +61,15 @@ test('AI routes use owned template context, real HTTP schema transport and metad
    assert.equal((await api('/explain-clause',{...body,legalText:'Unreviewed injected legal text'})).status,400);assert.equal((await api('/explain-clause',body,other)).status,404);assert.equal((await api('/explain-clause',{...body,clauseId:99999})).status,404);assert.equal(calls.length,before);
    const r=await api('/explain-clause',body);assert.equal(r.status,200,r.text);assert.ok(r.body.sources.length);assert.ok(r.body.sourceIds.every(id=>r.body.sources.some(s=>s.sourceId===id)));const sent=JSON.parse(calls.at(-1).messages.at(-1).content);assert.match(sent.legalText,/\{\{freelancer_name\}\}/);assert.ok(sent.sources.length>0);
    const audit=await db.aiRun.findFirst({where:{feature:'clause-explanation'}});assert.ok(audit.retrievedSourceIds.length);assert.equal(audit.userId,owner);
+  });
+  await t.test('AI optional recommendations are scoped and audited but only explicit user writes select clauses',async()=>{
+   const d=await db.draft.create({data:{userId:owner,templateId:1}}),field=await db.templateField.findFirst({where:{templateId:1,fieldKey:'fee_amount'}});
+   await db.draftFieldValue.create({data:{draftId:d.draftId,fieldId:field.fieldId,value:'80000',source:'USER',confirmedAt:new Date()}});
+   const r=await request(app).post('/api/provenance-ai/recommend-clauses').set('X-Test-User',owner).send({draftId:d.draftId,consent:true});assert.equal(r.status,200,r.text);assert.equal(r.body.recommendations.length,1);
+   assert.equal(await db.draftClause.count({where:{draftId:d.draftId}}),0);assert.equal((await db.draft.findUnique({where:{draftId:d.draftId}})).status,'IN_PROGRESS');
+   const audit=await db.aiRun.findFirst({where:{draftId:d.draftId,feature:'clause-recommendation'}});assert.equal(audit.status,'SUCCEEDED');assert.equal(audit.outputJson,null);assert.equal(audit.promptVersion,'clause-recommendation:v1');
+   const choice=await request(app).put(`/api/drafts/${d.draftId}/clauses`).set('X-Test-User',owner).send({clauses:[{clauseId:r.body.recommendations[0].clauseId,isIncluded:true}]});assert.equal(choice.status,200,choice.text);assert.equal((await db.draftClause.findFirst({where:{draftId:d.draftId}})).isIncluded,true);
+   await db.draft.delete({where:{draftId:d.draftId}});
   });
   let firstProposal,firstDocument,feeField,currentRevision;
   await t.test('pending suggestions survive owned reads but cannot satisfy required answers',async()=>{

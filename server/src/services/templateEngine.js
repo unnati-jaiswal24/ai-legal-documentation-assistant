@@ -23,6 +23,7 @@ export async function loadAgreementDraft(draftId, db = prisma) {
       template: {
         include: {
           documentType: true,
+          states: true,
           rules: true,
           fields: { include: { labels: true, options: true } },
           clauses: {

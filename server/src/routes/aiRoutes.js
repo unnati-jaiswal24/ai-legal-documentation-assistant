@@ -1,3 +1,4 @@
+import { recommendClauses } from '../ai/services/clauseRecommendationService.js';
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from '../lib/db.js';
@@ -57,7 +58,7 @@ function statusFor(errorCode) {
 export function createAiRouter({
   enabled = process.env.AI_GENERIC_EXPLANATIONS_ENABLED === "true" || (process.env.AI_GENERIC_EXPLANATIONS_ENABLED === undefined && process.env.ENABLE_DEV_AI_ROUTE === "true" && process.env.NODE_ENV === "development"),
   reportsEnabled = featureEnabled("AI_REPORT_GENERATION_ENABLED","GEMINI_REPORT_GENERATION_ENABLED"),
-  db = prisma, authenticate = requireAuth, createIntake = intakeChat, explainClause = explainSingleClause, health = aiHealth,
+  db = prisma, authenticate = requireAuth, createIntake = intakeChat, explainClause = explainSingleClause, health = aiHealth, createRecommendations = recommendClauses,
   explainFields = explainQuestionnaireFields,
   createReport = generateDraftReport,
 } = {}) {
@@ -192,6 +193,21 @@ export function createAiRouter({
       const {runId:_runId,...response}=result;
       return res.json({...response,fieldSuggestions});
     } catch { return res.status(503).json({status:'unavailable',error:'AI suggestions could not be saved. You can continue manually.',code:'suggestions_unavailable'}); }
+  });
+
+  const recommendationRequest=z.object({draftId:z.string().uuid(),consent:z.literal(true)}).strict();
+  router.post('/recommend-clauses',authenticate,async(req,res)=>{
+    const parsed=recommendationRequest.safeParse(req.body);
+    if(!parsed.success)return res.status(400).json({status:'unavailable',error:'Provide an owned draft and explicit consent.',code:'invalid_input'});
+    if(isRateLimited(requestCounts,req,LIMIT))return res.status(429).json({status:'unavailable',error:'Too many AI requests.',code:'rate_limited'});
+    try{
+      const owned=await db.draft.findFirst({where:{draftId:parsed.data.draftId,userId:req.user.id},select:{draftId:true}});
+      if(!owned)return res.status(404).json({status:'unavailable',error:'Draft not found.',code:'draft_not_found'});
+      const draft=await loadAgreementDraft(owned.draftId,db);
+      const result=await createRecommendations(draft,{consent:true,db,context:{userId:req.user.id,draftId:draft.draftId},signal:requestSignal(req,res)});
+      if(result.status!=='ready')return res.status(statusFor(result.errorCode)).json({...result,code:result.errorCode,error:'AI recommendations are unavailable. Choose clauses manually using the template rules.'});
+      return res.json(result);
+    }catch{return res.status(503).json({status:'unavailable',error:'AI recommendations are unavailable.',code:'provider_error'});}
   });
 
   const explanationRequest=z.object({draftId:z.string().uuid(),clauseId:z.coerce.number().int().positive(),consent:z.literal(true)}).strict();

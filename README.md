@@ -804,3 +804,5 @@ Features described as planned are not represented as completed or legally approv
 Step 7: [approved legal retrieval](docs/legal-retrieval.md) and [report](docs/phase-7-report.md).
 
 Step 8: [grounded clause explanations report](docs/phase-8-report.md).
+
+Step 9: [optional-clause recommendation report](docs/phase-9-report.md).

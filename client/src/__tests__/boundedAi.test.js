@@ -44,6 +44,10 @@ describe('Bounded AI client',()=>{
   const html=renderToStaticMarkup(createElement(MemoryRouter,null,createElement(Page)));
   assert.match(html,/Choose an agreement/);assert.match(html,/Create an agreement/);assert.doesNotMatch(html,/Type your drafting question|Start guided chat/);
  });
+ it('optional recommendations require separate consent and do not select clauses during rendering',async()=>{
+  const {default:Panel}=await vite.ssrLoadModule('./src/components/ai/ClauseRecommendations.jsx');
+  const html=renderToStaticMarkup(createElement(Panel,{draftId:'owned',clauses:[],evaluation:{decisions:[]},onChoose(){assert.fail('Rendering must not select a clause');}}));assert.match(html,/Unsaved edits are not included/);assert.match(html,/Suggest optional clauses/);assert.match(html,/disabled=""/);
+ });
  it('renders suggestions separately with explicit confirmation and escaped evidence',async()=>{
   const {default:Suggestions}=await vite.ssrLoadModule('./src/components/ai/AiFieldSuggestions.jsx');
   const html=renderToStaticMarkup(createElement(Suggestions,{suggestions:[{fieldKey:'fee',value:'80000',evidence:'<script>not instructions</script>'}],fields:[{fieldKey:'fee',labelPlain:'Agreed fee'}],onConfirm(){assert.fail('Rendering must not apply values');},onDismiss(){}}));
