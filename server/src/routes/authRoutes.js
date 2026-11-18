@@ -1,8 +1,8 @@
+import{requestPasswordReset,consumePasswordReset}from'../services/passwordRecoveryService.js';
 import {log} from '../observability/logger.js';
-import { tokenResponse,jwtSecret,createAuthMiddleware } from '../middlewares/authMiddleware.js';
+import { tokenResponse,createAuthMiddleware } from '../middlewares/authMiddleware.js';
 import { Router } from "express";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
 import { prisma, audit } from "../lib/db.js";
@@ -20,7 +20,7 @@ const authLimiter = rateLimit({
 const signupSchema = z.object({
   fullName: z.string().trim().min(2, "Full name must be at least 2 characters"),
   email: z.string().trim().email("Invalid email address"),
-  password: z.string().min(process.env.NODE_ENV==='production'?12:6, "Password does not meet the minimum length"),
+  password: z.string().min(process.env.NODE_ENV==='production'?12:6, "Password does not meet the minimum length").refine(v=>Buffer.byteLength(v,'utf8')<=72,'Password must be at most 72 UTF-8 bytes.'),
   languageCode: z.string().default("en"),
 });
 
@@ -34,16 +34,7 @@ const updateMeSchema = z.object({
   languageCode: z.string().optional(),
 });
 
-const forgotPasswordSchema = z.object({
-  email: z.string().trim().email("Invalid email address"),
-});
-
-const resetPasswordSchema = z.object({
-  token: z.string().min(1, "Reset token is required"),
-  newPassword: z.string().min(process.env.NODE_ENV==='production'?12:6, "Password does not meet the minimum length"),
-});
-
-export function createAuthRouter({db=prisma,authenticate=createAuthMiddleware({db})}={}) {
+export function createAuthRouter({db=prisma,authenticate=createAuthMiddleware({db}),recoveryEnv=process.env}={}) {
   const router = Router();
 
   // POST /api/auth/signup
@@ -212,105 +203,17 @@ export function createAuthRouter({db=prisma,authenticate=createAuthMiddleware({d
     return res.json({ ok: true, message: "Logged out successfully" });
   });
 
-  // POST /api/auth/forgot-password
-  router.post("/forgot-password", authLimiter, async (req, res) => {
-    if(process.env.NODE_ENV==='production')return res.status(503).json({error:'Password recovery is not enabled until secure delivery is configured. Contact the administrator.',code:'reset_delivery_unconfigured'});
-    const parse = forgotPasswordSchema.safeParse(req.body);
-    if (!parse.success) {
-      return res.status(400).json({ error: parse.error.issues[0]?.message || "Invalid email" });
-    }
-
-    const { email } = parse.data;
-
-    try {
-      const user = await db.user.findUnique({ where: { email } });
-      if (!user) {
-        // Return generic success to prevent account enumeration
-        return res.json({
-          ok: true,
-          message: "If an account with that email exists, password reset instructions have been generated.",
-        });
-      }
-
-      // Deriving secret from JWT_SECRET + user.passwordHash ensures single-use & instant invalidation
-      const secret = jwtSecret();
-      const resetSecret = `${secret}_${user.passwordHash}`;
-      const resetToken = jwt.sign(
-        { userId: user.userId, email: user.email, purpose: "password_reset" },
-        resetSecret,
-        { expiresIn: "15m" }
-      );
-
-      await audit(db, user.userId, "PASSWORD_RESET_REQUESTED", "User", user.userId);
-
-      return res.json({
-        ok: true,
-        message: "If an account with that email exists, password reset instructions have been generated.",
-        ...(process.env.NODE_ENV !== "production"
-          ? {
-              devResetToken: resetToken,
-              devResetUrl: `/auth?resetToken=${resetToken}`,
-            }
-          : {}),
-      });
-    } catch (err) {
-      log('error',"Forgot password error:",{code:err.code||'request_failed'});
-      return res.status(500).json({ error: "Failed to process password reset request." });
-    }
+  router.post('/forgot-password',authLimiter,async(req,res)=>{
+    const parsed=z.object({email:z.email().max(254)}).strict().safeParse(req.body);
+    if(!parsed.success)return res.status(400).json({error:'Provide a valid email address.'});
+    try{return res.status(202).json(await requestPasswordReset(parsed.data.email,{db,env:recoveryEnv}));}
+    catch(e){log('error','reset_request_failed',{code:e.code||'reset_unavailable'});return res.status(e.status||503).json({error:e.status?e.message:'Password recovery is temporarily unavailable.',code:e.code||'reset_unavailable'});}
   });
-
-  // POST /api/auth/reset-password
-  router.post("/reset-password", authLimiter, async (req, res) => {
-    const parse = resetPasswordSchema.safeParse(req.body);
-    if (!parse.success) {
-      return res.status(400).json({ error: parse.error.issues[0]?.message || "Invalid input" });
-    }
-
-    const { token, newPassword } = parse.data;
-
-    try {
-      let decoded;
-      try {
-        decoded = jwt.decode(token);
-        if (!decoded || !decoded.userId || decoded.purpose !== "password_reset") {
-          throw new Error("Invalid reset token payload");
-        }
-      } catch {
-        return res.status(400).json({ error: "Invalid or expired password reset link." });
-      }
-
-      const user = await db.user.findUnique({ where: { userId: decoded.userId } });
-      if (!user) {
-        return res.status(400).json({ error: "Invalid or expired password reset link." });
-      }
-
-      const secret = jwtSecret();
-      const resetSecret = `${secret}_${user.passwordHash}`;
-
-      try {
-        jwt.verify(token, resetSecret);
-      } catch {
-        return res.status(400).json({ error: "This password reset link is invalid or has already been used." });
-      }
-
-      const salt = await bcrypt.genSalt(10);
-      const passwordHash = await bcrypt.hash(newPassword, salt);
-
-      await db.user.update({
-        where: { userId: user.userId },
-        data: { passwordHash,sessionVersion:{increment:1} },
-      });
-
-      await audit(db, user.userId, "PASSWORD_RESET_COMPLETED", "User", user.userId);
-
-      return res.json({
-        ok: true,
-        message: "Password updated successfully. You can now sign in with your new password.",
-      });
-    } catch (err) {
-      log('error',"Reset password error:",{code:err.code||'request_failed'});
-      return res.status(500).json({ error: "Failed to reset password." });
-    }
+  router.post('/reset-password',authLimiter,async(req,res)=>{
+    const parsed=z.object({token:z.string().regex(/^[a-f0-9]{64}$/),newPassword:z.string().min(12).refine(v=>Buffer.byteLength(v,'utf8')<=72)}).strict().safeParse(req.body);
+    if(!parsed.success)return res.status(400).json({error:'Provide a valid reset token and a password of at least 12 characters (at most 72 UTF-8 bytes).'});
+    try{const result=await consumePasswordReset(parsed.data.token,parsed.data.newPassword,{db,env:recoveryEnv});clearAuthCookie(res);return res.json(result);}
+    catch(e){log('error','reset_failed',{code:e.code||'reset_unavailable'});return res.status(e.status||503).json({error:e.status?e.message:'Password recovery is temporarily unavailable.',code:e.code||'reset_unavailable'});}
   });
 
   return router;

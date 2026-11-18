@@ -33,6 +33,7 @@ model User {
   email                String                @unique
   passwordHash         String                @map("password_hash")
   sessionVersion       Int                   @default(0) @map("session_version")
+  passwordResetTokens PasswordResetToken[]
   languageCode         String                @default("en") @map("language_code")
   createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   language             Language              @relation(fields: [languageCode], references: [languageCode], onDelete: Restrict)
@@ -702,4 +703,24 @@ model AiFeedback {
   run AiRun @relation(fields:[aiRunId],references:[runId],onDelete:Cascade)
   @@unique([requestId,aiRunId,findingId,reviewerUserId])
   @@map("ai_feedback")
+}
+
+model PasswordResetToken {
+  resetId String @id @default(dbgenerated("gen_random_uuid()")) @map("reset_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  tokenHash String @unique @map("token_hash") @db.VarChar(64)
+  sessionVersion Int @map("session_version")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  usedAt DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  deliveryStatus String @default("PENDING") @map("delivery_status")
+  encryptedPayload String? @map("encrypted_payload")
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  leaseId String? @map("lease_id") @db.Uuid
+  lockedAt DateTime? @map("locked_at") @db.Timestamptz(6)
+  user User @relation(fields:[userId],references:[userId],onDelete:Cascade)
+  @@index([userId,createdAt])
+  @@index([deliveryStatus,nextAttemptAt])
+  @@map("password_reset_tokens")
 }

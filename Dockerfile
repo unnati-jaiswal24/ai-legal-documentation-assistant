@@ -1,7 +1,7 @@
 FROM node:22-alpine AS client-builder
 WORKDIR /app/client
 COPY client/package*.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
 COPY client/ ./
 ENV VITE_API_BASE_URL=/api
 RUN npm run build
@@ -10,7 +10,7 @@ FROM node:22-alpine AS server-builder
 RUN apk add --no-cache openssl
 WORKDIR /app/server
 COPY server/package*.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
 COPY server/prisma/ ./prisma/
 COPY server/prisma.config.js ./
 # Client generation reads config but does not connect to this build-only URL.

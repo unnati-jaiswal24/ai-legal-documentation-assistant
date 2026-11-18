@@ -1,0 +1,9 @@
+{
+  "model": "qwen3.5:9b",
+  "downloadComplete": false,
+  "benchmarkRun": false,
+  "reason": "Bounded download timed out; candidate not promoted. Partial download may be resumed.",
+  "lastObservedBytes": 158921379,
+  "totalReportedBytes": 7639229431,
+  "scope": "Download status only, not model-quality evidence"
+}

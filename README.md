@@ -818,3 +818,5 @@ Step 13: [production security preparation](docs/phase-13-report.md) and [privacy
 Step 14: [E2E journeys and observability verification](docs/phase-14-report.md).
 
 Step 15: [controlled rollout preparation](docs/phase-15-report.md) and [production runbook](docs/production-runbook.md).
+
+Final release engineering: [password recovery](docs/password-recovery.md), [verification report](docs/remaining-work-report.md), and [everything needed for production completion](docs/production-completion-checklist.md).

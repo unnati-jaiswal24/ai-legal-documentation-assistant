@@ -1,5 +1,5 @@
 import test from'node:test';import assert from'node:assert/strict';import express from'express';import cookieParser from'cookie-parser';import request from'supertest';
-import{requestSecurity,productionReviewGate}from'./requestSecurity.js';import{validateProductionConfig}from'./productionConfig.js';import{createAuthMiddleware,signToken,setAuthCookie,tokenResponse}from'../middlewares/authMiddleware.js';
+import{requestSecurity,productionReviewGate,corsOrigin}from'./requestSecurity.js';import{validateProductionConfig}from'./productionConfig.js';import{createAuthMiddleware,signToken,setAuthCookie,tokenResponse}from'../middlewares/authMiddleware.js';
 const env={NODE_ENV:'production',CLIENT_URL:'https://legal.example',JWT_SECRET:'a-unique-long-random-test-key-123456789',DATABASE_URL:'postgresql://test',API_BEARER_AUTH_ENABLED:'true'};
 test('production config rejects insecure secrets/origins and uncontrolled proxy trust',()=>{assert.doesNotThrow(()=>validateProductionConfig(env));for(const patch of [{JWT_SECRET:'short'},{CLIENT_URL:'http://legal.example'},{CLIENT_URL:'https://legal.example/path'},{TRUST_PROXY_HOPS:'true'},{AI_PROVIDER:'gemini'}])assert.throws(()=>validateProductionConfig({...env,...patch}));});
 test('global CSRF checks exact origin, missing sources, cross-site requests and cookie/bearer precedence',async()=>{
@@ -18,3 +18,5 @@ test('session version revokes issued cookies; browser responses do not expose be
  assert.deepEqual(tokenResponse({get:()=>undefined},'secret'),{});const cookie=(await request(app).get('/cookie')).headers['set-cookie'][0];assert.match(cookie,/HttpOnly/);assert.match(cookie,/SameSite=Strict/);
 });
 test('real-user human review remains production-disabled pending explicit policy enablement',async()=>{const app=express();app.use(productionReviewGate(env));app.post('/',(_req,res)=>res.end());assert.equal((await request(app).post('/')).status,503);});
+
+test('CORS rejects untrusted production origins as 403 without reflecting untrusted input',()=>{let error,allowed;corsOrigin(env)('https://evil.invalid',(e,v)=>{error=e;allowed=v;});assert.equal(error.status,403);assert.equal(error.code,'csrf_rejected');assert.doesNotMatch(error.message,/evil/);assert.equal(allowed,undefined);corsOrigin(env)(env.CLIENT_URL,(e,v)=>{assert.equal(e,null);assert.equal(v,true);});});

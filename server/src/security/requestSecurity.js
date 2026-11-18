@@ -14,3 +14,9 @@ export function requestSecurity(env=process.env){return(req,res,next)=>{
  next();
 };}
 export function productionReviewGate(env=process.env){return(_req,res,next)=>{if(env.NODE_ENV==='production'&&env.HUMAN_REVIEW_ENABLED!=='true')return res.status(503).json({error:'Human review is not enabled pending approved supervision and privacy policies.',code:'review_policy_pending'});next();};}
+
+export function corsOrigin(env=process.env){const origins=allowedOrigins(env);return(origin,callback)=>{
+ if(!origin||origins.has(origin))return callback(null,true);
+ if(env.NODE_ENV!=='production'){try{const u=new URL(origin);if(u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname))return callback(null,true);}catch{}}
+ return callback(Object.assign(new Error('Untrusted request origin.'),{status:403,code:'csrf_rejected'}));
+};}

@@ -3,7 +3,7 @@
   "count": 12,
   "concurrency": 4,
   "failures": 0,
-  "p50Ms": 9,
-  "p95Ms": 12,
-  "createdAt": "2026-11-18T08:40:08.219Z"
+  "p50Ms": 11,
+  "p95Ms": 16,
+  "createdAt": "2026-11-18T15:01:16.502Z"
 }

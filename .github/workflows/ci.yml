@@ -6,10 +6,14 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test-and-build:
     name: Test & Build Pipeline
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     services:
       postgres:
@@ -29,6 +33,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -52,6 +58,10 @@ jobs:
           npx prisma generate
           npx prisma migrate deploy
 
+      - name: Audit server dependencies
+        working-directory: ./server
+        run: npm audit --audit-level=high
+
       - name: Run Server Unit Tests
         working-directory: ./server
         env:
@@ -64,6 +74,10 @@ jobs:
       - name: Install client dependencies
         working-directory: ./client
         run: npm ci
+
+      - name: Audit production client dependencies
+        working-directory: ./client
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Run Client Unit Tests
         working-directory: ./client

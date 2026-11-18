@@ -30,7 +30,9 @@ validates metadata; it does not confer legal approval by itself.
    replace an existing data volume or major-upgrade PostgreSQL implicitly.
 3. Run `docker compose --env-file .env.production -f docker-compose.production.yml config --quiet`.
    The production file exposes only localhost:4000 for the trusted HTTPS proxy;
-   PostgreSQL/Ollama have no published ports. Provision inference model files on
+   PostgreSQL/Ollama have no published ports. The API also joins a separate ingress
+   bridge for loopback port publishing; enforce its outbound allowlist at the host/network
+   firewall. Internal-only services remain on the private network. Provision inference model files on
    the private host through a controlled separate process; its internal network has
    no public egress. The Mac is a development/evaluation machine, not production HA.
 4. Build/test the image with `docker compose --env-file .env.production -f docker-compose.production.yml build api`.
@@ -95,7 +97,10 @@ backup. A destructive database restore needs an approved recovery window and dat
 assessment; never silently overwrite current customer data. Demonstrate recovery and
 backup-deletion/retention policy before real-user release.
 
-Password recovery delivery is not configured. Its request endpoint deliberately
-returns unavailable in production. Configure and test an approved secure delivery
-channel before offering self-service recovery to real users. Session revocation
-works for logout and completed password reset; this is not an email delivery system.
+Password recovery is now implemented with an encrypted delivery outbox. Configure
+SMTP, sender/DNS, a separate delivery encryption key and the mail worker before
+setting PASSWORD_RECOVERY_ENABLED=true. Run ops:verify-mail (does not send), then
+perform a real delivery/reset test using an explicitly authorized mailbox. Enable
+Compose's mail profile for a separate worker with required SMTP egress. See
+[password recovery](password-recovery.md) and the consolidated
+[completion checklist](production-completion-checklist.md).

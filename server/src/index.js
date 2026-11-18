@@ -18,7 +18,7 @@ import { createReviewRouter } from "./routes/reviewRoutes.js";
 import { createStudioRouter, createLegalReviewRouter } from "./routes/studioRoutes.js";
 
 import {validateProductionConfig} from './security/productionConfig.js';
-import {requestSecurity,allowedOrigins} from './security/requestSecurity.js';
+import {requestSecurity,corsOrigin} from './security/requestSecurity.js';
 import {observeHttp} from './observability/http.js';
 import {log} from './observability/logger.js';
 import {metricsSnapshot} from './observability/metrics.js';
@@ -33,29 +33,7 @@ app.use(observeHttp);
 // Security and CORS
 app.use(helmet({ crossOriginResourcePolicy: false }));
 
-const isProduction = process.env.NODE_ENV === "production";
-const origins = allowedOrigins();
-
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
-      if (!origin) return callback(null, true);
-
-      if (origins.has(origin)) {
-        return callback(null, true);
-      }
-
-      // Allow any local dev port in development only
-      if (!isProduction && (origin.startsWith("http://localhost:") || origin.startsWith("http://127.0.0.1:"))) {
-        return callback(null, true);
-      }
-
-      return callback(new Error(`CORS blocked: Origin ${origin} is not allowed`));
-    },
-    credentials: true,
-  })
-);
+app.use(cors({origin:corsOrigin(),credentials:true}));
 
 // Global API rate limiting
 const globalApiLimiter = rateLimit({

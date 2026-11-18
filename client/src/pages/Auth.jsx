@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, KeyRound, Scale } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import * as authApi from '../api/auth';
@@ -20,7 +20,7 @@ export default function Auth({ isSection = false }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const resetTokenParam = searchParams.get('resetToken') || searchParams.get('token');
+  const [resetTokenParam] = useState(()=>new URLSearchParams(location.hash.slice(1)).get('resetToken')||searchParams.get('resetToken')||searchParams.get('token'));
 
   // Detect which tab to start on based on URL (/login → 'login', resetToken → 'reset', else 'signup')
   const [tab, setTab] = useState(() => {
@@ -45,9 +45,9 @@ export default function Auth({ isSection = false }) {
 
   useEffect(() => {
     if (resetTokenParam) {
-      setTab('reset');
+      window.history.replaceState(window.history.state,'',location.pathname);
     }
-  }, [resetTokenParam]);
+  }, [resetTokenParam,location.pathname]);
 
   function updateSignup(e) {
     setSignupValues((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -119,8 +119,8 @@ export default function Auth({ isSection = false }) {
     e.preventDefault();
     setError('');
     setSuccessMsg('');
-    if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (newPassword.length < 12) {
+      setError('Password must be at least 12 characters.');
       return;
     }
     if (newPassword !== confirmPassword) {

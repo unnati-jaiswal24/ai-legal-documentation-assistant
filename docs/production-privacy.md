@@ -16,6 +16,7 @@ content under the already approved EXPERT policy. AI never approves legal conten
 | Reviewer annotations, suggestions and AI feedback | Owner and assigned verified reviewer | Define supervision, escalation and retention; feedback is not training/knowledge |
 | Approved templates/clauses/sources and approval history | Authoring/admin/expert services; published material feeds documents | Define archival/hold policy; immutable referenced versions must remain reproducible |
 | Request/audit/AI metadata | Backend operators/admin metrics, controlled DB access | Define access, monitoring retention, deletion and incident process |
+| Password recovery | Hashed expiring reset token, encrypted delivery payload and metadata; restricted API/worker access | Payload erased after delivery/final failure/use/expiry cleanup; metadata retention and mail provider processing require approval |
 | Backups | Restricted operations role, separate from public application | Define encryption, location, retention, restore access and deletion propagation |
 | Local inference memory | Private inference operator/backend only | Verify host telemetry/logging, model storage, swap encryption and request-data handling |
 

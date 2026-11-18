@@ -1,12 +1,53 @@
 {
   "releaseCommit": "",
   "publicOrigin": "",
-  "legalGovernance": {"approved": false, "approvedBy": "", "approvedAt": "", "evidence": ""},
-  "privacyRetention": {"approved": false, "approvedBy": "", "approvedAt": "", "evidence": ""},
-  "studentSupervision": {"approved": false, "approvedBy": "", "approvedAt": "", "evidence": ""},
-  "securityReview": {"approved": false, "approvedBy": "", "approvedAt": "", "evidence": ""},
-  "targetInfrastructure": {"approved": false, "approvedBy": "", "approvedAt": "", "evidence": ""},
-  "targetBackupRestore": {"approved": false, "approvedBy": "", "approvedAt": "", "evidence": ""},
-  "targetLoadTest": {"approved": false, "approvedBy": "", "approvedAt": "", "evidence": ""},
-  "aiEvaluationReport": ""
+  "legalGovernance": {
+    "approved": false,
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": ""
+  },
+  "privacyRetention": {
+    "approved": false,
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": ""
+  },
+  "studentSupervision": {
+    "approved": false,
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": ""
+  },
+  "securityReview": {
+    "approved": false,
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": ""
+  },
+  "targetInfrastructure": {
+    "approved": false,
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": ""
+  },
+  "targetBackupRestore": {
+    "approved": false,
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": ""
+  },
+  "targetLoadTest": {
+    "approved": false,
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": ""
+  },
+  "aiEvaluationReport": "",
+  "recoveryDelivery": {
+    "approved": false,
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": ""
+  }
 }
