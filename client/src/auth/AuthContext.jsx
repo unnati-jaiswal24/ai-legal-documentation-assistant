@@ -1,10 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import * as auth from '../api/auth';
+import { normalizeAuthUser } from './userRoles';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user,setUser]=useState(null);
+  const [user,setUserState]=useState(null);
+  function setUser(value) {
+    setUserState(previous => normalizeAuthUser(typeof value === 'function' ? value(previous) : value));
+  }
   const [loading,setLoading]=useState(true);
   useEffect(() => {
     let active = true;
@@ -33,13 +37,13 @@ export function AuthProvider({ children }) {
   async function login(credentials) {
     const response = await auth.login(credentials);
     setUser(response.user);
-    return response.user;
+    return normalizeAuthUser(response.user);
   }
 
   async function signup(details) {
     const response = await auth.signup(details);
     setUser(response.user);
-    return response.user;
+    return normalizeAuthUser(response.user);
   }
 
   async function logout() {

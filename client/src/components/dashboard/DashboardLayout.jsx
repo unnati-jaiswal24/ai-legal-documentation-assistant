@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Outlet, Navigate, useParams } from 'react-router-dom';
+import { Outlet, Navigate, useParams, useLocation } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { dashboardMockStore } from '../../data/dashboardMockStore';
 import { listNotifications } from '../../services/userService';
@@ -9,6 +9,7 @@ import { rolePresentation } from './dashboardNavigation';
 
 export default function DashboardLayout() {
   const { role } = useParams();
+  const location = useLocation();
   const { user: authUser } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -46,6 +47,8 @@ export default function DashboardLayout() {
   }, [person.id]);
 
   if (!activeRole) return <Navigate to="/dashboard/client" replace />;
+  if (location.pathname === '/dashboard/client' && authUser?.role === 'ADMIN') return <Navigate to="/dashboard/admin" replace />;
+  if (location.pathname === '/dashboard/client' && authUser?.role === 'LAW_STUDENT') return <Navigate to="/dashboard/student" replace />;
   const presentation = rolePresentation[activeRole];
 
   return (
