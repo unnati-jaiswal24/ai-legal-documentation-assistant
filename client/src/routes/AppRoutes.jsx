@@ -26,7 +26,9 @@ const Review = lazy(() => import('../pages/Review'));
 const Preview = lazy(() => import('../pages/Preview'));
 const Documents = lazy(() => import('../pages/Documents'));
 const DocumentDetails = lazy(() => import('../pages/DocumentDetails'));
-const LegalReview = lazy(() => import('../pages/LegalReview'));
+const ReviewWorkspace = lazy(() => import('../pages/ReviewWorkspace'));
+const ReviewHistory = lazy(() => import('../pages/ReviewWorkspace').then(m=>({default:m.ReviewHistory})));
+const RequestReview = lazy(() => import('../pages/ReviewWorkspace').then(m=>({default:m.RequestReview})));
 const AssistantUnavailable = lazy(() => import('../pages/AssistantUnavailable'));
 const Settings = lazy(() => import('../pages/Settings'));
 const Consult = lazy(() => import('../pages/Consult'));
@@ -95,7 +97,10 @@ export default function AppRoutes() {
               <Route path="documents/:id/preview" element={<Preview />} />
               <Route path="documents/:id/versions" element={<Documents />} />
               <Route path="templates" element={<NewDraft />} />
-              <Route path="legal-review" element={<Navigate to="/dashboard/client/review-requests" replace />} />
+              <Route path="legal-review" element={<ReviewHistory />} />
+              <Route path="reviews" element={<ReviewHistory />} />
+              <Route path="reviews/:id" element={<ReviewWorkspace />} />
+              <Route path="drafts/:id/request-review" element={<RequestReview />} />
               <Route path="drafts" element={<Navigate to="/dashboard/client/documents" replace />} />
               <Route path="drafts/new" element={<NewDraft />} />
               <Route path="drafts/:id/fill" element={<FillQuestions />} />

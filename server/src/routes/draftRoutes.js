@@ -1,3 +1,4 @@
+import { editableStatus,serializable } from '../services/draftStateService.js';
 import { Router } from "express";
 import { z } from "zod";
 import { prisma, audit } from "../lib/db.js";
@@ -252,33 +253,17 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
       const assignments = draft.template.clauses;
       if (new Set(parse.data.clauses.map(c => c.clauseId)).size !== parse.data.clauses.length || parse.data.clauses.some(c => !assignments.some(a => a.clauseId === c.clauseId) || (!c.isIncluded && assignments.some(a => a.clauseId === c.clauseId && !a.isOptional)))) return res.status(400).json({ error: "Choose distinct clauses from this template; mandatory clauses cannot be removed." });
 
-      await db.$transaction(
-        parse.data.clauses.map((item) =>
-          db.draftClause.upsert({
-            where: {
-              draftId_clauseId: {
-                draftId: draft.draftId,
-                clauseId: item.clauseId,
-              },
-            },
-            update: {
-              isIncluded: item.isIncluded,
-              customText: item.customText || null,
-            },
-            create: {
-              draftId: draft.draftId,
-              clauseId: item.clauseId,
-              isIncluded: item.isIncluded,
-              customText: item.customText || null,
-            },
-          })
-        )
-      );
+      await serializable(db,async tx=>{
+        const current=await tx.draft.findFirst({where:{draftId:draft.draftId,userId:req.user.id}});
+        if(!current)throw Object.assign(new Error('Draft not found.'),{status:404});
+        await tx.draft.update({where:{draftId:draft.draftId},data:{status:editableStatus(current.status)}});
+        for(const item of parse.data.clauses)await tx.draftClause.upsert({where:{draftId_clauseId:{draftId:draft.draftId,clauseId:item.clauseId}},update:{isIncluded:item.isIncluded,customText:item.customText||null},create:{draftId:draft.draftId,clauseId:item.clauseId,isIncluded:item.isIncluded,customText:item.customText||null}});
+      });
 
       return res.json({ status: "updated", clauses: parse.data.clauses });
     } catch (err) {
       console.error("Save draft clauses error:", err);
-      return res.status(500).json({ error: err.message || "Failed to update clause selections." });
+      return res.status(err.status||500).json({ error: err.status?err.message:"Failed to update clause selections.",code:err.code });
     }
   });
 

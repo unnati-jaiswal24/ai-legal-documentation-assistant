@@ -455,6 +455,8 @@ model DocumentVersion {
   files       DocumentFile[]
 
   aiRuns AiRun[]
+  reviewRequests ReviewRequest[]
+  preReviews PreReviewResult[]
 
   @@unique([draftId, versionNo])
   @@map("document_versions")
@@ -539,6 +541,12 @@ model ReviewRequest {
   student               StudentProfile? @relation(fields: [studentId], references: [studentId], onDelete: SetNull)
   draft                 Draft?          @relation(fields: [draftId], references: [draftId], onDelete: SetNull)
   review                Review?
+  documentVersionId Int? @map("document_version_id")
+  documentVersion DocumentVersion? @relation(fields:[documentVersionId],references:[versionId],onDelete:Restrict)
+  contentHash String? @map("content_hash")
+  outcome String?
+  annotations ReviewAnnotation[]
+  feedback AiFeedback[]
 
   @@map("review_requests")
 }
@@ -589,6 +597,8 @@ model AiRun {
   draft              Draft? @relation(fields:[draftId],references:[draftId],onDelete:SetNull)
 
   fieldSuggestions AiFieldSuggestion[]
+  preReview PreReviewResult?
+  feedback AiFeedback[]
 
   documentVersionId Int? @map("document_version_id")
   documentContentHash String? @map("document_content_hash")
@@ -646,4 +656,49 @@ model LegalKnowledgeChunk {
   clauseVersion ClauseVersion @relation(fields:[clauseVersionId],references:[clauseVersionId],onDelete:Restrict)
 
   @@map("legal_knowledge_chunks")
+}
+
+
+model PreReviewResult {
+  resultId String @id @default(dbgenerated("gen_random_uuid()")) @map("result_id") @db.Uuid
+  runId String @unique @map("run_id") @db.Uuid
+  documentVersionId Int @map("document_version_id")
+  resultJson Json @map("result_json")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  run AiRun @relation(fields:[runId],references:[runId],onDelete:Cascade)
+  documentVersion DocumentVersion @relation(fields:[documentVersionId],references:[versionId],onDelete:Cascade)
+  @@index([documentVersionId])
+  @@map("pre_review_results")
+}
+
+model ReviewAnnotation {
+  annotationId String @id @default(dbgenerated("gen_random_uuid()")) @map("annotation_id") @db.Uuid
+  requestId String @map("request_id") @db.Uuid
+  documentVersionId Int @map("document_version_id")
+  clauseId Int @map("clause_id")
+  clauseCode String @map("clause_code")
+  annotationType String @map("annotation_type")
+  comment String
+  suggestedText String? @map("suggested_text")
+  createdBy String @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  request ReviewRequest @relation(fields:[requestId],references:[requestId],onDelete:Cascade)
+  @@index([requestId])
+  @@map("review_annotations")
+}
+
+model AiFeedback {
+  feedbackId String @id @default(dbgenerated("gen_random_uuid()")) @map("feedback_id") @db.Uuid
+  requestId String @map("request_id") @db.Uuid
+  aiRunId String @map("ai_run_id") @db.Uuid
+  reviewerUserId String @map("reviewer_user_id") @db.Uuid
+  findingId String @map("finding_id")
+  decision String
+  correctedData String? @map("corrected_data")
+  approvedForEvaluation Boolean @default(false) @map("approved_for_evaluation")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  request ReviewRequest @relation(fields:[requestId],references:[requestId],onDelete:Cascade)
+  run AiRun @relation(fields:[aiRunId],references:[runId],onDelete:Cascade)
+  @@unique([requestId,aiRunId,findingId,reviewerUserId])
+  @@map("ai_feedback")
 }

@@ -67,9 +67,9 @@ export const api = {
   consult: (id, body) => call(`/drafts/${id}/consultations`, { method: 'POST', body }),
   consultations: () => call('/consultations'),
   students: () => withMock(() => call('/students'), () => []),
-  reviewRequests: () => withMock(() => call('/review-requests'), () => []),
-  createReviewRequest: (body) => withMock(() => call('/review-requests', { method: 'POST', body }), () => ({ id: `req-${Date.now()}`, ...body })),
-  updateReviewRequest: (id, body) => withMock(() => call(`/review-requests/${id}`, { method: 'PUT', body }), () => ({ ok: true })),
+  reviewRequests: () => call('/review-requests'),
+  createReviewRequest: (body) => call('/review-requests', { method: 'POST', body }),
+  updateReviewRequest: (id, body) => call(`/review-requests/${id}`, { method: 'PUT', body }),
   notifications: () => withMock(() => call('/notifications'), () => []),
   markNotificationRead: (id) => withMock(() => call(`/notifications/${id}/read`, { method: 'PUT' }), () => ({ ok: true })),
 };

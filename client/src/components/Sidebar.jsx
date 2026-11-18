@@ -25,7 +25,7 @@ const navigation = [
   { to: '/dashboard/client/documents', label: 'My Documents', icon: Files },
   { to: '/documents/new', label: 'Create Document', icon: FilePlus2 },
   { to: '/templates', label: 'Templates', icon: FileStack },
-  { to: '/dashboard/client/review-requests', label: 'Review Requests', icon: ShieldCheck },
+  { to: '/reviews', label: 'Review Requests', icon: ShieldCheck },
   { to: '/dashboard/client/law-students', label: 'Find Law Students', icon: Scale },
   { to: '/dashboard/client/profile', label: 'Profile', icon: UserRound },
   { to: '/dashboard/client/settings', label: 'Settings', icon: Settings },

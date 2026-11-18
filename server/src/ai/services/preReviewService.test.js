@@ -4,7 +4,7 @@ import { memoryDatabase,draftId,ownerId,otherId } from '../../services/fixtures/
 import { generateDocumentVersion } from '../../services/documentExportService.js';
 import { preReviewVersion,checkSavedVersion } from './preReviewService.js';
 import { createAiRouter } from '../../routes/aiRoutes.js';
-async function fixture(){const {db,state}=memoryDatabase();state.draft.template.states=[{stateCode:'MH'}];db.template={findUnique:async()=>structuredClone(state.draft.template)};const runs=[];db.aiRun={create:async({data})=>{runs.push(data);return {runId:'run'};},update:async()=>({})};await generateDocumentVersion(draftId,ownerId,{db});return {db,state,runs};}
+async function fixture(){const {db,state}=memoryDatabase();state.draft.template.states=[{stateCode:'MH'}];db.template={findUnique:async()=>structuredClone(state.draft.template)};db.preReviewResult={create:async()=>({})};const runs=[];db.aiRun={create:async({data})=>{runs.push(data);return {runId:'run'};},update:async()=>({})};await generateDocumentVersion(draftId,ownerId,{db});return {db,state,runs};}
 const finding={id:'note-1',category:'PAYMENT',severity:'NOTE',clauseIds:[4],fieldKeys:['fee_amount'],message:'The saved wording may need clarification.',reviewQuestion:'Review whether the payment details reflect the agreed scope.',sourceIds:['D1:C4']};
 function provider(output,observe=()=>{}){return async(_url,o)=>{observe(JSON.parse(o.body));return new Response(JSON.stringify({done:true,message:{content:JSON.stringify(output)}}));};}
 test('pre-review binds to an owned immutable version, redacts parties and records version audit without writes',async()=>{

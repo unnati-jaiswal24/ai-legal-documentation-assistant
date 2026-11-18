@@ -175,6 +175,7 @@ export default function Documents() {
                   <button type="button" onClick={() => setSavedVersion(null)} className="app-link text-xs">Close saved version</button>
                 </div>
                 <p className="mb-4 text-xs">This is the agreement as generated on {formatDateTime(savedVersion.generatedAt)}.</p>
+                <Link className="app-link text-sm" to={`/drafts/${id}/request-review?version=${savedVersion.versionNo}`}>Request human review of this version</Link>
                 <PreReviewPanel key={`${id}:${savedVersion.contentHash}`} draftId={id} versionNo={savedVersion.versionNo} contentHash={savedVersion.contentHash}/>
                 <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-6">{savedVersion.contentText}</pre>
               </section>

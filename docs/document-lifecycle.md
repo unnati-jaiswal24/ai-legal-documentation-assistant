@@ -158,3 +158,12 @@ inference; later live edits are excluded. Findings reference that version's hash
 clause IDs and frozen source context. They are ephemeral and do not approve the
 agreement, alter the snapshot/status, or complete a human review request. The audit
 stores version identity without raw model output. See [step 10 report](phase-10-report.md).
+
+## Step 11 human review
+
+Reviews now pin an exact version/hash; active reviews lock editing and generation.
+Verified assigned students annotate saved clauses and respond to stored AI findings.
+Completion atomically records an educational summary and REVIEWED/CHANGES_REQUESTED
+outcome. The owner can finalize only the latest reviewed version; this is not legal
+approval or signing. Legacy requests have no inferred snapshot. See
+[step 11 report](phase-11-report.md) for access, persistence and deletion implications.

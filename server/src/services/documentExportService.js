@@ -1,3 +1,4 @@
+import { transitionDraft } from './draftStateService.js';
 import PDFDocument from "pdfkit";
 import { prisma } from "../lib/db.js";
 import { loadAgreementDraft, assembleAgreementData } from "./templateEngine.js";
@@ -23,7 +24,7 @@ export async function generateDocumentVersion(draftId, userId, { db = prisma } =
         const draft = await tx.draft.findFirst({ where: { draftId, userId } });
         if (!draft) throw new DocumentExportError("Draft not found.", "draft_not_found", 404);
 
-        await tx.draft.update({ where: { draftId }, data: { status: "GENERATED" } });
+        await transitionDraft(tx,draft,"GENERATED",{generation:true});
         const loaded = await loadAgreementDraft(draftId, tx);
         const assembled = assembleAgreementData(loaded, draft.languageCode);
         const validation = validateDraftData(loaded, assembled);

@@ -120,7 +120,7 @@ export default function StudentDashboard() {
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#edf2f7] text-[#54718d]"><Check size={15} /></span>
                   <div className="min-w-0 flex-1"><p className="truncate text-[11px] font-semibold text-[#465147] dark:text-[#d4dbd2]">{item.documentTitle}</p><p className="mt-1 text-[9px] text-[#92998f]">Client · {item.clientName} · Due {formatDashboardDate(item.requestedCompletionAt)}</p></div>
                   <StatusBadge status={item.status} />
-                  <button type="button" onClick={() => setActionMessage(`Review workspace opened for “${item.documentTitle}” in this mock preview.`)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#dfe2d9] px-2.5 text-[9px] font-semibold text-[#536052] hover:bg-[#f6f7f3] dark:border-[#39443a] dark:text-[#d4dbd2] dark:hover:bg-[#202820]">Continue <ArrowRight size={11} /></button>
+                  <Link to={`/reviews/${item.id}`} className="app-link text-xs">Continue review <ArrowRight size={11}/></Link>
                 </article>
               ))}
             </div>

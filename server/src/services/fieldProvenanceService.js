@@ -1,3 +1,4 @@
+import { editableStatus } from './draftStateService.js';
 import { z } from 'zod';
 import { prisma } from '../lib/db.js';
 import { coerceSuggestion } from '../ai/guards/scopeGuard.js';
@@ -18,11 +19,11 @@ export function parseFieldInput(schema,input) {
 async function transaction(db,work) {
   for(let n=0;n<3;n++)try{return await db.$transaction(work,{isolationLevel:'Serializable'});}catch(e){if(e.code!=='P2034'||n===2)throw e;}
 }
-async function lockOwnedDraft(tx,draftId,userId) {
+async function lockOwnedDraft(tx,draftId,userId,edit=false) {
   parseFieldInput(uuid,draftId);
   const draft=await tx.draft.findFirst({where:{draftId,userId}});
   if(!draft)throw new FieldProvenanceError('Draft not found.','draft_not_found',404);
-  await tx.draft.update({where:{draftId},data:{updatedAt:new Date()}});
+  await tx.draft.update({where:{draftId},data:{updatedAt:new Date(),...(edit?{status:editableStatus(draft.status)}:{})}});
   return draft;
 }
 async function audit(tx,userId,action,entityType,entityId) {
@@ -86,6 +87,7 @@ export async function decideFieldSuggestion(draftId,suggestionId,userId,decision
     if(suggestion.status!=='PENDING')throw new FieldProvenanceError('This suggestion already has a decision.','suggestion_decided');
     if(suggestion.field.templateId!==draft.templateId||parsed.expectedRevision!==suggestion.baseAnswerRevision||(current?.revision||0)!==suggestion.baseAnswerRevision)throw new FieldProvenanceError('The saved answer changed. Reload or request a new suggestion.','stale_suggestion');
     coerceSuggestion(suggestion.field,suggestion.value);
+    await tx.draft.update({where:{draftId},data:{status:editableStatus(draft.status)}});
     const confirmedAt=new Date();
     await tx.aiFieldSuggestion.update({where:{suggestionId},data:{status:'CONFIRMED',decidedAt:confirmedAt}});
     const data={value:suggestion.value,source:'USER_CONFIRMED_AI',confirmedAt,suggestionId,revision:(current?.revision||0)+1};
@@ -99,7 +101,7 @@ export async function decideFieldSuggestion(draftId,suggestionId,userId,decision
 export async function saveDraftAnswers(draftId,userId,input,{db=prisma}={}) {
   const {values}=parseFieldInput(saveAnswersSchema,input);
   return transaction(db,async tx=>{
-    const draft=await lockOwnedDraft(tx,draftId,userId);
+    const draft=await lockOwnedDraft(tx,draftId,userId,true);
     const ids=values.map(v=>v.fieldId);
     if(new Set(ids).size!==ids.length||await tx.templateField.count({where:{templateId:draft.templateId,fieldId:{in:ids}}})!==ids.length)throw new FieldProvenanceError('Values must refer to unique fields in this draft template.','invalid_input',400);
     const rows=[];

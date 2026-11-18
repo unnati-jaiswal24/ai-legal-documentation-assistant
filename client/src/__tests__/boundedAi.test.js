@@ -48,6 +48,10 @@ describe('Bounded AI client',()=>{
   const {default:Panel}=await vite.ssrLoadModule('./src/components/ai/ClauseRecommendations.jsx');
   const html=renderToStaticMarkup(createElement(Panel,{draftId:'owned',clauses:[],evaluation:{decisions:[]},onChoose(){assert.fail('Rendering must not select a clause');}}));assert.match(html,/Unsaved edits are not included/);assert.match(html,/Suggest optional clauses/);assert.match(html,/disabled=""/);
  });
+ it('human review never fabricates success or history after server failure',async()=>{
+  const api=await vite.ssrLoadModule('./src/api/client.js');
+  for(const status of [401,403,404,409,503]){globalThis.fetch=async()=>({ok:false,status,json:async()=>({error:'Review unavailable'})});await assert.rejects(api.api.reviewRequests(),{status});await assert.rejects(api.api.createReviewRequest({draftId:'owned',versionNo:1,description:'Review this version'}),{status});await assert.rejects(api.api.updateReviewRequest('request',{status:'accepted'}),{status});}
+ });
  it('pre-review requires explicit consent and labels the exact saved version',async()=>{
   const {default:Panel}=await vite.ssrLoadModule('./src/components/ai/PreReviewPanel.jsx');
   const html=renderToStaticMarkup(createElement(Panel,{draftId:'owned',versionNo:7,contentHash:'hash'}));assert.match(html,/saved version 7/);assert.match(html,/Edits made after generation are not included/);assert.match(html,/disabled=""/);assert.match(html,/redaction is not exhaustive/);
