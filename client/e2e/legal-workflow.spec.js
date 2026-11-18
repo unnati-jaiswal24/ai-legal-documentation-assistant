@@ -38,3 +38,57 @@ test('password recovery uses a captured delivery link and consumes it once',asyn
  const email=`recover-${Date.now()}@synthetic.invalid`;await page.goto('/login');await api(page,'POST','/auth/signup',{fullName:'Synthetic Recovery',email,password:'Original-synthetic-password-123'});await api(page,'POST','/auth/logout',{});await page.goto('/login');await page.getByRole('button',{name:'Forgot password?',exact:true}).click();await page.locator('#forgot-email').fill(email);await page.getByRole('button',{name:'Send reset link'}).click();await expect(page.getByText('If an account with that email exists, password reset instructions have been requested.')).toBeVisible();
  let mail;await expect.poll(async()=>{const r=await page.request.get('http://127.0.0.1:4182/fixture/reset-mails');mail=(await r.json()).find(x=>x.to===email);return !!mail;}).toBe(true);const link=mail.text.match(/http:\/\/\S+/)[0];await page.goto(link);await expect(page.locator('#new-password')).toBeVisible();await expect(page).not.toHaveURL(/resetToken/);await page.locator('#new-password').fill('Recovered-synthetic-password-123');await page.locator('#confirm-password').fill('Recovered-synthetic-password-123');await page.getByRole('button',{name:'Update password'}).click();await expect(page.getByText('Password updated. Please sign in again.')).toBeVisible();await login(page,email,'Recovered-synthetic-password-123');const token=new URLSearchParams(new URL(link).hash.slice(1)).get('resetToken');const reuse=await page.request.post('/api/auth/reset-password',{data:{token,newPassword:'Replay-synthetic-password-123'},headers:{Origin:origin}});expect(reuse.status()).toBe(400);
 });
+
+test('admin and student dashboards use database records and persist reviewer onboarding and edits', async ({ page, browser }) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await login(page, 'admin@saraldocs.in');
+  const before = await api(page, 'GET', '/dashboard');
+  await page.goto('/dashboard/admin');
+  const total = page.getByRole('article').filter({ has: page.getByText('Total users', { exact: true }) });
+  await expect(total).toContainText(String(before.users.length));
+  await expect(page.getByText(/Status: ready.*fixture:1/)).toBeVisible();
+  await page.getByRole('button', { name: 'Onboard law student', exact: true }).click();
+  const email = `dashboard-${Date.now()}@synthetic.invalid`;
+  await page.getByLabel('Full Name', { exact: true }).fill('Synthetic Onboarded Reviewer');
+  await page.getByLabel('Email address', { exact: true }).fill(email);
+  await page.getByLabel('Initial Password', { exact: true }).fill('Synthetic-password-123');
+  await page.getByLabel('University', { exact: true }).fill('Synthetic Local University');
+  await page.getByLabel('Degree', { exact: true }).fill('LLB');
+  await page.getByLabel('Additional expertise areas').fill('Privacy, Contracts');
+  await page.getByRole('button', { name: 'Complete Onboarding', exact: true }).click();
+  await expect(page.getByText(/Law student onboarded successfully/)).toBeVisible();
+  const after = await api(page, 'GET', '/dashboard');
+  expect(after.users.length).toBe(before.users.length + 1);
+  await expect(total).toContainText(String(after.users.length));
+  await page.goto('/dashboard/admin/students');
+  await expect(page.getByText('Synthetic Onboarded Reviewer', { exact: true })).toBeVisible();
+
+  const context = await browser.newContext(); const reviewer = await context.newPage();
+  reviewer.on('pageerror', e => errors.push(e.message));
+  try {
+    await login(reviewer, email, 'Synthetic-password-123');
+    await expect(reviewer).toHaveURL(/dashboard\/student$/);
+    await expect(reviewer.getByText('Verified reviewer', { exact: true })).toBeVisible();
+    await expect(reviewer.getByText('Synthetic Local University', { exact: true })).toBeVisible();
+    const own = await api(reviewer, 'GET', '/dashboard');
+    expect(own.users).toHaveLength(1); expect(own.students).toHaveLength(1);
+    expect(own.analytics).toBeNull(); expect(own.students[0].completedReviews).toBe(0);
+    await reviewer.goto('/dashboard/student/profile');
+    await reviewer.getByLabel('Degree', { exact: true }).fill('LLM');
+    await reviewer.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(reviewer.getByText('Profile updated successfully.')).toBeVisible();
+    await reviewer.reload();
+    await expect(reviewer.getByLabel('Degree', { exact: true })).toHaveValue('LLM');
+    await reviewer.goto('/dashboard/admin');
+    await expect(reviewer).toHaveURL(/dashboard\/student$/);
+    await expect(reviewer.getByRole('navigation', { name: 'Law student dashboard navigation' })).toBeVisible();
+    await reviewer.getByRole('button', { name: 'Open profile menu' }).click();
+    await reviewer.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(reviewer).toHaveURL(/login$/);
+  } finally { await context.close(); }
+  await page.route('**/api/dashboard?*', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Synthetic database unavailable.' }) }));
+  await page.goto('/dashboard/admin');
+  await expect(page.getByRole('alert')).toContainText('Synthetic database unavailable.');
+  await expect(page.getByText('1,248', { exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

@@ -9,6 +9,7 @@ import StatCard from '../../components/dashboard/StatCard';
 import StatusBadge from '../../components/dashboard/StatusBadge';
 import useDashboardData from '../../hooks/useDashboardData';
 import { updateReviewRequest } from '../../services/reviewService';
+import AiSystemStatus from '../../components/ai/AiSystemStatus';
 import { formatDashboardDate } from '../../utils/dashboardFormatters';
 
 function ActionButton({ label, icon: Icon, onClick, variant = 'accept', disabled }) {
@@ -20,25 +21,25 @@ function ActionButton({ label, icon: Icon, onClick, variant = 'accept', disabled
 
 export default function StudentDashboard() {
   const { person } = useOutletContext();
-  const { data, loading, reload } = useDashboardData();
+  const { data, loading, error, reload } = useDashboardData();
   const [actionMessage, setActionMessage] = useState('');
   const student = data?.students.find((profile) => profile.userId === person.id) || null;
   const studentRow = data?.studentRows.find((profile) => profile.id === student?.id);
-  const incoming = useMemo(() => (data?.requestRows || []).filter((request) => request.studentId === student?.id && request.status === 'pending'), [data?.requestRows, student?.id]);
+  const incoming = useMemo(() => (data?.requestRows || []).filter((request) => (request.studentId === student?.id || request.available) && request.status === 'pending'), [data?.requestRows, student?.id]);
   const active = useMemo(() => (data?.requestRows || []).filter((request) => request.studentId === student?.id && request.status === 'accepted'), [data?.requestRows, student?.id]);
   const completed = useMemo(() => (data?.requestRows || []).filter((request) => request.studentId === student?.id && request.status === 'completed'), [data?.requestRows, student?.id]);
   const assignedRequests = (data?.requestRows || []).filter((request) => request.studentId === student?.id);
   const verified = student?.verificationStatus === 'verified';
-  const profileCompletion = student ? Math.min(100, 54 + student.expertiseIds.length * 12 + (student.completedReviews > 0 ? 10 : 0)) : 0;
+  const profileCompletion = student ? Math.round([student.university, student.degree, student.academicYear, student.expertiseIds.length > 0].filter(Boolean).length / 4 * 100) : 0;
   const incomingColumns = [
-    { key: 'clientName', label: 'Client' },
+    { key: 'clientName', label: 'Client', render: row => row.available ? 'Available assignment' : row.clientName || 'Assigned client' },
     { key: 'documentTitle', label: 'Document', render: (row) => <span className="font-semibold text-[#465147] dark:text-[#d4dbd2]">{row.documentTitle}</span> },
     { key: 'requestedAt', label: 'Requested', render: (row) => formatDashboardDate(row.requestedAt), sortValue: (row) => row.requestedAt },
     { key: 'requestedCompletionAt', label: 'Requested due', render: (row) => formatDashboardDate(row.requestedCompletionAt), sortValue: (row) => row.requestedCompletionAt },
     { key: 'status', label: 'Respond', sortable: false, render: (row) => (
       <div className="flex items-center gap-1.5">
         <ActionButton label="Accept" icon={Check} disabled={!verified} onClick={() => handleRequest(row.id, 'accepted')} />
-        <ActionButton label="Decline" icon={X} variant="reject" onClick={() => handleRequest(row.id, 'rejected')} />
+        {!row.available && <ActionButton label="Decline" icon={X} variant="reject" onClick={() => handleRequest(row.id, 'rejected')} />}
       </div>
     ) },
   ];
@@ -54,6 +55,8 @@ export default function StudentDashboard() {
     }
   }
 
+  if (loading && !data) return <p className="p-6">Loading your reviewer records…</p>;
+  if (error || !data) return <div role="alert"><p>{error || 'Reviewer records unavailable.'}</p><button onClick={reload}>Retry</button></div>;
   return (
     <div>
       <DashboardHeader
@@ -62,6 +65,8 @@ export default function StudentDashboard() {
         badge={verified ? 'Verified reviewer' : 'Verification pending'}
         actions={<a href="#incoming-requests" className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#dfe2d9] bg-white px-3 text-[10px] font-semibold text-[#536052] hover:bg-[#f8f9f6] dark:border-[#39443a] dark:bg-[#1b231c] dark:text-[#d4dbd2]"><GraduationCap size={14} /> View requests</a>}
       />
+      <AiSystemStatus />
+      <button type="button" onClick={reload} disabled={loading} className="mb-4 app-link">{loading ? 'Refreshing…' : 'Refresh database records'}</button>
       {!verified && (
         <div className="mb-4 flex items-start gap-3 rounded-xl border border-[#efdcb3] bg-[#fff9eb] p-3 text-[10px] leading-5 text-[#82692f] dark:border-[#594b2d] dark:bg-[#2b271a] dark:text-[#d8c697]">
           <ShieldCheck size={15} className="mt-0.5 shrink-0" />
@@ -73,11 +78,11 @@ export default function StudentDashboard() {
       </div>
 
       <section aria-label="Review performance summary" className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-        <StatCard label="Total requests" value={loading ? '—' : (student?.completedReviews || 0) + assignedRequests.filter((request) => request.status !== 'completed').length} icon={GraduationCap} />
-        <StatCard label="Pending requests" value={loading ? '—' : incoming.length} icon={ShieldCheck} tone="amber" />
+        <StatCard label="Assigned requests" value={loading ? '—' : assignedRequests.length} icon={GraduationCap} />
+        <StatCard label="Pending / available" value={loading ? '—' : incoming.length} icon={ShieldCheck} tone="amber" />
         <StatCard label="Active reviews" value={loading ? '—' : active.length} icon={Check} tone="blue" />
         <StatCard label="Completed reviews" value={student?.completedReviews ?? '—'} icon={Check} tone="green" />
-        <StatCard label="Average rating" value={student?.rating ? `${student.rating.toFixed(1)} / 5` : 'New'} icon={Star} tone="purple" helper={student?.rating ? 'Based on client feedback' : 'Ratings appear after reviews'} />
+        <StatCard label="Average rating" value={student?.rating ? `${student.rating.toFixed(1)} / 5` : '—'} icon={Star} tone="purple" helper={student?.rating ? 'Based on client feedback' : 'Client ratings are not collected yet'} />
       </section>
 
       <div className="grid gap-4 xl:grid-cols-[1fr_0.68fr]">
@@ -100,7 +105,7 @@ export default function StudentDashboard() {
             <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-[#ecece6] pt-4 text-[10px] dark:border-[#303a31]">
               <div><dt className="text-[#92998f]">Degree</dt><dd className="mt-1 font-medium text-[#536052] dark:text-[#c0c8bf]">{student?.degree}</dd></div>
               <div><dt className="text-[#92998f]">Academic year</dt><dd className="mt-1 font-medium text-[#536052] dark:text-[#c0c8bf]">Year {student?.academicYear}</dd></div>
-              <div><dt className="text-[#92998f]">Graduation</dt><dd className="mt-1 font-medium text-[#536052] dark:text-[#c0c8bf]">{student?.graduationYear}</dd></div>
+
               <div><dt className="text-[#92998f]">Profile complete</dt><dd className="mt-1 font-medium text-[#536052] dark:text-[#c0c8bf]">{profileCompletion}%</dd></div>
             </dl>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#edf0e9] dark:bg-[#303a31]"><span className="block h-full rounded-full bg-[#78977b]" style={{ width: `${profileCompletion}%` }} /></div>
@@ -130,9 +135,9 @@ export default function StudentDashboard() {
           <div className="grid grid-cols-2 gap-3 p-4">
             <div className="rounded-xl bg-[#f7f8f4] p-3 dark:bg-[#202820]"><p className="text-[9px] text-[#879084]">Completed reviews</p><p className="mt-1 text-xl font-semibold text-[#354136] dark:text-[#e0e6df]">{student?.completedReviews ?? 0}</p></div>
             <div className="rounded-xl bg-[#f7f8f4] p-3 dark:bg-[#202820]"><p className="text-[9px] text-[#879084]">Average rating</p><p className="mt-1 flex items-center gap-1 text-xl font-semibold text-[#354136] dark:text-[#e0e6df]">{student?.rating ? student.rating.toFixed(1) : '—'}<Star size={13} className="fill-[#d5b563] text-[#d5b563]" /></p></div>
-            <div className="col-span-2 rounded-xl bg-[#f7f8f4] p-3 dark:bg-[#202820]"><div className="flex justify-between text-[9px] text-[#879084]"><span>On-time completion</span><span className="font-semibold text-[#527256]">{student?.completionRate ?? 0}%</span></div><div className="mt-2 h-1.5 rounded-full bg-[#e8ece5] dark:bg-[#303a31]"><span className="block h-full rounded-full bg-[#78977b]" style={{ width: `${student?.completionRate ?? 0}%` }} /></div></div>
+            <div className="col-span-2 rounded-xl bg-[#f7f8f4] p-3 dark:bg-[#202820]"><div className="flex justify-between text-[9px] text-[#879084]"><span>On-time completion</span><span className="font-semibold text-[#527256]">{student?.completionRate == null ? 'No completed reviews with a due date' : `${student.completionRate}%`}</span></div><div className="mt-2 h-1.5 rounded-full bg-[#e8ece5] dark:bg-[#303a31]"><span className="block h-full rounded-full bg-[#78977b]" style={{ width: `${student?.completionRate ?? 0}%` }} /></div></div>
           </div>
-          <div className="border-t border-[#ecece6] px-4 py-3 text-[9px] leading-4 text-[#879084] dark:border-[#303a31]">Rating and completion metrics are based on your completed reviews.</div>
+          <div className="border-t border-[#ecece6] px-4 py-3 text-[9px] leading-4 text-[#879084] dark:border-[#303a31]">Completion metrics use saved review completion and due dates. Client ratings are not collected yet.</div>
         </SectionCard>
       </div>
 

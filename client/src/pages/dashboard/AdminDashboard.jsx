@@ -9,6 +9,7 @@ import StatCard from '../../components/dashboard/StatCard';
 import StatusBadge from '../../components/dashboard/StatusBadge';
 import useDashboardData from '../../hooks/useDashboardData';
 import { onboardStudent, updateStudentProfile } from '../../services/studentService';
+import AiSystemStatus from '../../components/ai/AiSystemStatus';
 import { formatDashboardDate, titleCase } from '../../utils/dashboardFormatters';
 
 const rangeOptions = [
@@ -25,14 +26,15 @@ const managementTabs = [
   { id: 'reviews', label: 'Review requests' },
 ];
 
-function OnboardStudentCard({ universities = [], expertiseAreas = [], onCompleted, onCancel }) {
+function OnboardStudentCard({ expertiseAreas = [], onCompleted, onCancel }) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('student123');
-  const [universityId, setUniversityId] = useState(universities[0]?.id || 'university-nlsiu');
-  const [degree, setDegree] = useState('B.A. LL.B. (Hons.)');
+  const [password, setPassword] = useState('');
+  const [universityId, setUniversityId] = useState('');
+  const [degree, setDegree] = useState('');
   const [academicYear, setAcademicYear] = useState('3');
-  const [selectedExpertise, setSelectedExpertise] = useState(['expertise-contracts']);
+  const [selectedExpertise, setSelectedExpertise] = useState([]);
+  const [additionalExpertise, setAdditionalExpertise] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -54,7 +56,7 @@ function OnboardStudentCard({ universities = [], expertiseAreas = [], onComplete
         universityId,
         degree,
         academicYear,
-        expertiseIds: selectedExpertise,
+        expertiseIds: [...new Set([...selectedExpertise, ...additionalExpertise.split(',').map(s => s.trim()).filter(Boolean)])],
         verificationStatus: 'verified',
       });
       onCompleted?.();
@@ -96,9 +98,7 @@ function OnboardStudentCard({ universities = [], expertiseAreas = [], onComplete
         </label>
         <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">
           University
-          <select value={universityId} onChange={(e) => setUniversityId(e.target.value)} className="form-control mt-1 text-[11px]">
-            {universities.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-          </select>
+          <input required value={universityId} onChange={e => setUniversityId(e.target.value)} placeholder="University name" className="form-control mt-1 text-[11px]" />
         </label>
         <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">
           Degree
@@ -112,6 +112,7 @@ function OnboardStudentCard({ universities = [], expertiseAreas = [], onComplete
         </label>
         <div className="sm:col-span-2 md:col-span-3">
           <p className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">Expertise Areas</p>
+          <input aria-label="Additional expertise areas" value={additionalExpertise} onChange={e => setAdditionalExpertise(e.target.value)} placeholder="Additional areas, separated by commas" className="form-control mt-1 text-[11px]" />
           <div className="mt-1.5 flex flex-wrap gap-3">
             {expertiseAreas.map((area) => (
               <label key={area.id} className="flex cursor-pointer items-center gap-1.5 text-[10px] text-[#465147] dark:text-[#d4dbd2]">
@@ -142,10 +143,10 @@ export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState('users');
   const [showOnboard, setShowOnboard] = useState(false);
   const [message, setMessage] = useState('');
-  const { data, reload } = useDashboardData({ analyticsRange: range });
+  const { data, loading, error, reload } = useDashboardData({ analyticsRange: range });
   const summary = data?.analytics.summary;
   const sortedUsers = [...(data?.users || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  const userRows = sortedUsers.map((user) => ({ ...user, roleLabel: titleCase(user.role), status: user.status }));
+  const userRows = sortedUsers.map((user) => ({ ...user, roleLabel: titleCase(user.role), status: user.status || '—' }));
   const pendingStudents = (data?.studentRows || []).filter((student) => student.verificationStatus === 'pending');
   const sortedDocuments = [...(data?.documentsWithTypes || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   const sortedRequests = [...(data?.requestRows || [])].sort((a, b) => new Date(b.requestedAt) - new Date(a.requestedAt));
@@ -179,7 +180,6 @@ export default function AdminDashboard() {
     { key: 'email', label: 'Email' },
     { key: 'roleLabel', label: 'Role' },
     { key: 'createdAt', label: 'Joined', render: (row) => formatDashboardDate(row.createdAt), sortValue: (row) => row.createdAt },
-    { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
   ];
   const verificationColumns = [
     { key: 'name', label: 'Student', render: (row) => <span className="font-semibold text-[#465147] dark:text-[#d4dbd2]">{row.name}</span> },
@@ -203,11 +203,14 @@ export default function AdminDashboard() {
     { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
   ];
 
+  if (loading && !data) return <p className="p-6">Loading platform records…</p>;
+  if (error || !data) return <div role="alert"><p>{error || 'Platform records unavailable.'}</p><button onClick={reload}>Retry</button></div>;
+
   return (
     <div>
       <DashboardHeader
         title={`Good morning, ${person.fullName.split(' ')[0]}.`}
-        description="A real-time style overview of community growth, document activity, reviewer health, and platform operations."
+        description="Community, document and reviewer activity from your database. Totals cover all records; charts and completion metrics use the selected period."
         actions={
           <div className="flex items-center gap-2">
             <button
@@ -224,7 +227,6 @@ export default function AdminDashboard() {
 
       {showOnboard && (
         <OnboardStudentCard
-          universities={data?.universities || []}
           expertiseAreas={data?.expertiseAreas || []}
           onCompleted={async () => {
             setShowOnboard(false);
@@ -235,15 +237,17 @@ export default function AdminDashboard() {
         />
       )}
 
+      <AiSystemStatus admin />
+      <button type="button" onClick={reload} disabled={loading} className="mb-4 app-link">{loading ? 'Refreshing…' : 'Refresh database records'}</button>
       <section aria-label="Platform statistics" className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard label="Total users" value={summary?.totalUsers.toLocaleString('en-IN') ?? '—'} icon={Users} trend={`+${summary?.periodGrowth ?? 0}%`} helper="vs. previous period" />
+        <StatCard label="Total users" value={summary?.totalUsers.toLocaleString('en-IN') ?? '—'} icon={Users} helper="Registered database accounts" />
         <StatCard label="Total clients" value={summary?.totalClients.toLocaleString('en-IN') ?? '—'} icon={Users} tone="blue" helper="Registered client accounts" />
         <StatCard label="Law students" value={summary?.totalLawStudents ?? '—'} icon={GraduationCap} tone="purple" helper={`${summary?.verifiedStudents ?? 0} verified`} />
         <StatCard label="Pending verifications" value={summary?.pendingVerifications ?? '—'} icon={ShieldCheck} tone="amber" helper="Student profiles in queue" />
         <StatCard label="Total documents" value={summary?.totalDocuments.toLocaleString('en-IN') ?? '—'} icon={FileText} tone="blue" helper="All document types" />
         <StatCard label="Review requests" value={summary?.totalReviewRequests.toLocaleString('en-IN') ?? '—'} icon={Activity} tone="purple" helper={`${summary?.reviewCompletionRate ?? 0}% completion rate`} />
         <StatCard label="Completed reviews" value={summary?.completedReviews.toLocaleString('en-IN') ?? '—'} icon={Check} helper="Feedback delivered" />
-        <StatCard label="Avg. turnaround" value={`${summary?.averageTurnaroundHours ?? '—'}h`} icon={Clock3} tone="amber" helper="Request to completion" />
+        <StatCard label="Avg. turnaround" value={summary?.averageTurnaroundHours == null ? '—' : `${summary.averageTurnaroundHours}h`} icon={Clock3} tone="amber" helper="Request to completion" />
       </section>
 
       {message && <p role="status" className="mb-4 rounded-lg border border-[#dce8da] bg-[#f3f8f2] px-3 py-2 text-[10px] text-[#55775d] dark:border-[#354537] dark:bg-[#202820] dark:text-[#b4c8b1]">{message}</p>}
@@ -259,7 +263,7 @@ export default function AdminDashboard() {
           ]}
         />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
-          <DonutChart title="User distribution" totalLabel="users" data={[
+          <DonutChart title="Client and student roles" totalLabel="memberships" data={[
             { label: 'Clients', count: summary?.totalClients || 0, color: '#31583b' },
             { label: 'Law students', count: summary?.totalLawStudents || 0, color: '#c58b68' },
           ]} />
@@ -267,10 +271,7 @@ export default function AdminDashboard() {
             { label: 'Verified', count: summary?.verifiedStudents || 0, color: '#78977b' },
             { label: 'Pending', count: summary?.pendingVerifications || 0, color: '#d8c88c' },
           ]} />
-          <DonutChart title="Account status" totalLabel="accounts" data={[
-            { label: 'Active', count: summary?.activeAccounts || 0, color: '#78977b' },
-            { label: 'Suspended', count: summary?.suspendedAccounts || 0, color: '#c58b68' },
-          ]} />
+
         </div>
       </div>
 
@@ -303,7 +304,7 @@ export default function AdminDashboard() {
             }))} />
             <div className="space-y-3">
               <div className="rounded-xl bg-[#f7f8f4] p-3 dark:bg-[#202820]"><p className="text-[9px] text-[#879084]">Review completion</p><p className="mt-1 text-xl font-semibold text-[#354136] dark:text-[#e0e6df]">{summary?.reviewCompletionRate}%</p><div className="mt-2 h-1.5 rounded-full bg-[#e8ece5] dark:bg-[#303a31]"><span className="block h-full rounded-full bg-[#78977b]" style={{ width: `${summary?.reviewCompletionRate || 0}%` }} /></div></div>
-              <div className="rounded-xl bg-[#f7f8f4] p-3 dark:bg-[#202820]"><p className="text-[9px] text-[#879084]">Average turnaround</p><p className="mt-1 text-xl font-semibold text-[#354136] dark:text-[#e0e6df]">{summary?.averageTurnaroundHours} <span className="text-xs font-medium">hours</span></p></div>
+              <div className="rounded-xl bg-[#f7f8f4] p-3 dark:bg-[#202820]"><p className="text-[9px] text-[#879084]">Average turnaround</p><p className="mt-1 text-xl font-semibold text-[#354136] dark:text-[#e0e6df]">{summary?.averageTurnaroundHours ?? '—'} <span className="text-xs font-medium">hours</span></p></div>
               <div className="rounded-xl bg-[#f7f8f4] p-3 dark:bg-[#202820]"><p className="text-[9px] text-[#879084]">Verified students</p><p className="mt-1 text-xl font-semibold text-[#354136] dark:text-[#e0e6df]">{summary?.verifiedStudents} <span className="text-xs font-medium text-[#879084]">of {summary?.totalLawStudents}</span></p></div>
             </div>
           </div>
@@ -344,9 +345,9 @@ export default function AdminDashboard() {
             <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} onClick={() => setActiveTab(tab.id)} className={`shrink-0 rounded-t-lg px-3 py-2.5 text-[9px] font-semibold transition-colors ${activeTab === tab.id ? 'border-b-2 border-[#55775d] text-[#45674c] dark:text-[#b4c8b1]' : 'text-[#879084] hover:text-[#536052] dark:hover:text-[#d4dbd2]'}`}>{tab.label}</button>
           ))}
         </div>
-        {activeTab === 'users' && <DataTable columns={userColumns} rows={userRows} searchPlaceholder="Search registered users" pageSize={6} filterOptions={[{ value: 'active', label: 'Active' }, { value: 'suspended', label: 'Suspended' }]} />}
+        {activeTab === 'users' && <DataTable columns={userColumns} rows={userRows} searchPlaceholder="Search registered users" pageSize={6}  />}
         {activeTab === 'verification' && <DataTable columns={verificationColumns} rows={pendingStudents} searchPlaceholder="Search students awaiting verification" pageSize={6} filterOptions={[{ value: 'pending', label: 'Pending' }]} />}
-        {activeTab === 'documents' && <DataTable columns={documentColumns} rows={sortedDocuments} searchPlaceholder="Search recent documents" pageSize={6} filterOptions={[{ value: 'draft', label: 'Draft' }, { value: 'in_review', label: 'In review' }, { value: 'completed', label: 'Completed' }]} />}
+        {activeTab === 'documents' && <DataTable columns={documentColumns} rows={sortedDocuments} searchPlaceholder="Search recent documents" pageSize={6} filterOptions={[{ value: 'in_progress', label: 'In progress' }, { value: 'generated', label: 'Generated' }, { value: 'under_review', label: 'Under review' }, { value: 'finalized', label: 'Finalized' }]} />}
         {activeTab === 'reviews' && <DataTable columns={requestColumns} rows={sortedRequests} searchPlaceholder="Search review requests" pageSize={6} filterOptions={[{ value: 'pending', label: 'Pending' }, { value: 'accepted', label: 'Accepted' }, { value: 'completed', label: 'Completed' }, { value: 'rejected', label: 'Rejected' }]} />}
       </SectionCard>
     </div>

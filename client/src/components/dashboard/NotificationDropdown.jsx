@@ -5,12 +5,17 @@ import { formatDashboardDate } from '../../utils/dashboardFormatters';
 
 export default function NotificationDropdown({ notifications }) {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState(notifications);
+  const [readIds, setReadIds] = useState(() => new Set());
+  const items = notifications.map(item => readIds.has(item.id) ? { ...item, read: true } : item);
+  const [error, setError] = useState('');
   const unreadCount = items.filter((item) => !item.read).length;
 
   async function markAllRead() {
-    await markNotificationsRead(items.map((item) => item.id));
-    setItems((current) => current.map((item) => ({ ...item, read: true })));
+    setError('');
+    try {
+      await markNotificationsRead(items.map((item) => item.id));
+      setReadIds(current => new Set([...current, ...items.map(item => item.id)]));
+    } catch (e) { setError(e.message); }
   }
 
   return (
@@ -32,6 +37,7 @@ export default function NotificationDropdown({ notifications }) {
             </div>
           </div>
           <ul className="max-h-80 divide-y divide-[#eff0eb] overflow-y-auto dark:divide-[#303a31]">
+            {error && <li role="alert" className="p-3 text-xs">{error}</li>}
             {items.map((item) => (
               <li key={item.id} className={`px-4 py-3 ${item.read ? '' : 'bg-[#f8faf6] dark:bg-[#202820]'}`}>
                 <p className="text-[11px] font-semibold text-[#354136] dark:text-[#e0e6df]">{item.title}</p>

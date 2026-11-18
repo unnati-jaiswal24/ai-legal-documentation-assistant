@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Outlet, Navigate, useParams, useLocation } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
-import { dashboardMockStore } from '../../data/dashboardMockStore';
 import { listNotifications } from '../../services/userService';
 import DashboardNavbar from './DashboardNavbar';
 import DashboardSidebar from './DashboardSidebar';
@@ -10,14 +9,14 @@ import { rolePresentation } from './dashboardNavigation';
 export default function DashboardLayout() {
   const { role } = useParams();
   const location = useLocation();
-  const { user: authUser } = useAuth();
+  const { user: authUser, loading } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
 
   const activeRole = ['client', 'student', 'admin'].includes(role) ? role : null;
 
-  // Resolve person: prefer the real logged-in user, fall back to mock data
+  // Use the authenticated database account for every workspace.
   const person = useMemo(() => {
     if (authUser) {
       return {
@@ -25,27 +24,24 @@ export default function DashboardLayout() {
         fullName: authUser.fullName || authUser.email?.split('@')[0] || 'SaralDocs member',
         email: authUser.email || '',
         role: authUser.role || 'CLIENT',
+        roles: authUser.roles || [],
       };
     }
-    // Demo fallback keyed by URL role
-    const demoIds = { client: 'user-client-1', student: 'user-student-1', admin: 'user-admin-1' };
-    const demoUser = dashboardMockStore.users.find((u) => u.id === demoIds[activeRole]);
-    return {
-      id: demoUser?.id || 'demo-user',
-      fullName: demoUser?.fullName || 'SaralDocs member',
-      email: demoUser?.email || 'member@example.in',
-    };
-  }, [authUser, activeRole]);
+    return { id: null, fullName: '', email: '' };
+  }, [authUser]);
 
   useEffect(() => {
     if (!person.id) return;
     let active = true;
     listNotifications(person.id).then((items) => {
       if (active) setNotifications(items);
-    });
+    }).catch(() => { if (active) setNotifications([]); });
     return () => { active = false; };
   }, [person.id]);
 
+  if (loading) return <p className="p-6">Restoring your session…</p>;
+  if (!authUser) return <Navigate to="/login" replace />;
+  if ((activeRole === 'admin' && !authUser.roles?.includes('ADMIN')) || (activeRole === 'student' && !authUser.roles?.includes('LAW_STUDENT'))) return <Navigate to="/dashboard" replace />;
   if (!activeRole) return <Navigate to="/dashboard/client" replace />;
   if (location.pathname === '/dashboard/client' && authUser?.role === 'ADMIN') return <Navigate to="/dashboard/admin" replace />;
   if (location.pathname === '/dashboard/client' && authUser?.role === 'LAW_STUDENT') return <Navigate to="/dashboard/student" replace />;

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useLayoutEffect } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import DashboardLayout from '../layouts/DashboardLayout';
 import PublicLayout from '../layouts/PublicLayout';
@@ -20,7 +20,6 @@ const ProductionWorkspace=lazy(()=>import('../pages/ProductionWorkspace'));
 const ProductionDashboardRedirect=lazy(()=>import('../pages/ProductionWorkspace').then(m=>({default:m.ProductionDashboardRedirect})));
 const Home = lazy(() => import('../pages/Home'));
 const Auth = lazy(() => import('../pages/Auth'));
-const Dashboard = lazy(() => import('../pages/Dashboard'));
 const Drafts = lazy(() => import('../pages/Drafts'));
 const NewDraft = lazy(() => import('../pages/NewDraft'));
 const FillQuestions = lazy(() => import('../pages/FillQuestions'));
@@ -31,10 +30,8 @@ const DocumentDetails = lazy(() => import('../pages/DocumentDetails'));
 const ReviewWorkspace = lazy(() => import('../pages/ReviewWorkspace'));
 const ReviewHistory = lazy(() => import('../pages/ReviewWorkspace').then(m=>({default:m.ReviewHistory})));
 const RequestReview = lazy(() => import('../pages/ReviewWorkspace').then(m=>({default:m.RequestReview})));
-const AssistantUnavailable = lazy(() => import('../pages/AssistantUnavailable'));
 const Settings = lazy(() => import('../pages/Settings'));
 const Consult = lazy(() => import('../pages/Consult'));
-const Consultations = lazy(() => import('../pages/Consultations'));
 const Profile = lazy(() => import('../pages/Profile'));
 const Limitations = lazy(() => import('../pages/Limitations'));
 const NotFound = lazy(() => import('../pages/NotFound'));
@@ -48,11 +45,16 @@ function PageFallback() {
 
 function DashboardRedirect() {
   const { user } = useAuth();
-  if(import.meta.env.PROD)return <Navigate to="/workspace" replace/>;
   const role = user?.role?.toLowerCase();
   if (role === 'admin') return <Navigate to="/dashboard/admin" replace />;
   if (role === 'law_student' || role === 'student') return <Navigate to="/dashboard/student" replace />;
+  if(import.meta.env.PROD)return <Navigate to="/workspace" replace/>;
   return <Navigate to="/dashboard/client" replace />;
+}
+
+function RoleDashboardEntry() {
+  const { role } = useParams();
+  return import.meta.env.PROD && role !== 'admin' && role !== 'student' ? <ProductionDashboardRedirect /> : <RoleDashboardLayout />;
 }
 
 export default function AppRoutes() {
@@ -119,7 +121,7 @@ export default function AppRoutes() {
             </Route>
           </Route>
 
-          <Route path="dashboard/:role" element={import.meta.env.PROD?<ProductionDashboardRedirect/>:<RoleDashboardLayout />}>
+          <Route path="dashboard/:role" element={<RoleDashboardEntry />}>
             <Route index element={<RoleDashboardHome />} />
             <Route path=":section" element={<DashboardSection />} />
           </Route>

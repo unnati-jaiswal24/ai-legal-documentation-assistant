@@ -1,9 +1,13 @@
 import { useState } from 'react';
+import { useAuth } from '../../auth/AuthContext';
+import { useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { ChevronDown, CircleUserRound, DoorOpen, Settings } from 'lucide-react';
 import { dashboardPath, roleOptions } from './dashboardNavigation';
 
 export default function ProfileDropdown({ role, person }) {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
   return (
@@ -22,15 +26,15 @@ export default function ProfileDropdown({ role, person }) {
           <Link to={dashboardPath(role, 'profile')} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-[11px] text-[#667067] hover:bg-[#f5f7f3] dark:text-[#b4bdb2] dark:hover:bg-[#252e26]"><CircleUserRound size={14} /> My profile</Link>
           <Link to={dashboardPath(role, 'settings')} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-[11px] text-[#667067] hover:bg-[#f5f7f3] dark:text-[#b4bdb2] dark:hover:bg-[#252e26]"><Settings size={14} /> Settings</Link>
           <div className="mt-1 border-t border-[#ecece6] pt-2 dark:border-[#303a31]">
-            <p className="px-3 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-[#9aa197]">Preview role · mock</p>
-            {roleOptions.map((option) => (
+            <p className="px-3 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-[#9aa197]">Your workspaces</p>
+            {roleOptions.filter(option => person.roles?.includes(option.role)).map((option) => (
               <Link key={option.id} to={option.path} onClick={() => setOpen(false)} className={`flex items-center justify-between rounded-lg px-3 py-2 text-[10px] ${role === option.id ? 'font-semibold text-[#31583b] dark:text-[#b4c8b1]' : 'text-[#667067] hover:bg-[#f5f7f3] dark:text-[#b4bdb2] dark:hover:bg-[#252e26]'}`}>
                 {option.label}
                 <span className="text-[9px] text-[#9aa197]">{role === option.id ? 'Current' : 'Open'}</span>
               </Link>
             ))}
           </div>
-          <Link to="/" onClick={() => setOpen(false)} className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-[#ecece6] px-3 py-2.5 text-[11px] text-[#6d776c] hover:bg-[#f5f7f3] dark:border-[#303a31] dark:text-[#b4bdb2] dark:hover:bg-[#252e26]"><DoorOpen size={14} /> Exit dashboard preview</Link>
+          <button type="button" onClick={async () => { await logout(); navigate('/login'); }} className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-[#ecece6] px-3 py-2.5 text-[11px] text-[#6d776c] hover:bg-[#f5f7f3] dark:border-[#303a31] dark:text-[#b4bdb2] dark:hover:bg-[#252e26]"><DoorOpen size={14} /> Sign out</button>
         </div>
       )}
     </div>

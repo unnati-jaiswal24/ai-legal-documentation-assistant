@@ -16,7 +16,7 @@ async function student(tx,user){
  return profile?.verificationStatus==='VERIFIED'?profile:null;
 }
 async function audit(tx,user,action,id){await tx.auditLog.create({data:{userId:user.id,action,entityType:'ReviewRequest',entityId:id}});}
-function serialize(r){return {id:r.requestId,clientId:r.clientId,studentId:r.studentId,documentId:r.draftId,documentTitle:r.documentTitle,status:r.status,description:r.description,documentVersionId:r.documentVersionId,versionNo:r.documentVersion?.versionNo??null,contentHash:r.contentHash,outcome:r.outcome,requestedAt:r.requestedAt,requestedCompletionAt:r.requestedCompletionAt,review:r.review||null};}
+function serialize(r){return {id:r.requestId,clientId:r.clientId,studentId:r.studentId,documentId:r.draftId,documentTitle:r.documentTitle,clientName:r.client?.fullName,studentName:r.student?.user?.fullName,status:r.status,description:r.description,documentVersionId:r.documentVersionId,versionNo:r.documentVersion?.versionNo??null,contentHash:r.contentHash,outcome:r.outcome,requestedAt:r.requestedAt,requestedCompletionAt:r.requestedCompletionAt,review:r.review||null};}
 async function ownedReview(tx,id,user,{write=false}={}){
  const r=await tx.reviewRequest.findUnique({where:{requestId:id},include:{documentVersion:true,review:true}});
  if(!r)fail('Review request not found.',404,'review_not_found');
@@ -30,7 +30,7 @@ async function ownedReview(tx,id,user,{write=false}={}){
 export async function listReviewRequests(user,{db=prisma}={}){
  const sp=await student(db,user);
  const where={OR:[{clientId:user.id},...(sp?[{studentId:sp.studentId},{studentId:null,status:'pending',documentVersionId:{not:null}}]:[])]};
- const rows=await db.reviewRequest.findMany({where,include:{documentVersion:{select:{versionNo:true}},review:true},orderBy:{requestedAt:'desc'}});
+ const rows=await db.reviewRequest.findMany({where,include:{documentVersion:{select:{versionNo:true}},review:true,client:{select:{fullName:true}},student:{select:{user:{select:{fullName:true}}}}},orderBy:{requestedAt:'desc'}});
  return rows.map(r=>sp&&r.studentId===null&&r.clientId!==user.id?{id:r.requestId,status:r.status,documentTitle:r.documentTitle,versionNo:r.documentVersion?.versionNo,requestedAt:r.requestedAt,available:true}:serialize(r));
 }
 export async function createReviewRequest(body,user,{db=prisma}={}){
