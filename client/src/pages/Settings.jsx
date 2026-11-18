@@ -4,7 +4,7 @@ import Button from '../components/Button';
 import Card from '../components/Card';
 import PageHeader from '../components/PageHeader';
 
-export default function Settings() {
+export default function Settings({ profilePath = '/profile' }) {
   return (
     <div>
       <PageHeader
@@ -19,9 +19,9 @@ export default function Settings() {
           <div>
             <h2 className="text-sm font-semibold text-[#354136] dark:text-[#e0e6df]">Account settings are not available yet</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[#747c73] dark:text-[#adb6ab]">
-              The backend currently has no settings or preference endpoints. To avoid saving changes that would not persist, this page does not display editable settings.
+              Account preferences are not available yet. You can update your account details from your profile.
             </p>
-            <Button as={Link} to="/profile" variant="outline" className="mt-5"><UserRound size={15} /> View profile</Button>
+            <Button as={Link} to={profilePath} variant="outline" className="mt-5"><UserRound size={15} /> View profile</Button>
           </div>
         </div>
       </Card>
