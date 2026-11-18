@@ -13,7 +13,7 @@ const invalid=()=>Object.assign(new Error('This password reset link is invalid, 
 function configOrFail(env){let c;try{c=recoveryConfig(env);}catch{throw Object.assign(new Error('Password recovery is unavailable.'),{status:503,code:'reset_delivery_unconfigured'});}if(!c.enabled)throw Object.assign(new Error('Password recovery is not enabled. Contact the administrator.'),{status:503,code:'reset_delivery_unconfigured'});return c;}
 export async function requestPasswordReset(email,{db=prisma,env=process.env,now=new Date()}={}){
  const config=configOrFail(env),parsed=z.email().max(254).safeParse(email);if(!parsed.success)throw Object.assign(new Error('Provide a valid email address.'),{status:400,code:'invalid_input'});
- await serializable(db,async tx=>{const user=await tx.user.findUnique({where:{email:parsed.data}});if(!user)return;
+ await serializable(db,async tx=>{const user=await tx.user.findUnique({where:{email:parsed.data}});if(!user||user.deletedAt)return;
   const recent=await tx.passwordResetToken.findFirst({where:{userId:user.userId,createdAt:{gte:new Date(now.getTime()-60000)}}});if(recent)return;
   const token=randomBytes(32).toString('hex');await tx.passwordResetToken.updateMany({where:{userId:user.userId,usedAt:null},data:{expiresAt:now,deliveryStatus:'EXPIRED',encryptedPayload:null}});
   await tx.passwordResetToken.create({data:{userId:user.userId,tokenHash:hash(token),sessionVersion:user.sessionVersion,expiresAt:new Date(now.getTime()+15*60000),encryptedPayload:sealResetToken(token,config.key),createdAt:now,nextAttemptAt:now}});

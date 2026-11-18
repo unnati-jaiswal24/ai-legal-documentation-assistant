@@ -12,7 +12,7 @@ export function createAuthMiddleware({db=prisma}={}){return async(req,res,next)=
   const decoded=jwt.verify(token,jwtSecret(),{algorithms:['HS256']});
   if(decoded.purpose)return res.status(401).json({error:'Invalid session token.'});
   const user=await db.user.findUnique({where:{userId:decoded.userId},include:{userRoles:{include:{role:true}}}});
-  if(!user||(decoded.sv??0)!==(user.sessionVersion??0)||process.env.NODE_ENV==='production'&&!Number.isInteger(decoded.sv))return res.status(401).json({error:'This session is no longer valid. Please sign in.'});
+  if(!user||user.deletedAt||(decoded.sv??0)!==(user.sessionVersion??0)||process.env.NODE_ENV==='production'&&!Number.isInteger(decoded.sv))return res.status(401).json({error:'This session is no longer valid. Please sign in.'});
   req.user={id:user.userId,fullName:user.fullName,email:user.email,languageCode:user.languageCode,roles:user.userRoles.map(r=>r.role.roleName)};req.authMode=cookie?'cookie':'bearer';next();
  }catch(err){return res.status(401).json({error:err.name==='TokenExpiredError'?'Session expired. Please sign in again.':'Invalid token. Please sign in again.'});}
 };}

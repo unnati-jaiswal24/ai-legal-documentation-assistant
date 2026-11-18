@@ -12,7 +12,7 @@ export function createReviewRouter({db=prisma,authenticate=requireAuth}={}) {
   router.get("/students", authenticate, productionReviewGate(), async (_req, res) => {
     try {
       const profiles = await db.studentProfile.findMany({
-        where: { verificationStatus: "VERIFIED" },
+        where: { verificationStatus: "VERIFIED", user: { deletedAt: null } },
         include: {
           user: {
             select: {

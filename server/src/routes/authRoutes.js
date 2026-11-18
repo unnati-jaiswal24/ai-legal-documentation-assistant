@@ -116,7 +116,7 @@ export function createAuthRouter({db=prisma,authenticate=createAuthMiddleware({d
         },
       });
 
-      if (!user) {
+      if (!user || user.deletedAt) {
         return res.status(401).json({ error: "Invalid email or password." });
       }
 

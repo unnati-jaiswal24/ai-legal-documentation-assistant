@@ -24,7 +24,7 @@ export function createConsultationRouter() {
   router.get("/experts", async (_req, res) => {
     try {
       const experts = await prisma.expert.findMany({
-        where: { verificationStatus: "VERIFIED" },
+        where: { verificationStatus: "VERIFIED", user: { deletedAt: null } },
         include: {
           user: true,
           specializations: { include: { specialization: true } },

@@ -3,6 +3,7 @@ import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ArrowRight, Bell, Check, CheckCircle2, FilePlus2, FileSearch, GraduationCap, ShieldCheck, Star, Trash2, X } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
+import UserAccountActions from '../../components/dashboard/UserAccountActions';
 import { getUserDrafts, deleteMockDraft } from '../../api/mock';
 import DashboardHeader from '../../components/dashboard/DashboardHeader';
 import DataTable from '../../components/dashboard/DataTable';
@@ -349,9 +350,9 @@ function StudentRequestsTable({ rows, verified, reload }) {
 }
 
 function AdminSection({ section, person, data, reload }) {
-  const users = data.users.map((user) => ({ ...user, roleLabel: titleCase(user.role) }));
+  const users = data.users.map((user) => ({ ...user, roleLabel: user.roles.map(titleCase).join(', ') }));
   const pendingStudents = data.studentRows.filter((student) => student.verificationStatus === 'pending');
-  if (section === 'users') return <DataTable columns={adminUserColumns} rows={users} searchPlaceholder="Search all users" pageSize={10}  />;
+  if (section === 'users') return <DataTable columns={[...adminUserColumns, { key: 'actions', label: 'Actions', sortable: false, render: row => <UserAccountActions account={row} onChanged={reload} /> }]} rows={users} searchPlaceholder="Search all users" pageSize={10}  />;
   if (section === 'clients') {
     const clientUsers = users.filter((user) => user.roles?.includes('CLIENT')).map((user) => ({ ...user, organization: data.clients.find((client) => client.userId === user.id)?.organizationName || '—' }));
     return <DataTable columns={clientColumns} rows={clientUsers} searchPlaceholder="Search clients" pageSize={8}  />;
@@ -374,7 +375,7 @@ export default function DashboardSection() {
   const [creatingRequest, setCreatingRequest] = useState(false);
   const title = sectionTitle[role]?.[section] || 'Workspace';
 
-  if (['review-requests','review-history','active-reviews','completed-reviews'].includes(section)) return <ReviewHistory statuses={section === 'active-reviews' ? ['accepted'] : section === 'completed-reviews' ? ['completed'] : section === 'review-history' ? ['completed', 'rejected'] : null}/>;
+  if (['review-requests','review-history','active-reviews','completed-reviews'].includes(section)) return <ReviewHistory statuses={section === 'active-reviews' ? ['accepted'] : section === 'completed-reviews' ? ['completed'] : section === 'review-history' ? ['completed', 'rejected', 'cancelled'] : null}/>;
   if (role === 'admin' && section === 'analytics') return <AdminDashboard />;
   if (loading && !data) return <div className="rounded-2xl border border-[#e6e7df] bg-white p-8 text-center text-xs text-[#879084] dark:border-[#303a31] dark:bg-[#1b231c]">Loading your database records…</div>;
   if (error || !data) return <div role="alert" className="rounded-2xl border border-[#ead5cf] bg-white p-5 text-xs text-[#8d4e3e] dark:border-[#68463d] dark:bg-[#1b231c]">{error || 'Workspace is unavailable.'}</div>;
@@ -502,6 +503,7 @@ const reviewFilters = [
   { value: 'accepted', label: 'Accepted' },
   { value: 'completed', label: 'Completed' },
   { value: 'rejected', label: 'Rejected' },
+  { value: 'cancelled', label: 'Cancelled' },
 ];
 const documentFilters = [
   { value: 'draft', label: 'Draft' },

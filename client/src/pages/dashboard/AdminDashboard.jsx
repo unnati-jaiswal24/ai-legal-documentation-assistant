@@ -10,6 +10,7 @@ import StatusBadge from '../../components/dashboard/StatusBadge';
 import useDashboardData from '../../hooks/useDashboardData';
 import { onboardStudent, updateStudentProfile } from '../../services/studentService';
 import AiSystemStatus from '../../components/ai/AiSystemStatus';
+import UserAccountActions from '../../components/dashboard/UserAccountActions';
 import { formatDashboardDate, titleCase } from '../../utils/dashboardFormatters';
 
 const rangeOptions = [
@@ -146,7 +147,7 @@ export default function AdminDashboard() {
   const { data, loading, error, reload } = useDashboardData({ analyticsRange: range });
   const summary = data?.analytics.summary;
   const sortedUsers = [...(data?.users || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  const userRows = sortedUsers.map((user) => ({ ...user, roleLabel: titleCase(user.role), status: user.status || '—' }));
+  const userRows = sortedUsers.map((user) => ({ ...user, roleLabel: user.roles.map(titleCase).join(', '), status: user.status || '—' }));
   const pendingStudents = (data?.studentRows || []).filter((student) => student.verificationStatus === 'pending');
   const sortedDocuments = [...(data?.documentsWithTypes || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   const sortedRequests = [...(data?.requestRows || [])].sort((a, b) => new Date(b.requestedAt) - new Date(a.requestedAt));
@@ -176,6 +177,7 @@ export default function AdminDashboard() {
   }
 
   const userColumns = [
+    { key: 'actions', label: 'Actions', sortable: false, render: row => <UserAccountActions account={row} onChanged={reload} /> },
     { key: 'fullName', label: 'Name', render: (row) => <span className="font-semibold text-[#465147] dark:text-[#d4dbd2]">{row.fullName}</span> },
     { key: 'email', label: 'Email' },
     { key: 'roleLabel', label: 'Role' },
@@ -348,7 +350,7 @@ export default function AdminDashboard() {
         {activeTab === 'users' && <DataTable columns={userColumns} rows={userRows} searchPlaceholder="Search registered users" pageSize={6}  />}
         {activeTab === 'verification' && <DataTable columns={verificationColumns} rows={pendingStudents} searchPlaceholder="Search students awaiting verification" pageSize={6} filterOptions={[{ value: 'pending', label: 'Pending' }]} />}
         {activeTab === 'documents' && <DataTable columns={documentColumns} rows={sortedDocuments} searchPlaceholder="Search recent documents" pageSize={6} filterOptions={[{ value: 'in_progress', label: 'In progress' }, { value: 'generated', label: 'Generated' }, { value: 'under_review', label: 'Under review' }, { value: 'finalized', label: 'Finalized' }]} />}
-        {activeTab === 'reviews' && <DataTable columns={requestColumns} rows={sortedRequests} searchPlaceholder="Search review requests" pageSize={6} filterOptions={[{ value: 'pending', label: 'Pending' }, { value: 'accepted', label: 'Accepted' }, { value: 'completed', label: 'Completed' }, { value: 'rejected', label: 'Rejected' }]} />}
+        {activeTab === 'reviews' && <DataTable columns={requestColumns} rows={sortedRequests} searchPlaceholder="Search review requests" pageSize={6} filterOptions={[{ value: 'pending', label: 'Pending' }, { value: 'accepted', label: 'Accepted' }, { value: 'completed', label: 'Completed' }, { value: 'rejected', label: 'Rejected' }, { value: 'cancelled', label: 'Cancelled' }]} />}
       </SectionCard>
     </div>
   );

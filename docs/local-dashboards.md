@@ -29,3 +29,13 @@ Inference continues through the server-owned prompts, strict output validation, 
 ## Verification
 
 Coverage includes real PostgreSQL counts, empty states, secret-field exclusion, scoped reads, hashed reviewer onboarding, duplicate account rejection, persisted profile edits, administrator-only verification, and review workflow isolation. Browser coverage exercises the dashboards, onboarding, profile persistence after reload, role routing, logout, AI status, and database error display. Tests use disposable schemas and synthetic accounts, never the working public schema.
+
+## User promotion and deletion
+
+User Management and the administrator home user table include **Promote to law student**, **Promote to admin**, and **Delete user**. Every operation opens a native confirmation dialog and requires the target account email; cancelling sends no write. The server checks ADMIN access and the matching confirmation email independently.
+
+Promotion adds LAW_STUDENT or ADMIN while preserving existing roles. Law student promotion collects university, degree and academic year and explicitly grants VERIFIED reviewer access. It does not grant EXPERT or legal content approval powers. Promotion increments the session version, so the member must sign in again to use the updated workspace. Role changes are audited and atomic.
+
+Account deletion is an irreversible account removal in this UI, implemented with a `deleted_at` tombstone. It revokes sessions, removes roles and reset tokens, anonymizes the account email/name and reviewer profile, hides the user from active listings, and retains immutable documents, review history and audit records. It is not full document erasure. Active review requests involving that user become cancelled; locked drafts return to GENERATED so their remaining owner can request another review. Affected counterpart users receive a notification. The delete and cancellation writes roll back together if auditing fails. The signed-in admin cannot delete their own account. Concurrent writes use serializable transactions and recheck the acting administrator's current access.
+
+Endpoints: `POST /api/admin/users/:id/roles` with `role`, `confirmEmail` and optional academic `profile`; `DELETE /api/admin/users/:id` with `confirmEmail`. No existing working account is promoted or deleted by installing this change. Migration `202611180013_user_administration` only adds the deletion timestamp.

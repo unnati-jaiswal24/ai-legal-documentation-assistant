@@ -92,3 +92,61 @@ test('admin and student dashboards use database records and persist reviewer onb
   await expect(page.getByText('1,248', { exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('admin confirms user promotions and deletion while cancelled dialogs do not change accounts', async ({ page, browser }) => {
+  const context = await browser.newContext();
+  const member = await context.newPage();
+  const email = `promote-${Date.now()}@synthetic.invalid`;
+  try {
+    await member.goto('/login');
+    const account = await api(member, 'POST', '/auth/signup', { fullName: 'Synthetic Promotion Account', email, password: 'Synthetic-password-123' });
+    await login(page, 'admin@saraldocs.in');
+    await page.goto('/dashboard/admin/users');
+    await page.getByPlaceholder('Search all users').fill(email);
+    const row = page.getByRole('row').filter({ hasText: email });
+    await row.getByRole('button', { name: 'Promote to admin', exact: true }).click();
+    let dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button', { name: 'Confirm promotion' })).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    expect((await api(page, 'GET', '/dashboard')).users.find(u => u.id === account.user.id).roles).toEqual(['CLIENT']);
+    await row.getByRole('button', { name: 'Promote to law student', exact: true }).click();
+    dialog = page.getByRole('dialog');
+    await dialog.getByLabel('University', { exact: true }).fill('Synthetic University');
+    await dialog.getByLabel('Degree', { exact: true }).fill('LLB');
+    await dialog.getByLabel('Type the account email to confirm').fill(email);
+    await dialog.getByRole('button', { name: 'Confirm promotion', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(row).toContainText('LAW STUDENT');
+    expect((await member.request.get('/api/me')).status()).toBe(401);
+    await login(member, email, 'Synthetic-password-123');
+    await expect(member).toHaveURL(/dashboard\/student$/);
+
+    await row.getByRole('button', { name: 'Promote to admin', exact: true }).click();
+    dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Type the account email to confirm').fill(email);
+    await dialog.getByRole('button', { name: 'Confirm promotion', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(row).toContainText('ADMIN');
+    const promoted = (await api(page, 'GET', '/dashboard')).users.find(u => u.id === account.user.id);
+    expect(promoted.roles.sort()).toEqual(['ADMIN', 'CLIENT', 'LAW_STUDENT']);
+    await login(member, email, 'Synthetic-password-123');
+    await expect(member).toHaveURL(/dashboard\/admin$/);
+
+    await row.getByRole('button', { name: 'Delete user', exact: true }).click();
+    dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(row).toBeVisible();
+    await row.getByRole('button', { name: 'Delete user', exact: true }).click();
+    dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Type the account email to confirm').fill('wrong@synthetic.invalid');
+    await expect(dialog.getByRole('button', { name: 'Confirm deletion' })).toBeDisabled();
+    await dialog.getByLabel('Type the account email to confirm').fill(email);
+    await dialog.getByRole('button', { name: 'Confirm deletion', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(row).toHaveCount(0);
+    expect((await member.request.get('/api/me')).status()).toBe(401);
+    expect((await api(page, 'GET', '/dashboard')).users.some(u => u.id === account.user.id)).toBe(false);
+    await page.getByPlaceholder('Search all users').fill('admin@saraldocs.in');
+    await expect(page.getByRole('row').filter({ hasText: 'admin@saraldocs.in' }).getByRole('button', { name: 'Delete user' })).toBeDisabled();
+  } finally { await context.close(); }
+});

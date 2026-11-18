@@ -2,7 +2,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 // Workflow state describes the latest saved version, never legal approval or signing.
 const transitions = {
  IN_PROGRESS:['GENERATED'], GENERATED:['GENERATED','IN_PROGRESS','REVIEW_PENDING'],
- REVIEW_PENDING:['UNDER_REVIEW','GENERATED'], UNDER_REVIEW:['CHANGES_REQUESTED','REVIEWED'],
+ REVIEW_PENDING:['UNDER_REVIEW','GENERATED'], UNDER_REVIEW:['CHANGES_REQUESTED','REVIEWED','GENERATED'],
  CHANGES_REQUESTED:['IN_PROGRESS','GENERATED','REVIEW_PENDING'], REVIEWED:['IN_PROGRESS','GENERATED','REVIEW_PENDING','FINALIZED'], FINALIZED:[],
 };
 export function assertDraftTransition(from,to) {

@@ -48,8 +48,8 @@ export function dashboardAnalytics(users, students, documents, requests, range =
 export async function getDashboard(user, { db = prisma, range = '6m' } = {}) {
   const admin = user.roles.includes('ADMIN');
   const [rawUsers, profiles, drafts, types, notifications, requests] = await Promise.all([
-    db.user.findMany({ where: admin ? {} : { userId: user.id }, select: publicUserSelect, orderBy: { createdAt: 'desc' } }),
-    db.studentProfile.findMany({ where: admin ? {} : user.roles.includes('LAW_STUDENT') ? { userId: user.id } : { OR: [{ userId: user.id }, { verificationStatus: 'VERIFIED' }] }, include: { user: { select: { fullName: true } } } }),
+    db.user.findMany({ where: { deletedAt: null, ...(!admin ? { userId: user.id } : {}) }, select: publicUserSelect, orderBy: { createdAt: 'desc' } }),
+    db.studentProfile.findMany({ where: { user: { deletedAt: null }, ...(!admin ? user.roles.includes('LAW_STUDENT') ? { userId: user.id } : { OR: [{ userId: user.id }, { verificationStatus: 'VERIFIED' }] } : {}) }, include: { user: { select: { fullName: true } } } }),
     db.draft.findMany({ where: admin ? {} : { userId: user.id }, select: { draftId: true, userId: true, status: true, createdAt: true, updatedAt: true, template: { select: { title: true, documentTypeId: true } } }, orderBy: { createdAt: 'desc' } }),
     db.documentType.findMany({ select: { documentTypeId: true, typeName: true } }),
     db.notification.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 30 }),
@@ -68,7 +68,7 @@ export async function getDashboard(user, { db = prisma, range = '6m' } = {}) {
   const documents = drafts.map(d => ({ id: d.draftId, ownerClientId: d.userId, typeId: d.template.documentTypeId,
     title: d.template.title || types.find(t => t.documentTypeId === d.template.documentTypeId)?.typeName || 'Agreement',
     documentType: types.find(t => t.documentTypeId === d.template.documentTypeId)?.typeName || 'Agreement',
-    clientName: users.find(u => u.id === d.userId)?.fullName || '', status: d.status.toLowerCase(), createdAt: d.createdAt, updatedAt: d.updatedAt }));
+    clientName: users.find(u => u.id === d.userId)?.fullName || 'Deleted user', status: d.status.toLowerCase(), createdAt: d.createdAt, updatedAt: d.updatedAt }));
   const requestRows = admin ? requests.map(r => ({ id: r.requestId, clientId: r.clientId, studentId: r.studentId, documentId: r.draftId,
     documentTitle: r.documentTitle, clientName: r.client.fullName, studentName: r.student?.user.fullName || 'Unassigned',
     status: r.status, requestedAt: r.requestedAt, requestedCompletionAt: r.requestedCompletionAt, review: r.review,
