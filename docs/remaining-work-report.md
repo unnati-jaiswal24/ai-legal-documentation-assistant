@@ -49,8 +49,8 @@ on the private network; denied production CORS origins now return 403 rather tha
 production-mode behavior instead of assuming development tests cover it.
 
 Dependencies are installed in Docker with lifecycle scripts disabled, bounded fetch
-retries and explicit Prisma generation. The local verification image is a working-tree
-verification artifact, not a release already authorized/deployed to a production host.
+retries and explicit Prisma generation. The final local verification image was rebuilt from implementation commit
+`16a29fe4f28fc5866c15a024deaf11b2c43f2ddc` and passed the production probe. It has not been deployed to a production host.
 Rebuild the exact approved final commit/tag/digest on the target architecture.
 
 All owned disposable container/network and PostgreSQL recovery/browser schema cleanup
