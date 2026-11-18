@@ -785,9 +785,9 @@ Contributions to the platform are welcome, particularly in areas such as:
 
 ## 📌 Project Status
 
-**Current status:** Planning
+**Current status:** Local release candidate; production rollout gated.
 
-The initial priority is to define the reviewed freelance agreement template, API contracts, clause library, and deterministic validation rules before building the end-to-end workflow.
+Core template management, immutable document versions, deterministic rules, bounded AI assistance and version-bound human review are implemented. See [implementation status](docs/implementation-status.md) for verification and remaining production gates.
 
 Features described as planned are not represented as completed or legally approved.
 
@@ -814,3 +814,7 @@ Step 11: [version-bound human review and lifecycle](docs/phase-11-report.md).
 Step 12: [synthetic AI evaluation and model comparison](docs/phase-12-report.md).
 
 Step 13: [production security preparation](docs/phase-13-report.md) and [privacy decisions](docs/production-privacy.md).
+
+Step 14: [E2E journeys and observability verification](docs/phase-14-report.md).
+
+Step 15: [controlled rollout preparation](docs/phase-15-report.md) and [production runbook](docs/production-runbook.md).

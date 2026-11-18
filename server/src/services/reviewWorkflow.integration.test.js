@@ -15,6 +15,7 @@ test('human review is version-bound, authorized, atomic and isolated from legal 
  const d=await db.draft.create({data:{userId:owner,templateId:1}});const fields=await db.templateField.findMany({where:{templateId:1}});const vals={effective_date:'2026-11-18',client_name:'Synthetic Client',freelancer_name:'Synthetic Freelancer',fee_amount:'80000',payment_days:'30',notice_days:'14',scope_description:'Synthetic project',deliverables:'Synthetic output',governing_law:'Maharashtra',arbitration_city:'Pune'};
  await saveDraftAnswers(d.draftId,owner,{values:fields.filter(f=>Object.hasOwn(vals,f.fieldKey)).map(f=>({fieldId:f.fieldId,value:vals[f.fieldKey]}))},{db});const v=await generateDocumentVersion(d.draftId,owner,{db});let id;
  await t.test('ownership, explicit saved-version selection and reviewer verification precede creation',async()=>{
+ assert.equal((await request(app).get('/api/students')).status,401);const directory=await api('get','/students');assert.equal(directory.status,200);assert.ok(directory.body.every(s=>!Object.hasOwn(s,'email')));
  assert.equal((await api('post','/review-requests',{draftId:d.draftId,description:'Review this version'})).status,400);
  assert.equal((await api('post','/review-requests',{draftId:d.draftId,versionNo:1,description:'Review this version'},other)).status,404);
  assert.equal((await api('post','/review-requests',{draftId:d.draftId,versionNo:1,description:'Review this version',studentId:students[2].studentProfile.studentId})).status,400);

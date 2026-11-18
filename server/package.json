@@ -15,7 +15,9 @@
     "db:seed": "prisma db seed",
     "ai:index-knowledge": "node src/scripts/indexKnowledge.js",
     "ai:eval": "node src/ai/evaluation/run.js",
-    "ai:eval:gate": "node src/ai/evaluation/gate.js"
+    "ai:eval:gate": "node src/ai/evaluation/gate.js",
+    "ops:verify-restore": "node src/scripts/verifyRestore.js",
+    "ops:release-check": "node src/scripts/releaseCheck.js"
   },
   "keywords": [],
   "author": "",

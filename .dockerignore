@@ -16,3 +16,10 @@ yarn-error.log*
 .vscode
 .gemini
 
+.env.*
+**/.env.*
+!**/.env.example
+client/test-results
+client/playwright-report
+evaluation-results
+**/.e2e-fixture.json
