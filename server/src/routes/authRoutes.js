@@ -1,10 +1,12 @@
+import {log} from '../observability/logger.js';
+import { tokenResponse,jwtSecret,createAuthMiddleware } from '../middlewares/authMiddleware.js';
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
 import { prisma, audit } from "../lib/db.js";
-import { requireAuth, signToken, setAuthCookie, clearAuthCookie } from "../middlewares/authMiddleware.js";
+import { signToken, setAuthCookie, clearAuthCookie } from "../middlewares/authMiddleware.js";
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
@@ -18,7 +20,7 @@ const authLimiter = rateLimit({
 const signupSchema = z.object({
   fullName: z.string().trim().min(2, "Full name must be at least 2 characters"),
   email: z.string().trim().email("Invalid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  password: z.string().min(process.env.NODE_ENV==='production'?12:6, "Password does not meet the minimum length"),
   languageCode: z.string().default("en"),
 });
 
@@ -38,10 +40,10 @@ const forgotPasswordSchema = z.object({
 
 const resetPasswordSchema = z.object({
   token: z.string().min(1, "Reset token is required"),
-  newPassword: z.string().min(6, "Password must be at least 6 characters"),
+  newPassword: z.string().min(process.env.NODE_ENV==='production'?12:6, "Password does not meet the minimum length"),
 });
 
-export function createAuthRouter() {
+export function createAuthRouter({db=prisma,authenticate=createAuthMiddleware({db})}={}) {
   const router = Router();
 
   // POST /api/auth/signup
@@ -54,25 +56,25 @@ export function createAuthRouter() {
     const { fullName, email, password, languageCode } = parse.data;
 
     try {
-      const existing = await prisma.user.findUnique({ where: { email } });
+      const existing = await db.user.findUnique({ where: { email } });
       if (existing) {
         return res.status(409).json({ error: "An account with this email already exists." });
       }
 
       // Ensure language exists or fallback to 'en'
-      const lang = await prisma.language.findUnique({ where: { languageCode } });
+      const lang = await db.language.findUnique({ where: { languageCode } });
       const validLang = lang ? languageCode : "en";
 
       const salt = await bcrypt.genSalt(10);
       const passwordHash = await bcrypt.hash(password, salt);
 
       // Default role CLIENT
-      let clientRole = await prisma.role.findUnique({ where: { roleName: "CLIENT" } });
+      let clientRole = await db.role.findUnique({ where: { roleName: "CLIENT" } });
       if (!clientRole) {
-        clientRole = await prisma.role.create({ data: { roleName: "CLIENT" } });
+        clientRole = await db.role.create({ data: { roleName: "CLIENT" } });
       }
 
-      const user = await prisma.user.create({
+      const user = await db.user.create({
         data: {
           fullName,
           email,
@@ -84,12 +86,12 @@ export function createAuthRouter() {
         },
       });
 
-      await audit(prisma, user.userId, "USER_SIGNUP", "User", user.userId);
+      await audit(db, user.userId, "USER_SIGNUP", "User", user.userId);
 
       const token = signToken(user);
       setAuthCookie(res, token);
       return res.status(201).json({
-        token,
+        ...tokenResponse(req,token),
         user: {
           id: user.userId,
           fullName: user.fullName,
@@ -99,7 +101,7 @@ export function createAuthRouter() {
         },
       });
     } catch (err) {
-      console.error("Signup error:", err);
+      log('error',"Signup error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Could not create account. Please try again." });
     }
   });
@@ -114,7 +116,7 @@ export function createAuthRouter() {
     const { email, password } = parse.data;
 
     try {
-      const user = await prisma.user.findUnique({
+      const user = await db.user.findUnique({
         where: { email },
         include: {
           userRoles: {
@@ -132,12 +134,12 @@ export function createAuthRouter() {
         return res.status(401).json({ error: "Invalid email or password." });
       }
 
-      await audit(prisma, user.userId, "USER_LOGIN", "User", user.userId);
+      await audit(db, user.userId, "USER_LOGIN", "User", user.userId);
 
       const token = signToken(user);
       setAuthCookie(res, token);
       return res.json({
-        token,
+        ...tokenResponse(req,token),
         user: {
           id: user.userId,
           fullName: user.fullName,
@@ -147,13 +149,13 @@ export function createAuthRouter() {
         },
       });
     } catch (err) {
-      console.error("Login error:", err);
+      log('error',"Login error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Login failed. Please try again." });
     }
   });
 
   // GET /api/me
-  router.get("/me", requireAuth, async (req, res) => {
+  router.get("/me", authenticate, async (req, res) => {
     return res.json({
       user: {
         id: req.user.id,
@@ -166,14 +168,14 @@ export function createAuthRouter() {
   });
 
   // PUT /api/me
-  router.put("/me", requireAuth, async (req, res) => {
+  router.put("/me", authenticate, async (req, res) => {
     const parse = updateMeSchema.safeParse(req.body);
     if (!parse.success) {
       return res.status(400).json({ error: parse.error.issues[0]?.message || "Invalid input" });
     }
 
     try {
-      const updated = await prisma.user.update({
+      const updated = await db.user.update({
         where: { userId: req.user.id },
         data: {
           ...(parse.data.fullName ? { fullName: parse.data.fullName } : {}),
@@ -191,19 +193,20 @@ export function createAuthRouter() {
         },
       });
     } catch (err) {
-      console.error("Update user error:", err);
+      log('error',"Update user error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Failed to update profile." });
     }
   });
 
   // POST /api/auth/logout
-  router.post("/logout", async (req, res) => {
+  router.post("/logout", authenticate, async (req, res) => {
     try {
       if (req.user?.id) {
-        await audit(prisma, req.user.id, "USER_LOGOUT", "User", req.user.id);
+        await db.user.update({where:{userId:req.user.id},data:{sessionVersion:{increment:1}}});
+        await audit(db, req.user.id, "USER_LOGOUT", "User", req.user.id);
       }
     } catch {
-      // ignore audit logging error on logout
+      clearAuthCookie(res);return res.status(503).json({error:'Server session revocation could not be confirmed. Please retry.'});
     }
     clearAuthCookie(res);
     return res.json({ ok: true, message: "Logged out successfully" });
@@ -211,6 +214,7 @@ export function createAuthRouter() {
 
   // POST /api/auth/forgot-password
   router.post("/forgot-password", authLimiter, async (req, res) => {
+    if(process.env.NODE_ENV==='production')return res.status(503).json({error:'Password recovery is not enabled until secure delivery is configured. Contact the administrator.',code:'reset_delivery_unconfigured'});
     const parse = forgotPasswordSchema.safeParse(req.body);
     if (!parse.success) {
       return res.status(400).json({ error: parse.error.issues[0]?.message || "Invalid email" });
@@ -219,7 +223,7 @@ export function createAuthRouter() {
     const { email } = parse.data;
 
     try {
-      const user = await prisma.user.findUnique({ where: { email } });
+      const user = await db.user.findUnique({ where: { email } });
       if (!user) {
         // Return generic success to prevent account enumeration
         return res.json({
@@ -229,15 +233,15 @@ export function createAuthRouter() {
       }
 
       // Deriving secret from JWT_SECRET + user.passwordHash ensures single-use & instant invalidation
-      const jwtSecret = process.env.JWT_SECRET || "saraldocs_dev_jwt_secret_change_in_prod_2026";
-      const resetSecret = `${jwtSecret}_${user.passwordHash}`;
+      const secret = jwtSecret();
+      const resetSecret = `${secret}_${user.passwordHash}`;
       const resetToken = jwt.sign(
         { userId: user.userId, email: user.email, purpose: "password_reset" },
         resetSecret,
         { expiresIn: "15m" }
       );
 
-      await audit(prisma, user.userId, "PASSWORD_RESET_REQUESTED", "User", user.userId);
+      await audit(db, user.userId, "PASSWORD_RESET_REQUESTED", "User", user.userId);
 
       return res.json({
         ok: true,
@@ -250,7 +254,7 @@ export function createAuthRouter() {
           : {}),
       });
     } catch (err) {
-      console.error("Forgot password error:", err);
+      log('error',"Forgot password error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Failed to process password reset request." });
     }
   });
@@ -275,13 +279,13 @@ export function createAuthRouter() {
         return res.status(400).json({ error: "Invalid or expired password reset link." });
       }
 
-      const user = await prisma.user.findUnique({ where: { userId: decoded.userId } });
+      const user = await db.user.findUnique({ where: { userId: decoded.userId } });
       if (!user) {
         return res.status(400).json({ error: "Invalid or expired password reset link." });
       }
 
-      const jwtSecret = process.env.JWT_SECRET || "saraldocs_dev_jwt_secret_change_in_prod_2026";
-      const resetSecret = `${jwtSecret}_${user.passwordHash}`;
+      const secret = jwtSecret();
+      const resetSecret = `${secret}_${user.passwordHash}`;
 
       try {
         jwt.verify(token, resetSecret);
@@ -292,19 +296,19 @@ export function createAuthRouter() {
       const salt = await bcrypt.genSalt(10);
       const passwordHash = await bcrypt.hash(newPassword, salt);
 
-      await prisma.user.update({
+      await db.user.update({
         where: { userId: user.userId },
-        data: { passwordHash },
+        data: { passwordHash,sessionVersion:{increment:1} },
       });
 
-      await audit(prisma, user.userId, "PASSWORD_RESET_COMPLETED", "User", user.userId);
+      await audit(db, user.userId, "PASSWORD_RESET_COMPLETED", "User", user.userId);
 
       return res.json({
         ok: true,
         message: "Password updated successfully. You can now sign in with your new password.",
       });
     } catch (err) {
-      console.error("Reset password error:", err);
+      log('error',"Reset password error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Failed to reset password." });
     }
   });

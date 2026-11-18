@@ -1,0 +1,2 @@
+const keys=new Set(['requestId','route','status','durationMs','userId','feature','runId','model','code','port']);
+export function log(level,event,data={}){const metadata=Object.fromEntries(Object.entries(data).filter(([k,v])=>keys.has(k)&&['string','number','boolean'].includes(typeof v)).map(([k,v])=>[k,typeof v==='string'?v.slice(0,200):v]));process.stdout.write(JSON.stringify({time:new Date().toISOString(),level,event,...metadata})+'\n');}

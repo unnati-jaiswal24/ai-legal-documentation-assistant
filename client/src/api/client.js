@@ -11,14 +11,12 @@ export const API =
     ? '/api'
     : 'http://localhost:4000/api');
 
-export async function call(path, { method = 'GET', body, auth = true } = {}) {
-  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
+export async function call(path, { method = 'GET', body, auth: _auth = true } = {}) {
   const r = await fetch(`${API}${path}`, {
     method,
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      ...(auth && token ? { Authorization: `Bearer ${token}` } : {}),
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
@@ -32,6 +30,7 @@ export async function call(path, { method = 'GET', body, auth = true } = {}) {
 }
 
 export async function withMock(real, mock) {
+  if(import.meta.env?.PROD)return real();
   try {
     return await real();
   } catch (e) {

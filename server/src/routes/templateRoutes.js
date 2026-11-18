@@ -1,3 +1,4 @@
+import {log} from '../observability/logger.js';
 import { Router } from "express";
 import { prisma } from "../lib/db.js";
 import { pinnedClauseMaterial } from "../services/clauseVersionService.js";
@@ -21,7 +22,7 @@ export function createTemplateRouter({ db = prisma } = {}) {
         }))
       );
     } catch (err) {
-      console.error("Fetch document types error:", err);
+      log('error',"Fetch document types error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Failed to fetch document types." });
     }
   });
@@ -102,7 +103,7 @@ export function createTemplateRouter({ db = prisma } = {}) {
 
       return res.json(formatted);
     } catch (err) {
-      console.error("Fetch templates error:", { code: err.code || "template_fetch_failed" });
+      log('error',"Fetch templates error:", { code: err.code || "template_fetch_failed" });
       return res.status(err.status || 500).json({ error: "Failed to fetch templates.", code: err.code || "template_fetch_failed" });
     }
   });

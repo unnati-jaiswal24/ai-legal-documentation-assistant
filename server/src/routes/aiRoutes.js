@@ -1,3 +1,4 @@
+import {log} from '../observability/logger.js';
 import { preReviewVersion } from '../ai/services/preReviewService.js';
 import { recommendClauses } from '../ai/services/clauseRecommendationService.js';
 import { Router } from "express";
@@ -48,6 +49,7 @@ function isRateLimited(requestCounts, req, limit) {
 }
 
 function statusFor(errorCode) {
+  if (errorCode === "ai_overloaded") return 503;
   if (errorCode === "rate_limited") return 429;
   if (errorCode === "ai_disabled" || errorCode === "ai_not_configured") return 503;
   if (errorCode === "quota_exceeded") return 429;
@@ -110,7 +112,7 @@ export function createAiRouter({
       }
       return res.json({ status: "ready", report: result.report });
     } catch (error) {
-      console.error("AI report route failed unexpectedly", {
+      log('error',"AI report route failed unexpectedly", {
         name: error instanceof Error ? error.name : "UnknownError",
       });
       return res.status(502).json({
@@ -167,7 +169,7 @@ export function createAiRouter({
         disclaimer: "AI-generated general guidance only; not legal advice. No questionnaire answers or document content were sent.",
       });
     } catch (error) {
-      console.error("AI questionnaire route failed unexpectedly", {
+      log('error',"AI questionnaire route failed unexpectedly", {
         name: error instanceof Error ? error.name : "UnknownError",
       });
       return res.status(502).json({

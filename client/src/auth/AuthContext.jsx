@@ -3,29 +3,13 @@ import * as auth from '../api/auth';
 
 const AuthContext = createContext(null);
 
-function getStoredMockUser() {
-  if (localStorage.getItem('token') !== 'mock-token') return null;
-
-  try {
-    const user = JSON.parse(localStorage.getItem('mock-user') || 'null');
-    if (user) return user;
-  } catch {
-    localStorage.removeItem('mock-user');
-  }
-
-  localStorage.removeItem('token');
-  return null;
-}
-
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(getStoredMockUser);
-  const [loading, setLoading] = useState(() => {
-    const token = localStorage.getItem('token');
-    return Boolean(token && token !== 'mock-token');
-  });
-
+  const [user,setUser]=useState(null);
+  const [loading,setLoading]=useState(true);
   useEffect(() => {
     let active = true;
+    localStorage.removeItem('token');
+    localStorage.removeItem('mock-user');
     auth.me()
       .then((response) => {
         if (active && (response.user || response?.id)) {
@@ -33,7 +17,7 @@ export function AuthProvider({ children }) {
         }
       })
       .catch(() => {
-        if (localStorage.getItem('token') === 'mock-token') return;
+        if(active)setUser(null);
         localStorage.removeItem('token');
         localStorage.removeItem('mock-user');
       })
@@ -48,16 +32,12 @@ export function AuthProvider({ children }) {
 
   async function login(credentials) {
     const response = await auth.login(credentials);
-    if (response.token) localStorage.setItem('token', response.token);
-    if (response.user) localStorage.setItem('mock-user', JSON.stringify(response.user));
     setUser(response.user);
     return response.user;
   }
 
   async function signup(details) {
     const response = await auth.signup(details);
-    if (response.token) localStorage.setItem('token', response.token);
-    if (response.user) localStorage.setItem('mock-user', JSON.stringify(response.user));
     setUser(response.user);
     return response.user;
   }
@@ -66,7 +46,7 @@ export function AuthProvider({ children }) {
     try {
       await auth.logout();
     } catch {
-      // ignore network errors on logout
+      // Clear this browser state even when the server cannot be reached.
     }
     localStorage.removeItem('token');
     localStorage.removeItem('mock-user');

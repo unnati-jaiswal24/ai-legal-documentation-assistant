@@ -16,6 +16,8 @@ const StudioClauses = studioPage('Clauses');
 const StudioClause = studioPage('ClauseEditor');
 const StudioQueue = studioPage('LegalQueue');
 
+const ProductionWorkspace=lazy(()=>import('../pages/ProductionWorkspace'));
+const ProductionDashboardRedirect=lazy(()=>import('../pages/ProductionWorkspace').then(m=>({default:m.ProductionDashboardRedirect})));
 const Home = lazy(() => import('../pages/Home'));
 const Auth = lazy(() => import('../pages/Auth'));
 const Dashboard = lazy(() => import('../pages/Dashboard'));
@@ -46,6 +48,7 @@ function PageFallback() {
 
 function DashboardRedirect() {
   const { user } = useAuth();
+  if(import.meta.env.PROD)return <Navigate to="/workspace" replace/>;
   const role = user?.role?.toLowerCase();
   if (role === 'admin') return <Navigate to="/dashboard/admin" replace />;
   if (role === 'law_student' || role === 'student') return <Navigate to="/dashboard/student" replace />;
@@ -61,7 +64,7 @@ export default function AppRoutes() {
 
   return (
     <>
-      {!location.pathname.startsWith('/dashboard/') && !location.pathname.startsWith('/admin') && !location.pathname.startsWith('/legal-review/studio') && <SaralDocsHero />}
+      {(!import.meta.env.PROD||location.pathname==='/')&&!location.pathname.startsWith('/dashboard/') && !location.pathname.startsWith('/admin') && !location.pathname.startsWith('/legal-review/studio') && <SaralDocsHero />}
       <Suspense fallback={<PageFallback />}>
         <Routes>
           <Route element={<PublicLayout />}>
@@ -88,7 +91,8 @@ export default function AppRoutes() {
             <Route element={<DashboardLayout />}>
               <Route path="dashboard" element={<DashboardRedirect />} />
               <Route path="assistant" element={<Navigate to="/dashboard/client/ai-review" replace />} />
-              <Route path="documents" element={<Navigate to="/dashboard/client/documents" replace />} />
+              <Route path="workspace" element={<ProductionWorkspace/>}/>
+              <Route path="documents" element={<Drafts documentsMode />} />
               <Route path="documents/new" element={<NewDraft />} />
               <Route path="documents/:id" element={<DocumentDetails />} />
               <Route path="documents/:id/edit" element={<FillQuestions />} />
@@ -101,7 +105,7 @@ export default function AppRoutes() {
               <Route path="reviews" element={<ReviewHistory />} />
               <Route path="reviews/:id" element={<ReviewWorkspace />} />
               <Route path="drafts/:id/request-review" element={<RequestReview />} />
-              <Route path="drafts" element={<Navigate to="/dashboard/client/documents" replace />} />
+              <Route path="drafts" element={<Drafts/>} />
               <Route path="drafts/new" element={<NewDraft />} />
               <Route path="drafts/:id/fill" element={<FillQuestions />} />
               <Route path="drafts/:id/intake" element={<FillQuestions />} />
@@ -110,12 +114,12 @@ export default function AppRoutes() {
               <Route path="drafts/:id/documents" element={<Documents />} />
               <Route path="drafts/:id/consult" element={<Consult />} />
               <Route path="consultations" element={<Navigate to="/dashboard/client/law-students" replace />} />
-              <Route path="profile" element={<Navigate to="/dashboard/client/profile" replace />} />
-              <Route path="settings" element={<Navigate to="/dashboard/client/settings" replace />} />
+              <Route path="profile" element={import.meta.env.PROD?<Profile/>:<Navigate to="/dashboard/client/profile" replace />} />
+              <Route path="settings" element={import.meta.env.PROD?<Settings/>:<Navigate to="/dashboard/client/settings" replace />} />
             </Route>
           </Route>
 
-          <Route path="dashboard/:role" element={<RoleDashboardLayout />}>
+          <Route path="dashboard/:role" element={import.meta.env.PROD?<ProductionDashboardRedirect/>:<RoleDashboardLayout />}>
             <Route index element={<RoleDashboardHome />} />
             <Route path=":section" element={<DashboardSection />} />
           </Route>

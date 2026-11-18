@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { prisma } from '../../lib/db.js';
-import { modelConfig } from '../config/modelConfig.js';
+import {inferenceQueue} from './inferenceQueue.js';
+import {count,duration} from '../../observability/metrics.js';
+import { modelConfig,featureAllowed } from '../config/modelConfig.js';
 import { getPrompt } from '../prompts/promptRegistry.js';
 import { containsPersonalData } from '../guards/piiGuard.js';
 import { AiGatewayError, safeErrorCode } from './errors.js';
@@ -26,6 +28,7 @@ export async function runStructured({feature,input,history=[],schema,semantic=()
   if (selected==='gemini' && config.production) throw new AiGatewayError('cloud_provider_disabled');
   if (!Array.isArray(history) || history.some(m=>!m || !['user','assistant'].includes(m.role) || typeof m.content!=='string')) throw new AiGatewayError('invalid_input');
   if (history.length > config.maxHistoryMessages) throw new AiGatewayError('input_too_large');
+  if(!featureAllowed(feature))throw new AiGatewayError('ai_disabled');
   const content = JSON.stringify(input);
   if (typeof content !== 'string') throw new AiGatewayError('invalid_input');
   if (content.length + history.reduce((n,m)=>n+m.content.length,0) > config.maxInputChars) throw new AiGatewayError('input_too_large');
@@ -40,7 +43,9 @@ export async function runStructured({feature,input,history=[],schema,semantic=()
   } catch { throw new AiGatewayError('audit_unavailable'); }
   const timeout = AbortSignal.timeout(config.timeoutMs);
   const combined = signal?AbortSignal.any([signal,timeout]):timeout;
+  let release;
   try {
+    const queued=Date.now();release=await inferenceQueue.acquire(combined,config);duration('ai.queue',Date.now()-queued);count(`ai.${feature}.requests`);
     if (combined.aborted) throw new AiGatewayError(signal?.aborted?'aborted':'timeout');
     const generated = await abortable(async()=>{
     let value;
@@ -68,13 +73,15 @@ export async function runStructured({feature,input,history=[],schema,semantic=()
     const parsed = schema.safeParse(generated);
     if (!parsed.success || !semantic(parsed.data) || containsPersonalData(JSON.stringify(parsed.data))) throw new AiGatewayError('invalid_provider_response');
     await db.aiRun.update({where:{runId:run.runId},data:{status:'SUCCEEDED',durationMs:Date.now()-started}}).catch(()=>{throw new AiGatewayError('audit_unavailable');});
+    count(`ai.${feature}.success`);duration(`ai.${feature}.duration`,Date.now()-started);
     return includeRunMetadata ? {data:parsed.data,runId:run.runId} : parsed.data;
   } catch (error) {
     const code = signal?.aborted?'aborted':timeout.aborted?'timeout':safeErrorCode(error);
     try { await db.aiRun.update({where:{runId:run.runId},data:{status:'FAILED',errorCode:code,durationMs:Date.now()-started}}); }
     catch { throw new AiGatewayError('audit_unavailable'); }
+    count(`ai.${feature}.failure`);if(code==='timeout')count('ai.timeouts');if(code==='invalid_provider_response')count('ai.schema_rejections');
     throw new AiGatewayError(code);
-  }
+  } finally {release?.();}
 }
 export async function aiHealth({fetchImpl=fetch,signal}={}) {
   try {

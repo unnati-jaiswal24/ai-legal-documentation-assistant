@@ -98,10 +98,8 @@ export async function sendIntakeChat(request) {
   }
 
   // Otherwise, invoke backend API contract
-  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
   const headers = {
     'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 
   try {
@@ -159,10 +157,8 @@ export async function explainClause(request) {
     return mockExplainClause(request);
   }
 
-  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
   const headers = {
     'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 
   try {

@@ -50,7 +50,7 @@ function DraftQuestions({id}) {
   const storageKey = `saraldocs_draft_edits_${id}`;
 
   const [edits, setEdits] = useState(() => {
-    if (typeof localStorage !== 'undefined') {
+    if (!import.meta.env.PROD && typeof localStorage !== 'undefined') {
       try {
         const saved = localStorage.getItem(storageKey);
         if (saved) return { draftId: id, values: JSON.parse(saved) };
@@ -95,7 +95,7 @@ function DraftQuestions({id}) {
 
   // Persist edits to localStorage
   useEffect(() => {
-    if (draft && edits.draftId === draft.id) {
+    if (!import.meta.env.PROD && draft && edits.draftId === draft.id) {
       try {
         localStorage.setItem(storageKey, JSON.stringify(edits.values));
       } catch {

@@ -1,3 +1,4 @@
+import {log} from '../observability/logger.js';
 import { Router } from "express";
 import { z } from "zod";
 import { prisma, audit } from "../lib/db.js";
@@ -42,7 +43,7 @@ export function createConsultationRouter() {
         }))
       );
     } catch (err) {
-      console.error("Fetch experts error:", err);
+      log('error',"Fetch experts error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Failed to fetch advocates." });
     }
   });
@@ -91,7 +92,7 @@ export function createConsultationRouter() {
         }))
       );
     } catch (err) {
-      console.error("Fetch consultations error:", err);
+      log('error',"Fetch consultations error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Failed to fetch consultations." });
     }
   });
@@ -164,7 +165,7 @@ export function createConsultationRouter() {
         })),
       });
     } catch (err) {
-      console.error("Create consultation error:", err);
+      log('error',"Create consultation error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Failed to create consultation." });
     }
   });
@@ -228,8 +229,8 @@ export function createConsultationRouter() {
         sentAt: message.sentAt.toISOString(),
       });
     } catch (err) {
-      console.error("Post message error:", err);
-      return res.status(500).json({ error: err.message || "Failed to send message." });
+      log('error',"Post message error:",{code:err.code||'request_failed'});
+      return res.status(500).json({ error: "Failed to send message." });
     }
   });
 

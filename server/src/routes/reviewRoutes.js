@@ -1,3 +1,5 @@
+import {productionReviewGate} from '../security/requestSecurity.js';
+import {log} from '../observability/logger.js';
 import {listReviewRequests,createReviewRequest,getReview,updateReview,annotateReview,feedbackReview,finalizeDraft} from '../services/reviewWorkflowService.js';
 import { Router } from "express";
 import { prisma } from "../lib/db.js";
@@ -39,7 +41,7 @@ export function createReviewRouter({db=prisma,authenticate=requireAuth}={}) {
         }))
       );
     } catch (err) {
-      console.error("List students error:", err);
+      log('error',"List students error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Failed to list law students." });
     }
   });
@@ -50,11 +52,11 @@ export function createReviewRouter({db=prisma,authenticate=requireAuth}={}) {
   router.use((_req,res,next)=>{res.setHeader('Cache-Control','private, no-store');next();});
   const endpoint=(fn,status=200)=>async(req,res)=>{try{return res.status(status).json(await fn(req));}catch(e){return res.status(e.status|| (e.code==='P2002'?409:500)).json({error:e.status?e.message:e.code==='P2002'?'An active review already exists.':'Review operation failed.',code:e.status?e.code:'review_operation_failed'});}};
   router.get('/review-requests',endpoint(req=>listReviewRequests(req.user,{db})));
-  router.post('/review-requests',endpoint(req=>createReviewRequest(req.body,req.user,{db}),201));
+  router.post('/review-requests',productionReviewGate(),endpoint(req=>createReviewRequest(req.body,req.user,{db}),201));
   router.get('/review-requests/:id',endpoint(req=>getReview(req.params.id,req.user,{db})));
-  router.put('/review-requests/:id',endpoint(req=>updateReview(req.params.id,req.body,req.user,{db})));
-  router.post('/review-requests/:id/annotations',endpoint(req=>annotateReview(req.params.id,req.body,req.user,{db}),201));
-  router.post('/review-requests/:id/feedback',endpoint(req=>feedbackReview(req.params.id,req.body,req.user,{db})));
+  router.put('/review-requests/:id',productionReviewGate(),endpoint(req=>updateReview(req.params.id,req.body,req.user,{db})));
+  router.post('/review-requests/:id/annotations',productionReviewGate(),endpoint(req=>annotateReview(req.params.id,req.body,req.user,{db}),201));
+  router.post('/review-requests/:id/feedback',productionReviewGate(),endpoint(req=>feedbackReview(req.params.id,req.body,req.user,{db})));
   router.post('/drafts/:id/finalize',endpoint(req=>finalizeDraft(req.params.id,req.body,req.user,{db})));
 
   // GET /api/notifications - User's notifications
@@ -77,7 +79,7 @@ export function createReviewRouter({db=prisma,authenticate=requireAuth}={}) {
         }))
       );
     } catch (err) {
-      console.error("Fetch notifications error:", err);
+      log('error',"Fetch notifications error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Failed to load notifications." });
     }
   });

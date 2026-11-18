@@ -32,6 +32,7 @@ model User {
   fullName             String                @map("full_name")
   email                String                @unique
   passwordHash         String                @map("password_hash")
+  sessionVersion       Int                   @default(0) @map("session_version")
   languageCode         String                @default("en") @map("language_code")
   createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   language             Language              @relation(fields: [languageCode], references: [languageCode], onDelete: Restrict)
@@ -515,7 +516,7 @@ model StudentProfile {
   university         String
   degree             String
   academicYear       Int             @map("academic_year")
-  verificationStatus String          @default("VERIFIED") @map("verification_status")
+  verificationStatus String          @default("PENDING") @map("verification_status")
   expertise          String[]        @default(["Contracts", "Freelance Agreements"])
   completedReviews   Int             @default(0) @map("completed_reviews")
   rating             Float?          @default(5.0)

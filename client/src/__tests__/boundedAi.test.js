@@ -48,6 +48,12 @@ describe('Bounded AI client',()=>{
   const {default:Panel}=await vite.ssrLoadModule('./src/components/ai/ClauseRecommendations.jsx');
   const html=renderToStaticMarkup(createElement(Panel,{draftId:'owned',clauses:[],evaluation:{decisions:[]},onChoose(){assert.fail('Rendering must not select a clause');}}));assert.match(html,/Unsaved edits are not included/);assert.match(html,/Suggest optional clauses/);assert.match(html,/disabled=""/);
  });
+ it('production browser auth uses cookies and fails closed without bearer or mock login',async()=>{
+  const auth=await vite.ssrLoadModule('./src/api/auth.js');let options;
+  globalThis.fetch=async(_url,o)=>{options=o;return {ok:true,status:200,json:async()=>({user:{id:'owned'}})};};await auth.login({email:'synthetic@example.invalid',password:'Synthetic-password-123'});assert.equal(options.credentials,'include');assert.equal(options.headers.Authorization,undefined);
+  globalThis.fetch=async()=>({ok:false,status:503,json:async()=>({error:'Offline'})});await assert.rejects(auth.login({email:'synthetic@example.invalid',password:'Synthetic-password-123'}),{status:503});
+  const api=await vite.ssrLoadModule('./src/api/client.js');await assert.rejects(api.withMock(()=>Promise.reject(new Error('Offline')),()=>({success:true})),/Offline/);
+ });
  it('human review never fabricates success or history after server failure',async()=>{
   const api=await vite.ssrLoadModule('./src/api/client.js');
   for(const status of [401,403,404,409,503]){globalThis.fetch=async()=>({ok:false,status,json:async()=>({error:'Review unavailable'})});await assert.rejects(api.api.reviewRequests(),{status});await assert.rejects(api.api.createReviewRequest({draftId:'owned',versionNo:1,description:'Review this version'}),{status});await assert.rejects(api.api.updateReviewRequest('request',{status:'accepted'}),{status});}

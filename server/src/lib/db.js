@@ -1,3 +1,4 @@
+import {log} from '../observability/logger.js';
 import "dotenv/config";
 import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -29,6 +30,6 @@ export async function audit(tx, userId, action, entityType, entityId = null) {
       },
     });
   } catch (err) {
-    console.error("Audit log creation failed:", err.message);
+    log('error','audit_failed',{code:err.code||'audit_failed'});
   }
 }

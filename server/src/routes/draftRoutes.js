@@ -1,3 +1,5 @@
+import {count} from '../observability/metrics.js';
+import {log} from '../observability/logger.js';
 import { editableStatus,serializable } from '../services/draftStateService.js';
 import { Router } from "express";
 import { z } from "zod";
@@ -71,7 +73,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
         })
       );
     } catch (err) {
-      console.error("Fetch drafts error:", err);
+      log('error',"Fetch drafts error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Failed to fetch drafts." });
     }
   });
@@ -95,7 +97,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
 
       return res.json({ success: true, message: "Draft deleted successfully." });
     } catch (err) {
-      console.error("Delete draft error:", err);
+      log('error',"Delete draft error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Failed to delete draft." });
     }
   });
@@ -149,7 +151,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
         },
       });
     } catch (err) {
-      console.error("Create draft error:", err);
+      log('error',"Create draft error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Failed to create draft." });
     }
   });
@@ -219,7 +221,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
         })),
       });
     } catch (err) {
-      console.error("Get draft error:", err);
+      log('error',"Get draft error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Failed to fetch draft." });
     }
   });
@@ -262,7 +264,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
 
       return res.json({ status: "updated", clauses: parse.data.clauses });
     } catch (err) {
-      console.error("Save draft clauses error:", err);
+      log('error',"Save draft clauses error:",{code:err.code||'request_failed'});
       return res.status(err.status||500).json({ error: err.status?err.message:"Failed to update clause selections.",code:err.code });
     }
   });
@@ -281,7 +283,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
       const result = await validateDraft(draft.draftId, { db });
       return res.json(result);
     } catch (err) {
-      console.error("Validate draft error:", err);
+      log('error',"Validate draft error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Validation failed." });
     }
   });
@@ -300,7 +302,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
       const assembled = await assembleAgreement(draft.draftId, draft.languageCode, { db });
       return res.json(assembled.clauses);
     } catch (err) {
-      console.error("Assemble draft clauses error:", err);
+      log('error',"Assemble draft clauses error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Failed to assemble clauses." });
     }
   });
@@ -319,7 +321,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
       const result = await generateDocumentVersion(draft.draftId, req.user.id, { db });
       return res.status(201).json(result);
     } catch (err) {
-      console.error("Generate document error:", { code: err.code || "generation_failed" });
+      count('document.generation_failures');log('error',"Generate document error:", { code: err.code || "generation_failed" });
       return res.status(err.status || 500).json({ error: err.status === 422 ? err.message : "Failed to generate document version.", code: err.code || "generation_failed", ...(err.status === 422 ? { details: err.details } : {}) });
     }
   });
@@ -361,7 +363,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
         })
       );
     } catch (err) {
-      console.error("Fetch draft versions error:", err);
+      log('error',"Fetch draft versions error:",{code:err.code||'request_failed'});
       return res.status(500).json({ error: "Failed to fetch document versions." });
     }
   });
@@ -410,7 +412,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
       res.setHeader("Content-Type", lowerFormat === "docx" ? "application/msword; charset=utf-8" : "text/plain; charset=utf-8");
       return res.send(content);
     } catch (err) {
-      if (!err.status || err.status >= 500) console.error("Download error:", { code: err.code || "export_failed" });
+      count('document.export_failures');if (!err.status || err.status >= 500) log('error',"Download error:", { code: err.code || "export_failed" });
       return res.status(err.status || 500).json({
         error: err.status ? err.message : "Failed to export document.",
         code: err.code || "export_failed",

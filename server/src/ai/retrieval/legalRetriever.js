@@ -1,9 +1,11 @@
+import {count,duration} from '../../observability/metrics.js';
 import { retrievalTables } from './tables.js';
 import { z } from 'zod';
 import { prisma } from '../../lib/db.js';
 import { embed } from './embeddingService.js';
 const input=z.object({query:z.string().trim().min(1).max(2000),jurisdiction:z.string().min(1).max(10),language:z.string().min(1).max(20),clauseIds:z.array(z.number().int().positive()).max(100).default([]),documentType:z.number().int().positive(),templateId:z.number().int().positive().optional(),limit:z.number().int().min(1).max(20).default(8)}).strict();
-export async function retrieve(options,{db=prisma,embedding=embed,schema}={}) {
+async function retrieveInternal(options,{db=prisma,embedding=embed,schema}={}) {
+ if(process.env.NODE_ENV==='production'&&process.env.AI_RAG_ENABLED!=='true'||process.env.AI_RAG_ENABLED==='false')return [];
  const tables=retrievalTables(schema);
  const p=input.parse(options),model=process.env.OLLAMA_EMBEDDING_MODEL||null;
  // Scope before ranking; current approval is checked even for an old index.
@@ -23,3 +25,5 @@ export async function retrieve(options,{db=prisma,embedding=embed,schema}={}) {
 }
 export function sourceContext(sources){return sources.map(s=>`[SOURCE ${s.sourceId}]\n${JSON.stringify(s.citation)}\n${s.content}`).join('\n\n');}
 export function validateCitations(sourceIds,sources){return Array.isArray(sourceIds)&&sourceIds.length>0&&new Set(sourceIds).size===sourceIds.length&&sourceIds.every(id=>sources.some(s=>s.sourceId===id));}
+
+export async function retrieve(options,deps){const start=Date.now();try{const rows=await retrieveInternal(options,deps);count('retrieval.requests');if(!rows.length)count('retrieval.empty');return rows;}catch(e){count('retrieval.failures');throw e;}finally{duration('retrieval.duration',Date.now()-start);}}

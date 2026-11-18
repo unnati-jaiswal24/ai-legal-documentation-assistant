@@ -1,3 +1,4 @@
+import {duration} from '../observability/metrics.js';
 import { z } from 'zod';
 import { prisma } from '../lib/db.js';
 import { getDocumentVersionSnapshot } from './documentExportService.js';
@@ -68,7 +69,7 @@ export async function updateReview(id,body,user,{db=prisma}={}){
   await transitionDraft(tx,draft,b.status==='accepted'?'UNDER_REVIEW':b.status==='rejected'?'GENERATED':b.outcome);
   const r=await tx.reviewRequest.update({where:{requestId:id},data:{status:b.status,studentId:sp.studentId,...(b.status==='completed'?{outcome:b.outcome}:{} )},include:{documentVersion:{select:{versionNo:true}}}});
   if(b.status==='completed'){await tx.review.create({data:{requestId:id,studentId:sp.studentId,summary:b.summary}});await tx.studentProfile.update({where:{studentId:sp.studentId},data:{completedReviews:{increment:1}}});}
-  await audit(tx,user,`REVIEW_${b.status.toUpperCase()}`,id);return serialize(r);
+  await audit(tx,user,`REVIEW_${b.status.toUpperCase()}`,id);if(b.status==='completed')duration('review.turnaround',Date.now()-existing.requestedAt.getTime());return serialize(r);
  });
 }
 export async function annotateReview(id,body,user,{db=prisma}={}){

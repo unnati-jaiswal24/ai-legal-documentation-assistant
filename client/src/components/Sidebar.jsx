@@ -34,6 +34,16 @@ const navigation = [
 export default function Sidebar() {
   const { logout, user } = useAuth();
   const { pathname } = useLocation();
+  const items=import.meta.env.PROD?[
+    {to:'/workspace',label:'Workspace',icon:LayoutDashboard},
+    {to:'/drafts',label:'My Documents',icon:Files},
+    {to:'/documents/new',label:'Create Document',icon:FilePlus2},
+    {to:'/reviews',label:'Human Reviews',icon:ShieldCheck},
+    {to:'/profile',label:'Profile',icon:UserRound},
+    {to:'/settings',label:'Settings',icon:Settings},
+    ...(user?.roles?.includes('ADMIN')?[{to:'/admin/templates',label:'Template Studio',icon:FileStack}]:[]),
+    ...(user?.roles?.includes('EXPERT')?[{to:'/legal-review/studio',label:'Content Approvals',icon:Scale}]:[]),
+  ]:navigation;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
 

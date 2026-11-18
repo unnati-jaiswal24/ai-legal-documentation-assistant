@@ -812,3 +812,5 @@ Step 10: [saved-version advisory AI pre-review report](docs/phase-10-report.md).
 Step 11: [version-bound human review and lifecycle](docs/phase-11-report.md).
 
 Step 12: [synthetic AI evaluation and model comparison](docs/phase-12-report.md).
+
+Step 13: [production security preparation](docs/phase-13-report.md) and [privacy decisions](docs/production-privacy.md).

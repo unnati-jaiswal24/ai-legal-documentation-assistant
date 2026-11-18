@@ -17,17 +17,24 @@ import { createReviewRouter } from "./routes/reviewRoutes.js";
 
 import { createStudioRouter, createLegalReviewRouter } from "./routes/studioRoutes.js";
 
-const app = express();
+import {validateProductionConfig} from './security/productionConfig.js';
+import {requestSecurity,allowedOrigins} from './security/requestSecurity.js';
+import {observeHttp} from './observability/http.js';
+import {log} from './observability/logger.js';
+import {metricsSnapshot} from './observability/metrics.js';
+import {requireAuth} from './middlewares/authMiddleware.js';
+import {requireRole} from './middlewares/roleMiddleware.js';
+validateProductionConfig();
+export const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy',Number(process.env.TRUST_PROXY_HOPS||0));
+app.use(observeHttp);
 
 // Security and CORS
 app.use(helmet({ crossOriginResourcePolicy: false }));
 
 const isProduction = process.env.NODE_ENV === "production";
-const allowedOrigins = new Set([
-  "http://localhost:5173",
-  "http://127.0.0.1:5173",
-  process.env.CLIENT_URL,
-].filter(Boolean));
+const origins = allowedOrigins();
 
 app.use(
   cors({
@@ -35,7 +42,7 @@ app.use(
       // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
       if (!origin) return callback(null, true);
 
-      if (allowedOrigins.has(origin)) {
+      if (origins.has(origin)) {
         return callback(null, true);
       }
 
@@ -61,7 +68,9 @@ const globalApiLimiter = rateLimit({
 app.use("/api", globalApiLimiter);
 
 app.use(cookieParser());
-app.use(express.json());
+app.use(express.json({limit:'128kb'}));
+app.use('/api',requestSecurity());
+app.get('/api/metrics',requireAuth,requireRole('ADMIN'),(_req,res)=>res.json(metricsSnapshot()));
 
 // API Routers
 app.use("/api/admin", createStudioRouter());
@@ -75,30 +84,9 @@ app.use("/api/drafts", createDraftRouter()); // /api/drafts, /api/drafts/:id, et
 app.use("/api", createConsultationRouter()); // /api/experts, /api/consultations
 app.use("/api", createReviewRouter()); // /api/students, /api/review-requests, /api/notifications
 
-// Health check endpoint
-app.get("/health", async (_req, res) => {
-  try {
-    const [templatesCount, clausesCount, usersCount] = await Promise.all([
-      prisma.template.count(),
-      prisma.clause.count(),
-      prisma.user.count(),
-    ]);
-    res.json({
-      ok: true,
-      database: "connected",
-      templates: templatesCount,
-      clauses: clausesCount,
-      users: usersCount,
-      schema: "4NF v2",
-    });
-  } catch (err) {
-    res.status(500).json({
-      ok: false,
-      database: "disconnected",
-      error: err.message,
-    });
-  }
-});
+// Health checks expose availability, never private record counts or database errors.
+app.get('/health',(_req,res)=>res.json({ok:true}));
+app.get('/ready',async(_req,res)=>{try{await prisma.$queryRaw`SELECT 1`;return res.json({ok:true,database:'connected'});}catch{return res.status(503).json({ok:false});}});
 
 // Static Client Build Serving (for Production & Containerized Deployments)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -115,7 +103,7 @@ if (fs.existsSync(clientDistPath)) {
 
 // Centralized JSON Error Handler
 app.use((err, _req, res, _next) => {
-  console.error("Unhandled API error:", err);
+  log('error','request_failed',{requestId:_req.requestId,code:err.code||'internal_error'});
   const status = typeof err.status === "number" && err.status >= 400 && err.status < 600 ? err.status : 500;
   const message = process.env.NODE_ENV === "production" && status === 500
     ? "Internal server error"
@@ -124,6 +112,8 @@ app.use((err, _req, res, _next) => {
 });
 
 const PORT = process.env.PORT || 4000;
-app.listen(PORT, () => {
-  console.log(`⚖️  SaralDocs 4NF API running on http://localhost:${PORT}`);
+const server=app.listen(PORT, () => {
+  log('info','server_started',{port:Number(PORT)});
 });
+
+for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{server.close(async()=>{await prisma.$disconnect();process.exit(0);});setTimeout(()=>process.exit(1),10000).unref();});

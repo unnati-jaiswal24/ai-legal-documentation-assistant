@@ -23,6 +23,7 @@ export function modelConfig(env = process.env) {
     baseUrl: baseUrl.replace(/\/$/, ''), chatModel: env.OLLAMA_CHAT_MODEL || env.OLLAMA_MODEL || 'llama3.2:3b',
     embeddingModel: env.OLLAMA_EMBEDDING_MODEL || null,
     geminiModel: env.GEMINI_MODEL || 'gemini-2.5-flash', geminiReportModel: env.GEMINI_REPORT_MODEL || env.GEMINI_MODEL || 'gemini-2.5-flash',
+    maxConcurrent:bounded(env,'AI_MAX_CONCURRENT_REQUESTS',1,1,8),queueLimit:bounded(env,'AI_QUEUE_LIMIT',8,0,100),
     timeoutMs: bounded(env,'AI_REQUEST_TIMEOUT_MS',30000,100,120000),
     maxInputChars: bounded(env,'AI_MAX_INPUT_CHARS',12000,100,100000),
     maxHistoryMessages: bounded(env,'AI_MAX_HISTORY_MESSAGES',8,0,30),
@@ -32,3 +33,5 @@ export function modelConfig(env = process.env) {
   };
 }
 export const featureEnabled = (name, legacy) => process.env[name] === 'true' || (process.env[name] === undefined && process.env[legacy] === 'true');
+
+export function featureAllowed(feature,env=process.env){const flags={intake:'AI_INTAKE_ENABLED','clause-explanation':'AI_CLAUSE_EXPLANATION_ENABLED','clause-recommendation':'AI_CLAUSE_RECOMMENDATION_ENABLED','pre-review':'AI_PRE_REVIEW_ENABLED'};const flag=flags[feature];return !flag||env[flag]==='true'||env.NODE_ENV!=='production'&&env[flag]!=='false';}

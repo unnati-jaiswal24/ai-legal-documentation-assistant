@@ -1,3 +1,4 @@
+import {log} from '../observability/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/db.js';
@@ -11,7 +12,7 @@ const endpoint = (fn) => async (req,res) => {
   try { const result=await fn(req,res); if (!res.headersSent) res.json(result); }
   catch(e) {
     const status=e.status || (['P2002','P2003','P2025'].includes(e.code) ? 409 : 500);
-    if(status===500) console.error('Studio request failed',{code:e.code || 'studio_error'});
+    if(status===500) log('error','Studio request failed',{code:e.code || 'studio_error'});
     res.status(status).json({error:e.status ? e.message : status===409 ? 'A referenced record is missing or a unique value is already in use.' : 'Studio request failed.',code:e.code || 'studio_error',...(e.details ? {details:e.details}: {})});
   }
 };
