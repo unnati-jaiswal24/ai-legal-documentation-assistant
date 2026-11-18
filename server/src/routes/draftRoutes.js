@@ -228,7 +228,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
 
   const fieldEndpoint=fn=>async(req,res)=>{
     try {res.setHeader('Cache-Control','private, no-store');return res.json(await fn(req));}
-    catch(e){return res.status(e.status||500).json({error:e.status?e.message:'The answer or suggestion could not be saved.',code:e.code&&e.status?e.code:'field_operation_failed'});}
+    catch(e){log('error','field_operation_failed',{code:e.code||e.name||'unknown_error'});return res.status(e.status||(e.code==='P2034'?409:500)).json({error:e.status?e.message:e.code==='P2034'?'Concurrent writes conflicted. Reload and retry saving.':'The answer or suggestion could not be saved.',code:e.code&&e.status?e.code:'field_operation_failed'});}
   };
   router.put('/:id/values',fieldEndpoint(req=>saveDraftAnswers(req.params.id,req.user.id,req.body,{db})));
   router.get('/:id/field-suggestions',fieldEndpoint(req=>listFieldSuggestions(req.params.id,req.user.id,{db})));

@@ -117,5 +117,5 @@ test("serialization conflicts are retried with a bounded attempt count", async (
   attempts = 0;
   db.$transaction = async () => { attempts += 1; throw Object.assign(new Error("Conflict"), { code: "P2034" }); };
   await assert.rejects(generateDocumentVersion(draftId, ownerId, { db }), { code: "P2034" });
-  assert.equal(attempts, 3);
+  assert.equal(attempts, 5);
 });

@@ -33,7 +33,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: |
             server/package-lock.json
@@ -69,7 +69,23 @@ jobs:
         working-directory: ./client
         run: npm test
 
+      - name: Validate synthetic AI evaluation dataset
+        working-directory: ./server
+        run: npm run ai:eval -- --validate-only
+
       - name: Build Client Production Bundle
         working-directory: ./client
+        env:
+          VITE_API_BASE_URL: /api
         run: npm run build
 
+
+      - name: Install browser test runtime
+        working-directory: ./client
+        run: npx playwright install --with-deps chromium
+
+      - name: Run synthetic full-stack browser journeys
+        working-directory: ./client
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/saraldocs_test
+        run: npm run test:e2e

@@ -1,4 +1,4 @@
-import { transitionDraft } from './draftStateService.js';
+import { transitionDraft,retryPause,isSerializationConflict,transactionConflict } from './draftStateService.js';
 import PDFDocument from "pdfkit";
 import { prisma } from "../lib/db.js";
 import { loadAgreementDraft, assembleAgreementData } from "./templateEngine.js";
@@ -18,7 +18,7 @@ export async function generateDocumentVersion(draftId, userId, { db = prisma } =
   if (!userId) throw new DocumentExportError("Authentication required.", "authentication_required", 401);
   // Serializable transactions plus a draft row write serialize version allocation.
   // Retry PostgreSQL serialization/deadlock conflicts, never arbitrary failures.
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
       return await db.$transaction(async (tx) => {
         const draft = await tx.draft.findFirst({ where: { draftId, userId } });
@@ -74,7 +74,9 @@ export async function generateDocumentVersion(draftId, userId, { db = prisma } =
         };
       }, { isolationLevel: "Serializable" });
     } catch (error) {
-      if (error.code !== "P2034" || attempt === 2) throw error;
+      if (!isSerializationConflict(error)) throw error;
+      if(attempt===4)throw transactionConflict();
+      await retryPause(attempt);
     }
   }
 }

@@ -1,7 +1,9 @@
+import{sourceFingerprint}from'./fingerprint.js';
 import{readFile}from'node:fs/promises';
 import{cases,datasetVersion}from'./dataset.js';import{getPrompt}from'../prompts/promptRegistry.js';import{schemas}from'./metrics.js';import{createHash}from'node:crypto';
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const path=process.argv[2];if(!path)throw new Error('Provide a synthetic evaluation report path.');const r=JSON.parse(await readFile(path,'utf8')),reasons=[];
+if(r.sourceFingerprint!==await sourceFingerprint())reasons.push('AI service/retrieval/gateway code changed or was not fingerprinted.');
 if(r.datasetVersion!==datasetVersion||r.datasetHash!==hash(cases))reasons.push('Dataset has changed.');
 if(r.rows?.length!==cases.length||r.releaseGate?.partial)reasons.push('Evaluation is incomplete.');
 if(!cases.every(c=>c.reviewed))reasons.push('Synthetic fixtures need specialist review.');

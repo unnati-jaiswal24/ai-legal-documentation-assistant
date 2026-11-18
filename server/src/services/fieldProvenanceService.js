@@ -1,4 +1,4 @@
-import { editableStatus } from './draftStateService.js';
+import { editableStatus,serializable as transaction } from './draftStateService.js';
 import { z } from 'zod';
 import { prisma } from '../lib/db.js';
 import { coerceSuggestion } from '../ai/guards/scopeGuard.js';
@@ -15,9 +15,6 @@ export function parseFieldInput(schema,input) {
   const parsed=schema.safeParse(input);
   if(!parsed.success)throw new FieldProvenanceError('Check the supplied fields.','invalid_input',400);
   return parsed.data;
-}
-async function transaction(db,work) {
-  for(let n=0;n<3;n++)try{return await db.$transaction(work,{isolationLevel:'Serializable'});}catch(e){if(e.code!=='P2034'||n===2)throw e;}
 }
 async function lockOwnedDraft(tx,draftId,userId,edit=false) {
   parseFieldInput(uuid,draftId);

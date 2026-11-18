@@ -9,7 +9,7 @@ export function createReviewRouter({db=prisma,authenticate=requireAuth}={}) {
   const router = Router();
 
   // Public/Authenticated: GET /api/students - List verified law students
-  router.get("/students", async (_req, res) => {
+  router.get("/students", authenticate, productionReviewGate(), async (_req, res) => {
     try {
       const profiles = await db.studentProfile.findMany({
         where: { verificationStatus: "VERIFIED" },
@@ -18,7 +18,6 @@ export function createReviewRouter({db=prisma,authenticate=requireAuth}={}) {
             select: {
               userId: true,
               fullName: true,
-              email: true,
             },
           },
         },
@@ -30,7 +29,6 @@ export function createReviewRouter({db=prisma,authenticate=requireAuth}={}) {
           id: sp.studentId,
           userId: sp.userId,
           name: sp.user.fullName,
-          email: sp.user.email,
           university: sp.university,
           degree: sp.degree,
           academicYear: sp.academicYear,

@@ -38,3 +38,10 @@ throughput comparisons. Re-run on the actual private inference host before relea
 including embedding relevance, memory peaks, concurrent load and timeout behavior.
 The existing configuration default is unchanged. Local benchmark outputs are
 engineering evidence only and cannot satisfy the pending specialist review gate.
+
+The runner also fingerprints AI service/gateway/retrieval code. A source change
+invalidates older reports, even when prompt/schema version strings did not change.
+The initial benchmark artifacts predate that fingerprint and intentionally fail the
+new freshness gate. To retain structured synthetic outputs for manual grading, pass
+--save-synthetic-outputs explicitly. This applies only to the hardcoded synthetic
+dataset, never customer documents; hidden reasoning is not stored.

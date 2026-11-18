@@ -41,8 +41,6 @@ export default function Sidebar() {
     {to:'/reviews',label:'Human Reviews',icon:ShieldCheck},
     {to:'/profile',label:'Profile',icon:UserRound},
     {to:'/settings',label:'Settings',icon:Settings},
-    ...(user?.roles?.includes('ADMIN')?[{to:'/admin/templates',label:'Template Studio',icon:FileStack}]:[]),
-    ...(user?.roles?.includes('EXPERT')?[{to:'/legal-review/studio',label:'Content Approvals',icon:Scale}]:[]),
   ]:navigation;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
@@ -88,7 +86,7 @@ export default function Sidebar() {
 
         <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.15em] text-[#949b91] dark:text-[#879287]">Workspace</p>
         <nav aria-label="Dashboard navigation" className="flex flex-col gap-1">
-          {[...navigation, ...(user?.roles?.includes('ADMIN') ? [{to:'/admin/templates',label:'Template Studio',icon:FileStack}] : []), ...(user?.roles?.includes('EXPERT') ? [{to:'/legal-review/studio',label:'Legal Review Studio',icon:Scale}] : [])].map(({ to, label, icon: Icon, end }) => (
+          {[...items, ...(user?.roles?.includes('ADMIN') ? [{to:'/admin/templates',label:'Template Studio',icon:FileStack}] : []), ...(user?.roles?.includes('EXPERT') ? [{to:'/legal-review/studio',label:'Legal Review Studio',icon:Scale}] : [])].map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
