@@ -52,3 +52,10 @@ The student directory now requires authentication and the production review poli
 gate, and omits email addresses. Review selection needs only the profile identity,
 name and academic information. This closes unnecessary directory exposure while
 preserving the authenticated request form.
+
+Final cleanup verification caught process-group shutdown interrupting the fixture's
+own teardown. An independent Playwright global teardown now drops only the validated
+UUID schema recorded in a private ignored manifest. The controller also handles an
+already-exited API child without waiting indefinitely. Earlier synthetic schemas from
+this delivery were removed; a fresh journey passed and zero remaining E2E schemas
+and restore databases were verified. No public working data was removed.

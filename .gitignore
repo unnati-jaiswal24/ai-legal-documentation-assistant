@@ -7,3 +7,5 @@ dist/
 playwright-report/
 test-results/
 !.env.production.example
+
+.e2e-fixture.json
