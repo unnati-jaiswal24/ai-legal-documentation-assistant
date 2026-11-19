@@ -557,3 +557,35 @@ test('client Reviews combines current requests and history with persistent filte
  await page.getByRole('button',{name:'All reviews',exact:true}).click();
  await expect(page.getByText(/Active synthetic agreement/)).toBeVisible();await expect(page.getByText(/Past synthetic agreement/)).toBeVisible();
 });
+
+test('consultation chat supports conversation search, message bubbles, draft retention and mobile navigation',async({page})=>{
+ page.setDefaultTimeout(10000);await login(page);const response=await api(page,'GET','/me'),user=response.user||response;
+ const rows=[{id:901,draftId:'chat-draft-1',draftTitle:'Website agreement',status:'assigned',canReply:true,expert:{name:'Meera Expert'},createdAt:'2026-11-19T10:00:00Z',messages:[{id:501,senderId:user.id,senderName:user.fullName,text:'Please check the project scope.',sentAt:'2026-11-19T10:00:00Z'},{id:502,senderId:'expert-1',senderName:'Meera Expert',text:'Please confirm the deliverables.',sentAt:'2026-11-19T10:01:00Z'}]},{id:902,draftId:'chat-draft-2',draftTitle:'Design agreement',status:'assigned',canReply:false,expert:{name:'Nikhil Expert'},createdAt:'2026-11-18T10:00:00Z',messages:[{id:601,senderId:user.id,senderName:user.fullName,text:'Can you explain the notice period?',sentAt:'2026-11-18T10:00:00Z'}]}];
+ await page.route('**/api/consultations',route=>route.fulfill({contentType:'application/json',body:JSON.stringify(rows)}));
+ let fail=true;
+ await page.route('**/api/consultations/901/messages',async route=>{if(fail)return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Synthetic send failure. Your message is kept.'})});const message={id:503,senderId:user.id,senderName:user.fullName,text:route.request().postDataJSON().messageText,sentAt:'2026-11-19T10:02:00Z'};rows[0].messages.push(message);return route.fulfill({status:201,contentType:'application/json',body:JSON.stringify(message)});});
+ await page.goto('/consultations');
+ const log=page.getByRole('log',{name:'Conversation messages',exact:true});
+ await expect(log.getByText('Please check the project scope.',{exact:true})).toBeVisible();await expect(log.getByText('Please confirm the deliverables.',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Send reply',exact:true})).toBeDisabled();
+ await page.getByLabel('Your reply',{exact:true}).fill('Unsent scope question');
+ await page.getByRole('button',{name:/Open conversation with Nikhil Expert/}).click();
+ await expect(page.getByText('Replies are unavailable for this account.',{exact:false})).toBeVisible();await expect(page.getByLabel('Your reply',{exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Refresh conversations',exact:true}).click();await expect(page.getByRole('heading',{name:'Nikhil Expert',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Open conversation with Meera Expert/}).click();await expect(page.getByLabel('Your reply',{exact:true})).toHaveValue('Unsent scope question');
+ await page.getByRole('button',{name:'Send reply',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Synthetic send failure');await expect(page.getByLabel('Your reply',{exact:true})).toHaveValue('Unsent scope question');
+ fail=false;await page.getByLabel('Your reply',{exact:true}).press('Enter');
+ await expect(log.getByText('Unsent scope question',{exact:true})).toHaveCount(1);await expect(page.getByLabel('Your reply',{exact:true})).toHaveValue('');
+ await page.getByLabel('Search conversations',{exact:true}).fill('No such conversation');await expect(page.getByText('No matching conversations.',{exact:true})).toBeVisible();
+ await page.getByLabel('Search conversations',{exact:true}).fill('');
+ await page.screenshot({path:'/tmp/saraldocs-consultation-chat-desktop.png',fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole('button',{name:'Back to conversations',exact:true}).click();
+ await expect(page.getByLabel('Search conversations',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Open conversation with Meera Expert/}).click();
+ await expect(page.getByLabel('Search conversations',{exact:true})).not.toBeVisible();await expect(page.getByLabel('Your reply',{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:'/tmp/saraldocs-consultation-chat-mobile.png',fullPage:true});
+ await api(page,'PUT','/settings',{theme:'dark'});await page.reload();await page.getByRole('button',{name:/Open conversation with Meera Expert/}).click();
+ await expect(page.locator('html')).toHaveClass(/dark/);await page.screenshot({path:'/tmp/saraldocs-consultation-chat-mobile-dark.png',fullPage:true});
+});
