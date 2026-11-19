@@ -53,5 +53,18 @@ test('human review is version-bound, authorized, atomic and isolated from legal 
  assert.equal((await api('put',`/review-requests/${id}`,{status:'completed',summary:'A duplicate completion',outcome:'REVIEWED'},reviewer.userId)).status,409);assert.equal(await db.review.count(),1);assert.equal((await db.studentProfile.findUnique({where:{studentId:reviewer.studentProfile.studentId}})).completedReviews,1);
  assert.equal((await api('post',`/drafts/${d.draftId}/finalize`,{versionNo:1})).status,200);await assert.rejects(generateDocumentVersion(d.draftId,owner,{db}),{code:'invalid_draft_transition'});await assert.rejects(saveDraftAnswers(d.draftId,owner,{values:[]},{db}),{code:'draft_locked'});
  });
+ await t.test('saved working edits require a new version before review and preserve the original snapshot',async()=>{
+ const edited=await db.draft.create({data:{userId:owner,templateId:1}});
+ await saveDraftAnswers(edited.draftId,owner,{values:fields.filter(f=>Object.hasOwn(vals,f.fieldKey)).map(f=>({fieldId:f.fieldId,value:vals[f.fieldKey]}))},{db});
+ const first=await generateDocumentVersion(edited.draftId,owner,{db});
+ await saveDraftAnswers(edited.draftId,owner,{values:[{fieldId:fields.find(f=>f.fieldKey==='fee_amount').fieldId,value:'95000'}]},{db});
+ const blocked=await api('post','/review-requests',{draftId:edited.draftId,versionNo:1,description:'Review my latest edited agreement'});
+ assert.equal(blocked.status,409);assert.equal(blocked.body.code,'new_version_required');assert.match(blocked.body.error,/Generate an updated version/);
+ assert.equal(await db.reviewRequest.count({where:{draftId:edited.draftId}}),0);assert.equal((await db.documentVersion.findUnique({where:{versionId:first.id}})).contentHash,first.contentHash);
+ assert.equal((await db.draft.findUnique({where:{draftId:edited.draftId}})).status,'IN_PROGRESS');
+ const second=await generateDocumentVersion(edited.draftId,owner,{db});
+ const requested=await api('post','/review-requests',{draftId:edited.draftId,versionNo:2,description:'Review my latest edited agreement'});
+ assert.equal(requested.status,201,requested.text);assert.equal(requested.body.contentHash,second.contentHash);assert.equal(requested.body.versionNo,2);
+ });
  }finally{if(db)await db.$disconnect();await sql.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);await sql.end();}
 });

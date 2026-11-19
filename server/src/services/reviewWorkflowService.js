@@ -40,6 +40,7 @@ export async function createReviewRequest(body,user,{db=prisma}={}){
   const draft=await tx.draft.findFirst({where:{draftId,userId:user.id}});
   const latest=await tx.documentVersion.findFirst({where:{draftId},orderBy:{versionNo:'desc'}});
   if(latest.versionId!==v.versionId)fail('Request review of the latest saved version.');
+  if(draft.status==='IN_PROGRESS')fail('Your working draft has changes that are not in this saved version. Generate an updated version before requesting expert review.',409,'new_version_required');
   if(await tx.reviewRequest.findFirst({where:{draftId,status:{in:['pending','accepted']},documentVersionId:{not:null}}}))fail('A review is already active for this draft.');
   if(b.studentId){const sp=await tx.studentProfile.findUnique({where:{studentId:b.studentId},include:{user:{include:{expert:true,userRoles:{include:{role:true}}}}}});if(!sp||sp.userId===user.id||sp.user.deletedAt||sp.user.expert?.verificationStatus!=='VERIFIED'||!sp.user.expert?.isAvailable||!sp.user.userRoles.some(r=>r.role.roleName==='EXPERT'))fail('Choose a verified expert other than yourself.',400,'invalid_reviewer');}
   await transitionDraft(tx,draft,'REVIEW_PENDING');
