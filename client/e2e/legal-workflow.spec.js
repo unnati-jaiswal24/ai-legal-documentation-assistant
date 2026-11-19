@@ -496,3 +496,44 @@ test('sharing checklist gates each download and expert submission, resets on can
   await page.getByRole('button',{name:'Send question',exact:true}).click();await confirmSharing(page);
   await expect(page.getByText('Your question is recorded.',{exact:true})).toBeVisible();expect(questions).toBe(1);
 });
+
+test('dashboard and document workflows keep the same role sidebar, header and collapse state', async ({page,browser}) => {
+  page.setDefaultTimeout(10000);
+  async function menu(tab) {
+    const nav=tab.getByRole('navigation',{name:/dashboard navigation$/});await expect(nav).toBeVisible();
+    return nav.getByRole('link').evaluateAll(links=>links.map(link=>({label:link.getAttribute('aria-label'),href:link.getAttribute('href')})));
+  }
+  await login(page);const id=await preparedDraft(page);await api(page,'POST',`/drafts/${id}/generate`,{});
+  const original=await menu(page);
+  for(const path of [`/drafts/${id}/documents`,'/reviews',`/drafts/${id}/request-review?version=1`,'/consultations','/experts','/settings']) {
+    await page.goto(path);expect(await menu(page)).toEqual(original);
+    await expect(page.getByRole('button',{name:'Open profile menu',exact:true})).toBeVisible();
+    await expect(page.getByRole('complementary')).toHaveCount(1);
+  }
+  await page.goto('/dashboard/client/review-history');expect(await menu(page)).toEqual(original);
+  await expect(page.getByRole('navigation',{name:'Client dashboard navigation'}).getByRole('link',{name:'Review History',exact:true})).toHaveAttribute('aria-current','page');
+  await page.goto(`/drafts/${id}/documents`);
+  await expect(page.getByRole('navigation',{name:'Client dashboard navigation'}).getByRole('link',{name:'My Documents',exact:true})).toHaveAttribute('aria-current','page');
+  await page.getByRole('button',{name:'Collapse sidebar',exact:true}).click();
+  await page.getByRole('link',{name:'Review Requests',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Expand sidebar',exact:true})).toBeVisible();
+  await page.goto(`/reviews`);await expect(page.getByRole('button',{name:'Expand sidebar',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Expand sidebar',exact:true}).click();
+  await expect(page.getByRole('navigation',{name:'Client dashboard navigation'}).getByRole('link',{name:'Review Requests',exact:true})).toHaveAttribute('aria-current','page');
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Open dashboard navigation',exact:true}).click();
+  await expect(page.getByRole('navigation',{name:'Client dashboard navigation'})).toBeVisible();
+  await page.getByRole('link',{name:'My Documents',exact:true}).click();
+  await expect(page.getByRole('navigation',{name:'Client dashboard navigation'})).not.toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  const context=await browser.newContext();const expert=await context.newPage();
+  try {
+    await login(expert,'student@synthetic.invalid','Synthetic-password-123');const expertMenu=await menu(expert);
+    await expert.getByRole('link',{name:'Review Requests',exact:true}).click();
+    await expert.goto('/reviews');expect(await menu(expert)).toEqual(expertMenu);
+    await expert.getByRole('link',{name:'Legal Approvals',exact:true}).click();
+    await expect(expert).toHaveURL(/legal-review\/studio$/);expect(await menu(expert)).toEqual(expertMenu);
+    await expert.goto('/dashboard/expert');expect(await menu(expert)).toEqual(expertMenu);
+    await expert.screenshot({path:'/tmp/saraldocs-unified-sidebar-expert.png',fullPage:true});
+  } finally {await context.close();}
+});

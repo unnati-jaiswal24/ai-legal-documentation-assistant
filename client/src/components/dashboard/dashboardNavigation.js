@@ -19,6 +19,7 @@ export const dashboardNavigation = {
     { label: 'Find Experts', icon: GraduationCap, path: 'experts' },
     { label: 'Review Requests', icon: ClipboardCheck, path: 'review-requests' },
     { label: 'Review History', icon: Activity, path: 'review-history' },
+    { label: 'Consultations', icon: BriefcaseBusiness, path: 'consultations' },
     { label: 'Notifications', icon: Bell, path: 'notifications' },
     { label: 'My Profile', icon: UserRound, path: 'profile' },
     { label: 'Settings', icon: Settings, path: 'settings' },
@@ -61,4 +62,24 @@ export function dashboardPath(role, section = '') {
   if (section.startsWith('/')) return section;
   const base = `/dashboard/${role}`;
   return section ? `${base}/${section}` : base;
+}
+
+// Translate document/review URLs into the same sections used on the dashboards.
+export function activeDashboardSection(role, pathname, search = '') {
+  const base = dashboardPath(role);
+  if (pathname === base || pathname === '/workspace' || pathname === '/dashboard') return '';
+  if (pathname.startsWith(`${base}/`)) return pathname.slice(base.length + 1).split('/')[0];
+  if (pathname.startsWith('/legal-review/studio')) return '/legal-review/studio';
+  if (pathname.startsWith('/admin/')) return '/admin/templates';
+  const reviewView = new URLSearchParams(search).get('view');
+  if (pathname === '/reviews' && dashboardNavigation[role].some(item => item.path === reviewView)) return reviewView;
+  if (pathname === '/reviews' || pathname.startsWith('/reviews/') || /\/request-review$/.test(pathname)) return role === 'admin' ? 'reviews' : 'review-requests';
+  if (pathname === '/consultations' || /\/consult$/.test(pathname)) return 'consultations';
+  if (pathname === '/experts') return 'experts';
+  if (['/documents/new', '/drafts/new', '/templates'].includes(pathname)) return 'create-document';
+  if (pathname === '/assistant') return 'ai-review';
+  if (/^\/(drafts|documents)(\/|$)/.test(pathname)) return 'documents';
+  if (pathname === '/profile') return 'profile';
+  if (pathname === '/settings') return 'settings';
+  return null;
 }

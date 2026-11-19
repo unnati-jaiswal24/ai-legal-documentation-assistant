@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dashboardNavigation, dashboardPath } from '../components/dashboard/dashboardNavigation.js';
+import { dashboardNavigation, dashboardPath, activeDashboardSection } from '../components/dashboard/dashboardNavigation.js';
 import { documents } from '../data/mockDocuments.js';
 import { reviewRequests } from '../data/mockReviews.js';
 import { clientProfiles, commonUsers, studentProfiles } from '../data/mockUsers.js';
@@ -15,6 +15,16 @@ test('role dashboards expose exactly the three requested roles and working secti
   for (const role of Object.keys(dashboardNavigation)) {
     assert.equal(dashboardNavigation[role][0].label, 'Dashboard');
   }
+});
+
+test('dashboard navigation resolves document, review and studio pages to the same role menu', () => {
+  for (const [path, section] of [['/reviews','review-requests'],['/reviews/saved-request','review-requests'],['/drafts/owned/request-review','review-requests'],['/drafts/owned/documents','documents'],['/documents/owned/preview','documents'],['/documents/new','create-document'],['/experts','experts'],['/consultations','consultations'],['/profile','profile'],['/settings','settings'],['/workspace',''],['/dashboard/client/review-history','review-history']]) assert.equal(activeDashboardSection('client',path),section,path);
+  assert.equal(activeDashboardSection('client','/reviews','?view=review-history'),'review-history');
+  assert.equal(activeDashboardSection('expert','/reviews/saved-request'),'review-requests');
+  assert.equal(activeDashboardSection('admin','/reviews/saved-request'),'reviews');
+  assert.equal(activeDashboardSection('admin','/admin/clauses/1'),'/admin/templates');
+  assert.equal(activeDashboardSection('expert','/legal-review/studio/templates/1'),'/legal-review/studio');
+  assert.equal(activeDashboardSection('client','/unknown'),null);
 });
 
 test('mock document and review resources reference existing normalized entities', () => {

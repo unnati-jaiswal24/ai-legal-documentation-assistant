@@ -1,4 +1,5 @@
 import TemplateRuleEditor from '../../components/TemplateRuleEditor';
+import DashboardShell from '../../components/dashboard/DashboardShell';
 import { useCallback, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
@@ -16,11 +17,11 @@ export function StudioLayout() {
  const {pathname}=useLocation(); const {user,loading}=useAuth(); const roles=rolesOf(user); const admin=roles.includes('ADMIN'), expert=roles.includes('EXPERT');
  if(loading) return <LoadingState label="Restoring your session…"/>;
  if((pathname.startsWith('/admin')&&!admin)||(pathname.startsWith('/legal-review/studio')&&!expert)) return <ErrorState message="Sign in with an administrator or legal expert account to access this workspace."/>;
- return <div className="min-h-screen bg-[#f7f7f3] px-4 py-6 text-[#29332a] dark:bg-[#121813] dark:text-[#e8ece6] sm:px-8"><div className="mx-auto max-w-7xl">
+ return <DashboardShell role={pathname.startsWith('/admin') ? 'admin' : 'expert'}><div className="mx-auto max-w-7xl">
   <header className="mb-8 flex flex-wrap items-center justify-between gap-4"><Link to="/" className="text-xl font-semibold">SaralDocs <span className="ml-2 text-sm font-normal">Template Studio</span></Link><Link to="/dashboard" className="app-link text-sm">Back to dashboard</Link></header>
   <nav aria-label="Studio navigation" className="mb-8 flex flex-wrap gap-3">{admin && [['document-types','Document types'],['templates','Templates'],['clauses','Clause library']].map(([path,label])=><NavLink key={path} to={`/admin/${path}`} className={({isActive})=>`rounded-full px-4 py-2 text-sm ${isActive?'bg-[#31583b] text-white':'border border-[#dfe2d9]'}`}>{label}</NavLink>)}{expert&&<NavLink to="/legal-review/studio" className="rounded-full border border-[#dfe2d9] px-4 py-2 text-sm">Legal review queue</NavLink>}</nav>
   <Outlet context={{admin,expert}}/>
- </div></div>;
+ </div></DashboardShell>;
 }
 function Control({label,children}) {return <label className="grid gap-1.5 text-xs font-medium"><span>{label}</span>{children}</label>;}
 function Text({label,value,onChange,...props}) {return <Control label={label}><input className={inputClass} value={value??''} onChange={e=>onChange(e.target.value)} {...props}/></Control>;}

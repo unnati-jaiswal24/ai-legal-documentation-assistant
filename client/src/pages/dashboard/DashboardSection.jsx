@@ -379,7 +379,7 @@ export default function DashboardSection() {
 
   if (['review-requests','review-history','active-reviews','completed-reviews'].includes(section)) return <ReviewHistory statuses={section === 'active-reviews' ? ['accepted'] : section === 'completed-reviews' ? ['completed'] : section === 'review-history' ? ['completed', 'rejected', 'cancelled'] : null}/>;
   if (section === 'experts' && role === 'client') return <Experts />;
-  if (role === 'expert' && section === 'consultations') return <Consultations />;
+  if (['client','expert'].includes(role) && section === 'consultations') return <Consultations />;
   if (section === 'law-students' || section === 'students') return <Navigate replace to={`/dashboard/${role}/experts`} />;
   if (role === 'admin' && section === 'analytics') return <AdminDashboard />;
   if (section === 'settings') return <Settings profilePath={`/dashboard/${role}/profile`} />;
