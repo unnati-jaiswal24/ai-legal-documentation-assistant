@@ -33,7 +33,7 @@ export default function Navbar({ darkMode, toggleDarkMode }) {
     }
   };
 
-  const dashboardPath = user?.role === 'ADMIN' ? '/dashboard/admin' : user?.role === 'LAW_STUDENT' ? '/dashboard/student' : '/dashboard/client';
+  const dashboardPath = user?.role === 'ADMIN' ? '/dashboard/admin' : user?.role === 'EXPERT' ? '/dashboard/expert' : '/dashboard/client';
   const ctaDestination = user ? dashboardPath : '/#auth';
 
   return (

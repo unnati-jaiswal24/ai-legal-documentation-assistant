@@ -5,18 +5,18 @@ import { getDocumentVersionSnapshot } from './documentExportService.js';
 import { serializable, transitionDraft } from './draftStateService.js';
 const fail=(message,status=409,code='review_conflict')=>{throw Object.assign(new Error(message),{status,code});};
 const uuid=z.string().uuid();
-const createSchema=z.object({draftId:uuid.optional(),documentId:uuid.optional(),versionNo:z.number().int().positive(),studentId:uuid.nullable().optional(),description:z.string().trim().min(5).max(3000),requestedCompletionAt:z.string().datetime().nullable().optional(),documentTitle:z.string().max(200).nullable().optional()}).strict();
+const createSchema=z.object({draftId:uuid.optional(),documentId:uuid.optional(),versionNo:z.number().int().positive(),studentId:uuid.nullable().optional(),reviewerId:uuid.nullable().optional(),description:z.string().trim().min(5).max(3000),requestedCompletionAt:z.string().datetime().nullable().optional(),documentTitle:z.string().max(200).nullable().optional()}).strict();
 const actionSchema=z.object({status:z.enum(['accepted','rejected','completed']),summary:z.string().trim().min(5).max(10000).optional(),outcome:z.enum(['REVIEWED','CHANGES_REQUESTED']).optional()}).strict();
 const annotationSchema=z.object({clauseId:z.number().int().positive(),annotationType:z.enum(['COMMENT','ISSUE','SUGGESTED_CHANGE','QUESTION']),comment:z.string().trim().min(1).max(5000),suggestedText:z.string().trim().min(1).max(10000).optional()}).strict();
 const feedbackSchema=z.object({aiRunId:uuid,findingId:z.string().min(1).max(80),decision:z.enum(['ACCEPTED','REJECTED','PARTIALLY_CORRECT','EDITED']),correctedData:z.string().trim().min(1).max(5000).optional()}).strict();
 function parse(schema,body){const r=schema.safeParse(body);if(!r.success)fail(r.error.issues[0]?.message||'Invalid input.',400,'invalid_input');return r.data;}
 async function student(tx,user){
- if(!user.roles?.includes('LAW_STUDENT'))return null;
- const profile=await tx.studentProfile.findUnique({where:{userId:user.id}});
- return profile?.verificationStatus==='VERIFIED'?profile:null;
+ if(!user.roles?.includes('EXPERT'))return null;
+ const profile=await tx.studentProfile.findUnique({where:{userId:user.id},include:{user:{select:{deletedAt:true,expert:true}}}});
+ return profile?.user.deletedAt===null&&profile.user.expert?.verificationStatus==='VERIFIED'?profile:null;
 }
 async function audit(tx,user,action,id){await tx.auditLog.create({data:{userId:user.id,action,entityType:'ReviewRequest',entityId:id}});}
-function serialize(r){return {id:r.requestId,clientId:r.clientId,studentId:r.studentId,documentId:r.draftId,documentTitle:r.documentTitle,clientName:r.client?.fullName,studentName:r.student?.user?.fullName,status:r.status,description:r.description,documentVersionId:r.documentVersionId,versionNo:r.documentVersion?.versionNo??null,contentHash:r.contentHash,outcome:r.outcome,requestedAt:r.requestedAt,requestedCompletionAt:r.requestedCompletionAt,review:r.review||null};}
+function serialize(r){return {id:r.requestId,clientId:r.clientId,studentId:r.studentId,reviewerId:r.studentId,documentId:r.draftId,documentTitle:r.documentTitle,clientName:r.client?.fullName,studentName:r.student?.user?.fullName,expertName:r.student?.user?.fullName,status:r.status,description:r.description,documentVersionId:r.documentVersionId,versionNo:r.documentVersion?.versionNo??null,contentHash:r.contentHash,outcome:r.outcome,requestedAt:r.requestedAt,requestedCompletionAt:r.requestedCompletionAt,review:r.review||null};}
 async function ownedReview(tx,id,user,{write=false}={}){
  const r=await tx.reviewRequest.findUnique({where:{requestId:id},include:{documentVersion:true,review:true}});
  if(!r)fail('Review request not found.',404,'review_not_found');
@@ -34,14 +34,14 @@ export async function listReviewRequests(user,{db=prisma}={}){
  return rows.map(r=>sp&&r.studentId===null&&r.clientId!==user.id?{id:r.requestId,status:r.status,documentTitle:r.documentTitle,versionNo:r.documentVersion?.versionNo,requestedAt:r.requestedAt,available:true}:serialize(r));
 }
 export async function createReviewRequest(body,user,{db=prisma}={}){
- const b=parse(createSchema,body),draftId=b.draftId||b.documentId;if(!draftId||(b.draftId&&b.documentId&&b.draftId!==b.documentId))fail('Provide one owned draft.',400,'invalid_input');
+ const b=parse(createSchema,body);if(b.studentId&&b.reviewerId&&b.studentId!==b.reviewerId)fail('Choose one expert.',400,'invalid_input');b.studentId=b.reviewerId||b.studentId;const draftId=b.draftId||b.documentId;if(!draftId||(b.draftId&&b.documentId&&b.draftId!==b.documentId))fail('Provide one owned draft.',400,'invalid_input');
  return serializable(db,async tx=>{
   const v=await getDocumentVersionSnapshot(draftId,b.versionNo,user.id,{db:tx});
   const draft=await tx.draft.findFirst({where:{draftId,userId:user.id}});
   const latest=await tx.documentVersion.findFirst({where:{draftId},orderBy:{versionNo:'desc'}});
   if(latest.versionId!==v.versionId)fail('Request review of the latest saved version.');
   if(await tx.reviewRequest.findFirst({where:{draftId,status:{in:['pending','accepted']},documentVersionId:{not:null}}}))fail('A review is already active for this draft.');
-  if(b.studentId){const sp=await tx.studentProfile.findUnique({where:{studentId:b.studentId},include:{user:{include:{userRoles:{include:{role:true}}}}}});if(!sp||sp.userId===user.id||sp.verificationStatus!=='VERIFIED'||!sp.user.userRoles.some(r=>r.role.roleName==='LAW_STUDENT'))fail('Choose a verified law student other than yourself.',400,'invalid_reviewer');}
+  if(b.studentId){const sp=await tx.studentProfile.findUnique({where:{studentId:b.studentId},include:{user:{include:{expert:true,userRoles:{include:{role:true}}}}}});if(!sp||sp.userId===user.id||sp.user.deletedAt||sp.user.expert?.verificationStatus!=='VERIFIED'||!sp.user.expert?.isAvailable||!sp.user.userRoles.some(r=>r.role.roleName==='EXPERT'))fail('Choose a verified expert other than yourself.',400,'invalid_reviewer');}
   await transitionDraft(tx,draft,'REVIEW_PENDING');
   const r=await tx.reviewRequest.create({data:{clientId:user.id,draftId,studentId:b.studentId||null,documentVersionId:v.versionId,contentHash:v.contentHash,documentTitle:v.contentJson.template.documentType,description:b.description,requestedCompletionAt:b.requestedCompletionAt?new Date(b.requestedCompletionAt):null},include:{documentVersion:{select:{versionNo:true}}}});
   await audit(tx,user,'REVIEW_REQUESTED',r.requestId);return serialize(r);

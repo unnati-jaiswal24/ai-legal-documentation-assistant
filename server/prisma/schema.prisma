@@ -76,7 +76,7 @@ model Specialization {
 model Expert {
   expertId             Int                    @id @default(autoincrement()) @map("expert_id")
   userId               String                 @unique @map("user_id") @db.Uuid
-  barCouncilId         String                 @unique @map("bar_council_id")
+  barCouncilId         String?                @unique @map("bar_council_id")
   verificationStatus   String                 @default("PENDING") @map("verification_status")
   isAvailable          Boolean                @default(true) @map("is_available")
   user                 User                   @relation(fields: [userId], references: [userId], onDelete: Cascade)
@@ -518,9 +518,9 @@ model AuditLog {
 model StudentProfile {
   studentId          String          @id @default(dbgenerated("gen_random_uuid()")) @map("student_id") @db.Uuid
   userId             String          @unique @map("user_id") @db.Uuid
-  university         String
-  degree             String
-  academicYear       Int             @map("academic_year")
+  university         String?
+  degree             String?
+  academicYear       Int?            @map("academic_year")
   verificationStatus String          @default("PENDING") @map("verification_status")
   expertise          String[]        @default(["Contracts", "Freelance Agreements"])
   completedReviews   Int             @default(0) @map("completed_reviews")

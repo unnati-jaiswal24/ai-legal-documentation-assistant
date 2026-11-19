@@ -233,27 +233,27 @@ export default function ClientDashboard() {
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[1.35fr_0.85fr]">
-        <SectionCard title="Review requests" description="Track the students reviewing your documents." action={<Link to="/dashboard/client/review-requests" className="text-[10px] font-semibold text-[#55775d] hover:underline dark:text-[#a9c5a9]">All requests</Link>}>
+        <SectionCard title="Review requests" description="Track the experts reviewing your documents." action={<Link to="/dashboard/client/review-requests" className="text-[10px] font-semibold text-[#55775d] hover:underline dark:text-[#a9c5a9]">All requests</Link>}>
           {requests.length ? <DataTable columns={reviewColumns} rows={requests.slice(0, 5)} searchPlaceholder="Search review requests" pageSize={5} filterOptions={[
             { value: 'pending', label: 'Pending' },
             { value: 'accepted', label: 'Accepted' },
             { value: 'completed', label: 'Completed' },
             { value: 'rejected', label: 'Rejected' },
-          ]} /> : <EmptyState title="No review requests" description="Request a student review when you want a second set of eyes." />}
+          ]} /> : <EmptyState title="No review requests" description="Request a expert review when you want a second set of eyes." />}
         </SectionCard>
         <SectionCard title="Quick actions" description="Pick up the next step that works for you.">
           <div className="grid gap-2 p-3 sm:grid-cols-2 xl:grid-cols-2">
             <ActionCard to="/documents/new" icon={FilePlus2} title="Create a document" description="Start from a reviewed template." />
             <ActionCard to="/templates" icon={FileStack} title="Browse templates" description="Explore vetted legal agreements." tone="blue" />
-            <ActionCard to="/dashboard/client/review-requests" icon={Sparkles} title="Request a review" description="Invite a verified law student." tone="amber" />
-            <ActionCard to="/dashboard/client/law-students" icon={GraduationCap} title="Find law students" description="Explore verified reviewer profiles." tone="blue" />
+            <ActionCard to="/dashboard/client/review-requests" icon={Sparkles} title="Request a review" description="Invite a verified expert." tone="amber" />
+            <ActionCard to="/dashboard/client/experts" icon={GraduationCap} title="Find experts" description="Explore verified reviewer profiles." tone="blue" />
           </div>
         </SectionCard>
       </div>
 
       <p className="mt-5 flex items-start gap-2 rounded-xl border border-[#e9e9e2] bg-[#fbfcfa] p-3 text-[9px] leading-4 text-[#899187] dark:border-[#303a31] dark:bg-[#1b231c]">
         <MessageSquareText size={13} className="mt-0.5 shrink-0 text-[#78977b]" />
-        Student feedback is educational information only. It is not professional legal advice or a substitute for review by a qualified advocate.
+        Expert feedback is advisory. It is not professional legal advice or a substitute for review by a qualified advocate.
       </p>
 
       {/* Docked AI Chatbox Panel */}

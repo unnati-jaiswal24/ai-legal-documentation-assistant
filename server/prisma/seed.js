@@ -138,6 +138,8 @@ async function main() {
     },
   });
 
+  await prisma.studentProfile.create({data:{userId:advocateUser.userId,verificationStatus:'VERIFIED',expertise:Object.keys(specMap),rating:null}});
+
   // 6. Acts & Act Sections
   const actContract = await prisma.act.create({
     data: {

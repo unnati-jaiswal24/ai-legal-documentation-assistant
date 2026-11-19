@@ -2,12 +2,12 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../lib/db.js";
 
 async function seedStudents() {
-  console.log("Seeding verified law students into PostgreSQL...");
+  console.log("Seeding verified experts into PostgreSQL...");
 
-  // 1. Ensure LAW_STUDENT role exists
-  let studentRole = await prisma.role.findUnique({ where: { roleName: "LAW_STUDENT" } });
+  // Legacy script name; all created accounts now use EXPERT.
+  let studentRole = await prisma.role.findUnique({ where: { roleName: "EXPERT" } });
   if (!studentRole) {
-    studentRole = await prisma.role.create({ data: { roleName: "LAW_STUDENT" } });
+    studentRole = await prisma.role.create({ data: { roleName: "EXPERT" } });
   }
 
   const salt = await bcrypt.genSalt(10);
@@ -62,6 +62,7 @@ async function seedStudents() {
       });
     }
 
+    await prisma.expert.upsert({where:{userId:user.userId},create:{userId:user.userId,verificationStatus:'VERIFIED'},update:{}});
     const existingProfile = await prisma.studentProfile.findUnique({ where: { userId: user.userId } });
     if (!existingProfile) {
       await prisma.studentProfile.create({
@@ -79,7 +80,7 @@ async function seedStudents() {
     }
   }
 
-  console.log("Successfully seeded verified law students.");
+  console.log("Successfully seeded verified experts.");
   process.exit(0);
 }
 

@@ -1,24 +1,26 @@
 # Local database dashboards
 
-The admin and student dashboards now use authenticated `GET /api/dashboard` rather than the browser demo store. Empty tables and database failures stay empty or show errors; they do not fall back to seeded UI examples. Refresh the page, focus its window, or choose **Refresh database records** to fetch current records. This is request-based refresh, not a WebSocket subscription.
+Current role model (2026-11-19): [three dashboards and a shared expert pool](expert-consolidation.md). Former student URLs redirect to the expert workspace.
+
+The admin and expert dashboards now use authenticated `GET /api/dashboard` rather than the browser demo store. Empty tables and database failures stay empty or show errors; they do not fall back to seeded UI examples. Refresh the page, focus its window, or choose **Refresh database records** to fetch current records. This is request-based refresh, not a WebSocket subscription.
 
 Existing rows in PostgreSQL are preserved, including any records created by earlier development seeds. No startup seed, account reset, or record deletion is part of this change.
 
 ## Administrator
 
-`/dashboard/admin` reads users and roles, student profiles, draft metadata, review requests, and the current user's notifications. The management pages use the same data. Totals cover all records; registration/document charts and review completion/turnaround metrics use the selected period. Turnaround comes from the actual request and completion timestamps, not the Review model's legacy default value. Account suspension and fabricated growth statistics are omitted because the backend does not support them.
+`/dashboard/admin` reads users and roles, expert review profiles, draft metadata, review requests, and the current user's notifications. The management pages use the same data. Totals cover all records; registration/document charts and review completion/turnaround metrics use the selected period. Turnaround comes from the actual request and completion timestamps, not the Review model's legacy default value. Account suspension and fabricated growth statistics are omitted because the backend does not support them.
 
-**Onboard law student** writes a real user, bcrypt password hash, LAW_STUDENT role, student profile and audit record in one transaction through `POST /api/admin/students`. The form explicitly creates a verified reviewer. Student verification changes persist through `PUT /api/students/:id/profile`; only ADMIN can change verification.
+**Onboard expert** writes a real user, bcrypt password hash, EXPERT role, expert identity, review profile and audit record in one transaction through `POST /api/admin/experts`. The form explicitly creates a verified expert. Verification changes persist through `PUT /api/expert-profiles/:id`; only ADMIN can change verification. Academic qualifications are optional.
 
 The document management table exposes metadata. It does not grant an administrator access to another owner's full agreement or override the existing document ownership checks.
 
 ## Reviewer
 
-`/dashboard/student` loads the signed-in student's profile, assigned requests, and invitation metadata for unassigned available requests. Other users' emails or agreements are not included. The review workspace exposes saved content only after authorized assignment, as before.
+`/dashboard/expert` loads the signed-in expert's profile, assigned requests, and invitation metadata for unassigned available requests. Other users' emails or agreements are not included. The review workspace exposes saved content only after authorized assignment, as before.
 
 Academic profile, university and expertise changes persist in PostgreSQL. Review counts use actual completed requests, not seeded profile counters. On-time percentages require saved completion and due dates. Ratings are marked as not collected because there is no client rating submission workflow; legacy default ratings are not presented as feedback.
 
-The role menu lists granted roles only and signs out through the real logout endpoint. Admin and student dashboards are available in both the development server and built client. Account settings now persist appearance and notification badge preferences and support current-password-verified password changes.
+The role menu lists granted roles only and signs out through the real logout endpoint. Admin and expert dashboards are available in both the development server and built client. Account settings now persist appearance and notification badge preferences and support current-password-verified password changes.
 
 ## AI endpoints
 
@@ -32,13 +34,13 @@ Coverage includes real PostgreSQL counts, empty states, secret-field exclusion, 
 
 ## User promotion and deletion
 
-User Management and the administrator home user table include **Promote to law student**, **Promote to admin**, and **Delete user**. Every operation opens a native confirmation dialog and requires the target account email; cancelling sends no write. The server checks ADMIN access and the matching confirmation email independently.
+User Management and the administrator home user table include **Promote to expert**, **Promote to admin**, and **Delete user**. Every operation opens a native confirmation dialog and requires the target account email; cancelling sends no write. The server checks ADMIN access and the matching confirmation email independently.
 
-Promotion adds LAW_STUDENT or ADMIN while preserving existing roles. Law student promotion collects university, degree and academic year and explicitly grants VERIFIED reviewer access. It does not grant EXPERT or legal content approval powers. Promotion increments the session version, so the member must sign in again to use the updated workspace. Role changes are audited and atomic.
+Promotion adds EXPERT or ADMIN while preserving existing roles. Expert promotion creates a VERIFIED expert identity and review profile. Academic fields are optional. All verified experts can accept reviews, handle consultations, and approve templates and clauses. Promotion increments the session version, so the member must sign in again to use the updated workspace. Role changes are audited and atomic.
 
 Account deletion is an irreversible account removal in this UI, implemented with a `deleted_at` tombstone. It revokes sessions, removes roles and reset tokens, anonymizes the account email/name and reviewer profile, hides the user from active listings, and retains immutable documents, review history and audit records. It is not full document erasure. Active review requests involving that user become cancelled; locked drafts return to GENERATED so their remaining owner can request another review. Affected counterpart users receive a notification. The delete and cancellation writes roll back together if auditing fails. The signed-in admin cannot delete their own account. Concurrent writes use serializable transactions and recheck the acting administrator's current access.
 
-Endpoints: `POST /api/admin/users/:id/roles` with `role`, `confirmEmail` and optional academic `profile`; `DELETE /api/admin/users/:id` with `confirmEmail`. No existing working account is promoted or deleted by installing this change. Migration `202611180013_user_administration` only adds the deletion timestamp.
+Endpoints: `POST /api/admin/users/:id/roles` with `role`, `confirmEmail` and optional academic `profile`; `DELETE /api/admin/users/:id` with `confirmEmail`. Migration `202611180013_user_administration` adds the deletion timestamp. The subsequent [expert consolidation](expert-consolidation.md) migrates existing student roles to EXPERT without deleting users or their history.
 
 ## Account settings
 

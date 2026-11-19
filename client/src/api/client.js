@@ -65,7 +65,7 @@ export const api = {
   experts: () => call('/experts'),
   consult: (id, body) => call(`/drafts/${id}/consultations`, { method: 'POST', body }),
   consultations: () => call('/consultations'),
-  students: () => withMock(() => call('/students'), () => []),
+  students: async () => (await call('/experts')).filter(e=>e.reviewerId&&e.isAvailable).map(e=>({...e,id:e.reviewerId})),
   reviewRequests: () => call('/review-requests'),
   createReviewRequest: (body) => call('/review-requests', { method: 'POST', body }),
   updateReviewRequest: (id, body) => call(`/review-requests/${id}`, { method: 'PUT', body }),

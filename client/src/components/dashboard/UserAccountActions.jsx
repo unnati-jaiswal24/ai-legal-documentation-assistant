@@ -9,7 +9,7 @@ export default function UserAccountActions({ account, onChanged }) {
   const [message, setMessage] = useState('');
   return <div>
     <div className="flex flex-wrap gap-2 text-xs">
-      {!account.roles?.includes('LAW_STUDENT') && <button className="app-link" onClick={() => { setMessage(''); setAction('LAW_STUDENT'); }}>Promote to law student</button>}
+      {!account.roles?.includes('EXPERT') && <button className="app-link" onClick={() => { setMessage(''); setAction('EXPERT'); }}>Promote to expert</button>}
       {!account.roles?.includes('ADMIN') && <button className="app-link" onClick={() => { setMessage(''); setAction('ADMIN'); }}>Promote to admin</button>}
       <button disabled={account.id === user?.id} title={account.id === user?.id ? 'You cannot delete your own signed-in administrator account.' : undefined} className="text-red-700 disabled:cursor-not-allowed disabled:opacity-40" onClick={() => { setMessage(''); setAction('DELETE'); }}>Delete user</button>
     </div>
@@ -23,31 +23,31 @@ function AccountConfirmation({ account, action, onClose, onSuccess }) {
   const [email, setEmail] = useState('');
   const [university, setUniversity] = useState('');
   const [degree, setDegree] = useState('');
-  const [year, setYear] = useState(1);
+  const [year, setYear] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const deleting = action === 'DELETE';
-  const law = action === 'LAW_STUDENT';
-  const title = deleting ? 'Delete user account?' : law ? 'Promote to law student?' : 'Promote to administrator?';
+  const law = action === 'EXPERT';
+  const title = deleting ? 'Delete user account?' : law ? 'Promote to expert?' : 'Promote to administrator?';
   useEffect(() => { const element = dialog.current; element.showModal(); return () => element.close(); }, []);
   async function submit(event) {
     event.preventDefault(); setBusy(true); setError('');
     try {
       await call(`/admin/users/${account.id}${deleting ? '' : '/roles'}`, { method: deleting ? 'DELETE' : 'POST', body: { confirmEmail: email,
-        ...(!deleting ? { role: action } : {}), ...(law ? { profile: { university, degree, academicYear: Number(year), expertise: [] } } : {}) } });
+        ...(!deleting ? { role: action } : {}), ...(law ? { profile: { university, degree, academicYear: year ? Number(year) : null, expertise: [] } } : {}) } });
       await onSuccess();
     } catch (e) { setError(e.message); setBusy(false); }
   }
   return createPortal(<dialog ref={dialog} aria-labelledby="account-action-title" onCancel={event => { if (busy) event.preventDefault(); else onClose(); }} className="m-auto max-h-[90vh] w-[min(32rem,calc(100vw-2rem))] overflow-auto rounded-2xl border border-[#dfe3da] bg-white p-6 text-[#29332a] shadow-xl backdrop:bg-black/40 dark:border-[#39443a] dark:bg-[#1b231c] dark:text-[#e8ece6]">
     <h2 id="account-action-title" className="text-lg font-semibold">{title}</h2>
     <p className="my-3 break-words text-sm">{account.fullName} · {account.email}</p>
-    <p className="mb-4 text-sm leading-6">{deleting ? 'This revokes access, removes the account from active users and anonymizes its profile. Active reviews involving this account will be cancelled. Existing documents, review history and audit records are retained. This action cannot be undone here.' : law ? 'This grants verified LAW_STUDENT reviewer access, including accepting assignments. It does not grant advocate or legal approval powers. Existing roles are kept. The user must sign in again.' : 'This grants full administrator access, including user promotion, account deletion and template management. Existing roles are kept. The user must sign in again.'}</p>
+    <p className="mb-4 text-sm leading-6">{deleting ? 'This revokes access, removes the account from active users and anonymizes its profile. Active reviews involving this account will be cancelled. Existing documents, review history and audit records are retained. This action cannot be undone here.' : law ? 'This grants verified EXPERT access to consultations, document reviews, and template and clause approvals. Existing roles are kept. The user must sign in again.' : 'This grants full administrator access, including user promotion, account deletion and template management. Existing roles are kept. The user must sign in again.'}</p>
     <form onSubmit={submit}>
       <fieldset disabled={busy} className="space-y-3">
         {law && <>
-          <label className="block text-sm">University<input required maxLength={200} value={university} onChange={e => setUniversity(e.target.value)} className="form-control mt-1" /></label>
-          <label className="block text-sm">Degree<input required maxLength={150} value={degree} onChange={e => setDegree(e.target.value)} className="form-control mt-1" /></label>
-          <label className="block text-sm">Academic year<input required type="number" min={1} max={6} value={year} onChange={e => setYear(e.target.value)} className="form-control mt-1" /></label>
+          <label className="block text-sm">University<input maxLength={200} value={university} onChange={e => setUniversity(e.target.value)} className="form-control mt-1" /></label>
+          <label className="block text-sm">Degree<input maxLength={150} value={degree} onChange={e => setDegree(e.target.value)} className="form-control mt-1" /></label>
+          <label className="block text-sm">Academic year<input type="number" min={1} max={6} value={year} onChange={e => setYear(e.target.value)} className="form-control mt-1" /></label>
         </>}
         <label className="block text-sm">Type the account email to confirm<input autoFocus required type="email" autoComplete="off" value={email} onChange={e => setEmail(e.target.value)} className="form-control mt-1" /></label>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

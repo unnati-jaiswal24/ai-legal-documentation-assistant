@@ -3,8 +3,8 @@ import { prisma } from '../lib/db.js';
 import { serializable, transitionDraft } from './draftStateService.js';
 
 const fail = (message, status = 409) => { throw Object.assign(new Error(message), { status }); };
-const profileSchema = z.object({ university: z.string().trim().min(1).max(200), degree: z.string().trim().min(1).max(150), academicYear: z.number().int().min(1).max(6), expertise: z.array(z.string().trim().min(1).max(100)).max(30).default([]) }).strict();
-const promotionSchema = z.object({ role: z.enum(['ADMIN', 'LAW_STUDENT']), confirmEmail: z.string().trim().email(), profile: profileSchema.optional() }).strict();
+const profileSchema = z.object({ university: z.string().trim().max(200).nullable().optional(), degree: z.string().trim().max(150).nullable().optional(), academicYear: z.number().int().min(1).max(6).nullable().optional(), expertise: z.array(z.string().trim().min(1).max(100)).max(30).default([]) }).strict();
+const promotionSchema = z.object({ role: z.enum(['ADMIN', 'EXPERT']), confirmEmail: z.string().trim().email(), profile: profileSchema.optional() }).strict();
 const deletionSchema = z.object({ confirmEmail: z.string().trim().email() }).strict();
 function parse(schema, body) {
   const result = schema.safeParse(body);
@@ -27,11 +27,11 @@ export async function promoteUser(actorId, targetId, body, { db = prisma } = {})
     await participants(tx, actorId, targetId, input.confirmEmail);
     const existing = await tx.userRole.findFirst({ where: { userId: targetId, role: { roleName: input.role } } });
     if (existing) fail('This user already has that role.');
-    if (input.role === 'ADMIN' && input.profile) fail('Academic profile fields apply only to law students.', 400);
-    if (input.role === 'LAW_STUDENT') {
+    if (input.role === 'ADMIN' && input.profile) fail('Profile fields apply only to experts.', 400);
+    if (input.role === 'EXPERT') {
       const profile = await tx.studentProfile.findUnique({ where: { userId: targetId } });
-      if (!profile && !input.profile) fail('Provide the university, degree and academic year for this reviewer.', 400);
-      const details = input.profile || { university: profile.university, degree: profile.degree, academicYear: profile.academicYear, expertise: profile.expertise };
+      const details = input.profile || { university: profile?.university || null, degree: profile?.degree || null, academicYear: profile?.academicYear || null, expertise: profile?.expertise || [] };
+      await tx.expert.upsert({where:{userId:targetId},create:{userId:targetId,verificationStatus:'VERIFIED'},update:{verificationStatus:'VERIFIED'}});
       await tx.studentProfile.upsert({ where: { userId: targetId }, create: { ...details, userId: targetId, verificationStatus: 'VERIFIED', rating: null }, update: { ...details, verificationStatus: 'VERIFIED' } });
     }
     const role = await tx.role.upsert({ where: { roleName: input.role }, update: {}, create: { roleName: input.role } });

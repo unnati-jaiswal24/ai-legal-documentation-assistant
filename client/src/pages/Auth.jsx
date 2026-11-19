@@ -10,7 +10,7 @@ function roleToDashboard(role) {
   if (!role) return '/dashboard/client';
   const r = role.toLowerCase();
   if (r === 'admin') return '/dashboard/admin';
-  if (r === 'law_student' || r === 'student') return '/dashboard/student';
+  if (r === 'expert') return '/dashboard/expert';
   return '/dashboard/client';
 }
 

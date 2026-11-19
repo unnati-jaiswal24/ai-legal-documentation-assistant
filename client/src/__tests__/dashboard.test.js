@@ -8,9 +8,9 @@ import { createReviewRequest } from '../services/reviewService.js';
 import { mapReviewRequestRows, mapStudentRows } from '../utils/dashboardMappers.js';
 
 test('role dashboards expose exactly the three requested roles and working section paths', () => {
-  assert.deepEqual(Object.keys(dashboardNavigation).sort(), ['admin', 'client', 'student']);
+  assert.deepEqual(Object.keys(dashboardNavigation).sort(), ['admin', 'client', 'expert']);
   assert.equal(dashboardPath('client', 'review-requests'), '/dashboard/client/review-requests');
-  assert.equal(dashboardPath('student', 'active-reviews'), '/dashboard/student/active-reviews');
+  assert.equal(dashboardPath('expert', 'active-reviews'), '/dashboard/expert/active-reviews');
   assert.equal(dashboardPath('admin', 'verification'), '/dashboard/admin/verification');
   for (const role of Object.keys(dashboardNavigation)) {
     assert.equal(dashboardNavigation[role][0].label, 'Dashboard');
@@ -66,6 +66,6 @@ test('mock review service refuses to assign an unverified student', async () => 
       description: 'Please review this agreement before it is sent.',
       requestedCompletionAt: '2026-11-25T18:00:00.000Z',
     }),
-    /Only verified students can be selected as reviewers/,
+    /Only verified experts can be selected as reviewers/,
   );
 });

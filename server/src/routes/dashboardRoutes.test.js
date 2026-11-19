@@ -62,7 +62,7 @@ test('database dashboards and student writes are real, scoped, audited and persi
     assert.ok(await bcrypt.compare(body.password, saved.passwordHash));
     assert.equal(saved.studentProfile.verificationStatus, 'PENDING');
     assert.equal((await api('post', '/admin/students', body)).status, 409);
-    actors.student = { id: saved.userId, roles: ['LAW_STUDENT'] };
+    actors.student = { id: saved.userId, roles: ['EXPERT'] };
     const own = await api('get', '/dashboard', null, 'student');
     assert.equal(own.status, 200, own.text); assert.equal(own.body.users.length, 1);
     assert.equal(own.body.users[0].id, saved.userId); assert.equal(own.body.students.length, 1);
@@ -78,7 +78,7 @@ test('database dashboards and student writes are real, scoped, audited and persi
     assert.equal(restored.body.students[0].completedReviews, 0); assert.equal(restored.body.students[0].rating, null);
     const after = await api('get', '/dashboard');
     assert.equal(after.body.analytics.summary.totalUsers, before.body.analytics.summary.totalUsers + 1);
-    assert.equal(await db.auditLog.count({ where: { action: 'STUDENT_ONBOARDED' } }), 1);
+    assert.equal(await db.auditLog.count({ where: { action: 'EXPERT_ONBOARDED' } }), 1);
     const outsider = await api('get', '/dashboard', null, 'client');
     assert.equal(outsider.body.users.length, 1); assert.equal(outsider.body.analytics, null);
   } finally {

@@ -47,7 +47,7 @@ test('admin and student dashboards use database records and persist reviewer onb
   const total = page.getByRole('article').filter({ has: page.getByText('Total users', { exact: true }) });
   await expect(total).toContainText(String(before.users.length));
   await expect(page.getByText(/Status: ready.*fixture:1/)).toBeVisible();
-  await page.getByRole('button', { name: 'Onboard law student', exact: true }).click();
+  await page.getByRole('button', { name: 'Onboard expert', exact: true }).click();
   const email = `dashboard-${Date.now()}@synthetic.invalid`;
   await page.getByLabel('Full Name', { exact: true }).fill('Synthetic Onboarded Reviewer');
   await page.getByLabel('Email address', { exact: true }).fill(email);
@@ -56,32 +56,32 @@ test('admin and student dashboards use database records and persist reviewer onb
   await page.getByLabel('Degree', { exact: true }).fill('LLB');
   await page.getByLabel('Additional expertise areas').fill('Privacy, Contracts');
   await page.getByRole('button', { name: 'Complete Onboarding', exact: true }).click();
-  await expect(page.getByText(/Law student onboarded successfully/)).toBeVisible();
+  await expect(page.getByText(/Expert onboarded successfully/)).toBeVisible();
   const after = await api(page, 'GET', '/dashboard');
   expect(after.users.length).toBe(before.users.length + 1);
   await expect(total).toContainText(String(after.users.length));
-  await page.goto('/dashboard/admin/students');
+  await page.goto('/dashboard/admin/experts');
   await expect(page.getByText('Synthetic Onboarded Reviewer', { exact: true })).toBeVisible();
 
   const context = await browser.newContext(); const reviewer = await context.newPage();
   reviewer.on('pageerror', e => errors.push(e.message));
   try {
     await login(reviewer, email, 'Synthetic-password-123');
-    await expect(reviewer).toHaveURL(/dashboard\/student$/);
-    await expect(reviewer.getByText('Verified reviewer', { exact: true })).toBeVisible();
+    await expect(reviewer).toHaveURL(/dashboard\/expert$/);
+    await expect(reviewer.getByText('Verified expert', { exact: true })).toBeVisible();
     await expect(reviewer.getByText('Synthetic Local University', { exact: true })).toBeVisible();
     const own = await api(reviewer, 'GET', '/dashboard');
     expect(own.users).toHaveLength(1); expect(own.students).toHaveLength(1);
     expect(own.analytics).toBeNull(); expect(own.students[0].completedReviews).toBe(0);
-    await reviewer.goto('/dashboard/student/profile');
+    await reviewer.goto('/dashboard/expert/profile');
     await reviewer.getByLabel('Degree', { exact: true }).fill('LLM');
     await reviewer.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(reviewer.getByText('Profile updated successfully.')).toBeVisible();
     await reviewer.reload();
     await expect(reviewer.getByLabel('Degree', { exact: true })).toHaveValue('LLM');
     await reviewer.goto('/dashboard/admin');
-    await expect(reviewer).toHaveURL(/dashboard\/student$/);
-    await expect(reviewer.getByRole('navigation', { name: 'Law student dashboard navigation' })).toBeVisible();
+    await expect(reviewer).toHaveURL(/dashboard\/expert$/);
+    await expect(reviewer.getByRole('navigation', { name: 'Expert dashboard navigation' })).toBeVisible();
     await reviewer.getByRole('button', { name: 'Open profile menu' }).click();
     await reviewer.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(reviewer).toHaveURL(/login$/);
@@ -109,17 +109,17 @@ test('admin confirms user promotions and deletion while cancelled dialogs do not
     await expect(dialog.getByRole('button', { name: 'Confirm promotion' })).toBeDisabled();
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     expect((await api(page, 'GET', '/dashboard')).users.find(u => u.id === account.user.id).roles).toEqual(['CLIENT']);
-    await row.getByRole('button', { name: 'Promote to law student', exact: true }).click();
+    await row.getByRole('button', { name: 'Promote to expert', exact: true }).click();
     dialog = page.getByRole('dialog');
     await dialog.getByLabel('University', { exact: true }).fill('Synthetic University');
     await dialog.getByLabel('Degree', { exact: true }).fill('LLB');
     await dialog.getByLabel('Type the account email to confirm').fill(email);
     await dialog.getByRole('button', { name: 'Confirm promotion', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(row).toContainText('LAW STUDENT');
+    await expect(row).toContainText('EXPERT');
     expect((await member.request.get('/api/me')).status()).toBe(401);
     await login(member, email, 'Synthetic-password-123');
-    await expect(member).toHaveURL(/dashboard\/student$/);
+    await expect(member).toHaveURL(/dashboard\/expert$/);
 
     await row.getByRole('button', { name: 'Promote to admin', exact: true }).click();
     dialog = page.getByRole('dialog');
@@ -128,7 +128,7 @@ test('admin confirms user promotions and deletion while cancelled dialogs do not
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(row).toContainText('ADMIN');
     const promoted = (await api(page, 'GET', '/dashboard')).users.find(u => u.id === account.user.id);
-    expect(promoted.roles.sort()).toEqual(['ADMIN', 'CLIENT', 'LAW_STUDENT']);
+    expect(promoted.roles.sort()).toEqual(['ADMIN', 'CLIENT', 'EXPERT']);
     await login(member, email, 'Synthetic-password-123');
     await expect(member).toHaveURL(/dashboard\/admin$/);
 
@@ -160,7 +160,7 @@ test('settings persist across sessions and devices, apply preferences and secure
   const second = await browser.newContext(); const device = await second.newPage();
   try {
     await member.route('**/api/notifications', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 'synthetic-notification', title: 'Synthetic update', message: 'An unread update.', read: false, createdAt: new Date().toISOString() }]) }));
-    await login(member, email, password); await member.goto('/dashboard/student/settings');
+    await login(member, email, password); await member.goto('/dashboard/expert/settings');
     await expect(member.getByRole('heading', { name: 'Settings', exact: true })).toHaveCount(1);
     await expect(member.getByLabel('Theme', { exact: true })).toHaveValue('system');
     await expect(member.getByLabel('Unread notifications', { exact: true })).toBeVisible();
@@ -179,7 +179,7 @@ test('settings persist across sessions and devices, apply preferences and secure
     await expect(member.getByLabel('Theme', { exact: true })).toHaveValue('dark');
     await expect(member.getByRole('checkbox', { name: /Reduce page transitions/ })).toBeChecked();
     expect(await api(member, 'GET', '/settings')).toEqual({ theme: 'dark', reduceMotion: true, showNotificationBadge: false });
-    await login(device, email, password); await device.goto('/dashboard/student/settings');
+    await login(device, email, password); await device.goto('/dashboard/expert/settings');
     await expect(device.getByLabel('Theme', { exact: true })).toHaveValue('dark');
     await expect(device.locator('html')).toHaveClass(/dark/);
     expect((await api(page, 'GET', '/settings')).theme).toBe('system');
@@ -215,7 +215,7 @@ test('settings persist across sessions and devices, apply preferences and secure
     await expect(member.getByText('Password updated. Sign in again with your new password.')).toBeVisible();
     expect((await device.request.get('/api/me')).status()).toBe(401);
     await login(member, email, 'Updated-settings-password-123');
-    await member.goto('/dashboard/student/settings');
+    await member.goto('/dashboard/expert/settings');
     await expect(member.getByLabel('Theme', { exact: true })).toHaveValue('dark');
     await member.setViewportSize({ width: 390, height: 844 });
     expect(await member.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -298,4 +298,53 @@ test('preview clause explanations support cited sections, show retry errors and 
   expect(sent).toHaveLength(3);
   expect(sent[0]).toEqual({ clauseId: sent[0].clauseId, draftId: id, consent: true });
   expect(sent[1].clauseId).toBe(sent[0].clauseId); expect(sent[2].clauseId).not.toBe(sent[0].clauseId);
+});
+
+test('unified expert dashboard handles consultations, specifically assigned reviews, approvals and legacy URLs', async ({ page, browser }) => {
+  page.setDefaultTimeout(10000);
+  await login(page); const id=await preparedDraft(page);
+  const directory=await api(page,'GET','/experts');
+  const expert=directory.find(person=>person.name==='Synthetic Expert');
+  expect(expert).toBeTruthy(); expect(expert.reviewerId).toBeTruthy();
+  await page.goto(`/drafts/${id}/consult`);
+  await page.getByRole('textbox',{name:'Your question',exact:true}).fill('Please examine the payment timeline for this synthetic project.');
+  await page.getByLabel('Choose an available expert',{exact:true}).selectOption(String(expert.id));
+  await page.getByRole('button',{name:'Send question',exact:true}).click();
+  await expect(page.getByText('Your question is recorded.')).toBeVisible();
+  const context=await browser.newContext();const reviewer=await context.newPage();
+  const adminContext=await browser.newContext();const admin=await adminContext.newPage();
+  try {
+    await login(reviewer,'student@synthetic.invalid','Synthetic-password-123');
+    await expect(reviewer).toHaveURL(/dashboard\/expert$/);
+    await reviewer.goto('/dashboard/student/settings');
+    await expect(reviewer).toHaveURL(/dashboard\/expert\/settings$/);
+    await reviewer.getByRole('link',{name:'Consultations',exact:true}).click();
+    await expect(reviewer.getByText('Please examine the payment timeline for this synthetic project.',{exact:true})).toBeVisible();
+    await reviewer.getByLabel('Your reply',{exact:true}).fill('Synthetic expert response: confirm the agreed invoice date and payment window.');
+    await reviewer.getByRole('button',{name:'Send reply',exact:true}).click();
+    await expect(reviewer.getByText('Synthetic expert response: confirm the agreed invoice date and payment window.',{exact:true})).toBeVisible();
+    await page.goto('/consultations');
+    await expect(page.getByText('Synthetic expert response: confirm the agreed invoice date and payment window.',{exact:true})).toBeVisible();
+    await api(page,'POST',`/drafts/${id}/generate`,{});
+    await page.goto(`/drafts/${id}/request-review?version=1`);
+    await page.getByRole('combobox',{name:'Reviewer',exact:true}).selectOption(expert.reviewerId);
+    await page.getByLabel('What should the reviewer examine?').fill('Check the agreed payment and project scope.');
+    await page.getByRole('button',{name:'Submit review request',exact:true}).click();
+    await expect(page).toHaveURL(/reviews\//);
+    const requestId=page.url().split('/').at(-1);
+    await reviewer.goto(`/reviews/${requestId}`);
+    await reviewer.getByRole('button',{name:'Accept assignment',exact:true}).click();
+    await expect(reviewer.getByRole('heading',{name:/Saved AI observations/})).toBeVisible();
+    await login(admin,'admin@saraldocs.in');
+    const template=await api(admin,'POST','/admin/templates/1/new-version',{});
+    await api(admin,'POST',`/admin/templates/${template.templateId}/submit-review`,{});
+    await reviewer.goto(`/legal-review/studio/templates/${template.templateId}`);
+    await reviewer.getByLabel('Review comments',{exact:true}).fill('Synthetic verified expert approval.');
+    await reviewer.getByRole('button',{name:'Approve submitted template',exact:true}).click();
+    await expect(reviewer.getByText(/APPROVED ·/).first()).toBeVisible();
+    await reviewer.goto('/dashboard/expert');
+    await reviewer.getByRole('button',{name:'Open profile menu'}).click();
+    await expect(reviewer.getByText('Law student',{exact:true})).toHaveCount(0);
+    const roleOptions=await reviewer.getByRole('link',{name:/Expert/}).count();expect(roleOptions).toBeGreaterThan(0);
+  } finally {await context.close();await adminContext.close();}
 });

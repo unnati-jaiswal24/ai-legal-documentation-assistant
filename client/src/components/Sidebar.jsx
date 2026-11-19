@@ -26,7 +26,7 @@ const navigation = [
   { to: '/documents/new', label: 'Create Document', icon: FilePlus2 },
   { to: '/templates', label: 'Templates', icon: FileStack },
   { to: '/reviews', label: 'Review Requests', icon: ShieldCheck },
-  { to: '/dashboard/client/law-students', label: 'Find Law Students', icon: Scale },
+  { to: '/dashboard/client/experts', label: 'Find Experts', icon: Scale },
   { to: '/dashboard/client/profile', label: 'Profile', icon: UserRound },
   { to: '/dashboard/client/settings', label: 'Settings', icon: Settings },
 ];
@@ -39,6 +39,8 @@ export default function Sidebar() {
     {to:'/drafts',label:'My Documents',icon:Files},
     {to:'/documents/new',label:'Create Document',icon:FilePlus2},
     {to:'/reviews',label:'Human Reviews',icon:ShieldCheck},
+    {to:'/experts',label:'Find Experts',icon:Scale},
+    {to:'/consultations',label:'Consultations',icon:Bot},
     {to:'/profile',label:'Profile',icon:UserRound},
     {to:'/settings',label:'Settings',icon:Settings},
   ]:navigation;

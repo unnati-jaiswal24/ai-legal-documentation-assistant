@@ -14,7 +14,7 @@ export default function DashboardLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
 
-  const activeRole = ['client', 'student', 'admin'].includes(role) ? role : null;
+  const activeRole = ['client', 'expert', 'admin'].includes(role) ? role : null;
 
   // Use the authenticated database account for every workspace.
   const person = useMemo(() => {
@@ -41,10 +41,10 @@ export default function DashboardLayout() {
 
   if (loading) return <p className="p-6">Restoring your session…</p>;
   if (!authUser) return <Navigate to="/login" replace />;
-  if ((activeRole === 'admin' && !authUser.roles?.includes('ADMIN')) || (activeRole === 'student' && !authUser.roles?.includes('LAW_STUDENT'))) return <Navigate to="/dashboard" replace />;
+  if ((activeRole === 'admin' && !authUser.roles?.includes('ADMIN')) || (activeRole === 'expert' && !authUser.roles?.includes('EXPERT'))) return <Navigate to="/dashboard" replace />;
   if (!activeRole) return <Navigate to="/dashboard/client" replace />;
   if (location.pathname === '/dashboard/client' && authUser?.role === 'ADMIN') return <Navigate to="/dashboard/admin" replace />;
-  if (location.pathname === '/dashboard/client' && authUser?.role === 'LAW_STUDENT') return <Navigate to="/dashboard/student" replace />;
+  if (location.pathname === '/dashboard/client' && authUser?.role === 'EXPERT') return <Navigate to="/dashboard/expert" replace />;
   const presentation = rolePresentation[activeRole];
 
   return (

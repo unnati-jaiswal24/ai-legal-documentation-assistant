@@ -1,48 +1,24 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, MessageSquareText } from 'lucide-react';
-import { consultations as fetchConsultations } from '../api/consultations';
-import Card from '../components/Card';
-import PageHeader from '../components/PageHeader';
-import StatusBadge from '../components/StatusBadge';
-import { EmptyState, ErrorState, LoadingState } from '../components/StatePanel';
+import { consultations, replyToConsultation } from '../api/consultations';
 import useAsyncData from '../hooks/useAsyncData';
-
-function unwrapConsultations(response) {
-  return Array.isArray(response) ? response : response?.consultations || [];
-}
+import PageHeader from '../components/PageHeader';
+import Button from '../components/Button';
+import Card from '../components/Card';
+import { LoadingState, ErrorState, EmptyState } from '../components/StatePanel';
 
 export default function Consultations() {
-  const loadConsultations = useCallback(() => fetchConsultations().then(unwrapConsultations), []);
-  const { data: consultations, loading, error, reload } = useAsyncData(loadConsultations);
-  const items = consultations || [];
-
-  return (
-    <div>
-      <PageHeader title="Consultations" description="Follow questions associated with your agreement drafts." />
-      {loading ? <LoadingState label="Loading consultations…" />
-        : error ? <ErrorState message={error} onRetry={reload} />
-          : !items.length ? (
-            <EmptyState title="No consultations yet." description="You can ask a question from a draft’s agreement workspace." />
-          ) : (
-            <div className="space-y-3">
-              {items.map((consultation) => (
-                <Card key={consultation.id} className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eff3ed] text-[#58765b] dark:bg-[#29352b] dark:text-[#b4c8b1]"><MessageSquareText size={17} /></span>
-                  <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 text-xs font-medium leading-5 text-[#354136] dark:text-[#e0e6df]">{consultation.query || 'Consultation request'}</p>
-                    <p className="mt-1 text-[10px] text-[#858c82] dark:text-[#9ca69c]">{consultation.expert?.name || 'Expert pending'} · Draft {consultation.draftId || consultation.draft_id}</p>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 sm:justify-end">
-                    <StatusBadge status={consultation.status} />
-                    {(consultation.draftId || consultation.draft_id) && (
-                      <Link to={`/drafts/${consultation.draftId || consultation.draft_id}/consult`} aria-label="View consultation details" className="flex h-8 w-8 items-center justify-center rounded-full text-[#718472] hover:bg-[#eff3ed] dark:text-[#b4c8b1] dark:hover:bg-[#29352b]"><ArrowRight size={15} /></Link>
-                    )}
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )}
-    </div>
-  );
+  const load = useCallback(() => consultations(), []);
+  const { data, loading, error, reload } = useAsyncData(load);
+  return <div><PageHeader title="Consultations" description="Questions and replies shared between clients and their assigned experts." />
+    {loading && !data ? <LoadingState /> : error ? <ErrorState message={error} onRetry={reload} /> : !data?.length ? <EmptyState title="No consultations yet" description="Assigned questions will appear here. Clients can ask a question from their draft preview." /> : <div className="space-y-4">{data.map(item => <ConsultationThread key={item.id} item={item} reload={reload} />)}</div>}
+  </div>;
+}
+function ConsultationThread({ item, reload }) {
+  const [reply,setReply]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  async function submit(event){event.preventDefault();setBusy(true);setError('');try{await replyToConsultation(item.id,reply);setReply('');await reload();}catch(e){setError(e.message);}finally{setBusy(false);}}
+  return <Card className="p-5"><h2 className="font-semibold">{item.draftTitle} · {item.status}</h2><p className="my-2 text-sm">Expert: {item.expert?.name || 'Unassigned'}</p><ul className="space-y-3">{item.messages.map(message => <li key={message.id} className="rounded-lg border p-3 text-sm"><p className="font-medium">{message.senderName}</p><p className="mt-1 whitespace-pre-wrap break-words">{message.text}</p></li>)}</ul>
+    {item.canReply && <form onSubmit={submit} className="mt-4"><label className="block text-sm">Your reply<textarea required maxLength={5000} value={reply} onChange={e=>setReply(e.target.value)} className="form-control my-2" /></label><Button type="submit" disabled={busy}>{busy?'Sending…':'Send reply'}</Button>{error&&<p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}</form>}
+    <Link className="app-link mt-4 inline-block text-xs" to="/reviews">Document review workspace</Link>
+  </Card>;
 }

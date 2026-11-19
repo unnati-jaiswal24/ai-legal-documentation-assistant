@@ -31,6 +31,8 @@ const ReviewWorkspace = lazy(() => import('../pages/ReviewWorkspace'));
 const ReviewHistory = lazy(() => import('../pages/ReviewWorkspace').then(m=>({default:m.ReviewHistory})));
 const RequestReview = lazy(() => import('../pages/ReviewWorkspace').then(m=>({default:m.RequestReview})));
 const Settings = lazy(() => import('../pages/Settings'));
+const Consultations = lazy(() => import('../pages/Consultations'));
+const Experts = lazy(() => import('../pages/Experts'));
 const Consult = lazy(() => import('../pages/Consult'));
 const Profile = lazy(() => import('../pages/Profile'));
 const Limitations = lazy(() => import('../pages/Limitations'));
@@ -43,18 +45,26 @@ function PageFallback() {
   return <main className="workspace-main"><div className="workspace-content"><LoadingState label="Opening page…" /></div></main>;
 }
 
+function AccountPageRedirect({section}) {
+  const {user}=useAuth();
+  const role=user?.role==='ADMIN'?'admin':user?.role==='EXPERT'?'expert':'client';
+  return <Navigate replace to={`/dashboard/${role}/${section}`} />;
+}
+
 function DashboardRedirect() {
   const { user } = useAuth();
   const role = user?.role?.toLowerCase();
   if (role === 'admin') return <Navigate to="/dashboard/admin" replace />;
-  if (role === 'law_student' || role === 'student') return <Navigate to="/dashboard/student" replace />;
+  if (role === 'expert') return <Navigate to="/dashboard/expert" replace />;
   if(import.meta.env.PROD)return <Navigate to="/workspace" replace/>;
   return <Navigate to="/dashboard/client" replace />;
 }
 
 function RoleDashboardEntry() {
   const { role } = useParams();
-  return import.meta.env.PROD && role !== 'admin' && role !== 'student' ? <ProductionDashboardRedirect /> : <RoleDashboardLayout />;
+  const location = useLocation();
+  if (role === 'student') return <Navigate replace to={location.pathname.replace('/dashboard/student','/dashboard/expert')+location.search+location.hash} />;
+  return import.meta.env.PROD && role !== 'admin' && role !== 'expert' ? <ProductionDashboardRedirect /> : <RoleDashboardLayout />;
 }
 
 export default function AppRoutes() {
@@ -115,9 +125,10 @@ export default function AppRoutes() {
               <Route path="drafts/:id/preview" element={<Preview />} />
               <Route path="drafts/:id/documents" element={<Documents />} />
               <Route path="drafts/:id/consult" element={<Consult />} />
-              <Route path="consultations" element={<Navigate to="/dashboard/client/law-students" replace />} />
-              <Route path="profile" element={import.meta.env.PROD?<Profile/>:<Navigate to="/dashboard/client/profile" replace />} />
-              <Route path="settings" element={import.meta.env.PROD?<Settings/>:<Navigate to="/dashboard/client/settings" replace />} />
+              <Route path="consultations" element={<Consultations />} />
+              <Route path="experts" element={<Experts />} />
+              <Route path="profile" element={import.meta.env.PROD?<Profile/>:<AccountPageRedirect section="profile" />} />
+              <Route path="settings" element={import.meta.env.PROD?<Settings/>:<AccountPageRedirect section="settings" />} />
             </Route>
           </Route>
 

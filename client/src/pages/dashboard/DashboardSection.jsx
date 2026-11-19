@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useOutletContext, useParams } from 'react-router-dom';
+import { Link, useOutletContext, useParams, Navigate } from 'react-router-dom';
 import { ArrowRight, Bell, Check, CheckCircle2, FilePlus2, FileSearch, GraduationCap, ShieldCheck, Star, Trash2, X } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
@@ -12,12 +12,14 @@ import SectionCard from '../../components/dashboard/SectionCard';
 import StatusBadge from '../../components/dashboard/StatusBadge';
 import useDashboardData from '../../hooks/useDashboardData';
 import { createReviewRequest } from '../../services/reviewService';
-import { updateStudentProfile } from '../../services/studentService';
+import { updateExpertProfile } from '../../services/expertService';
 import { updateUserProfile } from '../../services/userService';
 import Settings from '../Settings';
 import AdminDashboard from './AdminDashboard';
 import AiSystemStatus from '../../components/ai/AiSystemStatus';
 import Profile from '../Profile';
+import Consultations from '../Consultations';
+import Experts from '../Experts';
 import { ReviewHistory } from '../ReviewWorkspace';
 import { updateReviewRequest } from '../../services/reviewService';
 import { formatDashboardDate, titleCase } from '../../utils/dashboardFormatters';
@@ -59,9 +61,9 @@ function ReviewRequestForm({ person, data, reload, aiPreview = false }) {
     }
     return Array.from(map.values());
   }, [dbDrafts, person.id]);
-  const verifiedStudents = data.studentRows.filter((student) => student.verificationStatus === 'verified');
+  const verifiedExperts = data.expertRows.filter((expert) => expert.verificationStatus === 'verified');
   const [documentId, setDocumentId] = useState(documents[0]?.id || '');
-  const [studentId, setStudentId] = useState('');
+  const [reviewerId, setExpertId] = useState('');
   const [description, setDescription] = useState('');
   const [deadline, setDeadline] = useState('');
   const [minimumDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -80,7 +82,7 @@ function ReviewRequestForm({ person, data, reload, aiPreview = false }) {
       await createReviewRequest({
         clientId: client?.id || person.id,
         documentId,
-        studentId: studentId || null,
+        reviewerId: reviewerId || null,
         description,
         requestedCompletionAt: new Date(`${deadline}T18:00:00`).toISOString(),
       });
@@ -116,10 +118,10 @@ function ReviewRequestForm({ person, data, reload, aiPreview = false }) {
           </label>
           {!aiPreview && (
             <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">
-              Preferred verified student (optional)
-              <select value={studentId} onChange={(event) => setStudentId(event.target.value)} className="form-control mt-1.5 text-[11px]">
-                <option value="">{verifiedStudents.length ? 'Match based on availability' : 'No verified students available yet'}</option>
-                {verifiedStudents.map((student) => <option key={student.id} value={student.id}>{student.name} · {student.university}</option>)}
+              Preferred verified expert (optional)
+              <select value={reviewerId} onChange={(event) => setExpertId(event.target.value)} className="form-control mt-1.5 text-[11px]">
+                <option value="">{verifiedExperts.length ? 'Match based on availability' : 'No verified experts available yet'}</option>
+                {verifiedExperts.map((expert) => <option key={expert.id} value={expert.id}>{expert.name} · {expert.university}</option>)}
               </select>
             </label>
           )}
@@ -258,7 +260,7 @@ function ClientSection({ section, person, data, reload, creatingRequest, setCrea
 
   const requests = client ? data.requestRows.filter((request) => request.clientId === client.id) : [];
   const profileUser = data.users.find((user) => user.id === person.id) || { fullName: person.fullName, email: person.email };
-  const students = data.studentRows.filter((student) => student.verificationStatus === 'verified');
+  const experts = data.expertRows.filter((expert) => expert.verificationStatus === 'verified');
 
   if (section === 'create-document') return (
     <SectionCard>
@@ -270,21 +272,21 @@ function ClientSection({ section, person, data, reload, creatingRequest, setCrea
   if (section === 'ai-review') return <div><AiSystemStatus admin /><SectionCard title="Saved-version AI pre-review" description="Choose a draft, open a saved version, and request advisory pre-review with your consent.">{data.documents.length ? <ul className="space-y-3 p-4">{data.documents.map(doc => <li key={doc.id}><Link className="app-link" to={`/drafts/${doc.id}/documents`}>{doc.title} · Open saved versions</Link></li>)}</ul> : <EmptyState title="No drafts yet" description="Create an agreement and generate a saved version to request AI pre-review." action={<Link className="app-link" to="/drafts/new">Create agreement</Link>} />}</SectionCard></div>;
   if (section === 'review-requests') return <ClientReviewRequests person={person} data={data} requests={requests} reload={reload} creating={creatingRequest} setCreating={setCreatingRequest} />;
   if (section === 'review-history') return <DataTable columns={requestColumns} rows={requests.filter((request) => ['completed', 'rejected'].includes(request.status))} searchPlaceholder="Search review history" pageSize={8} emptyMessage="No review history found." />;
-  if (section === 'law-students') return students.length ? (
+  if (section === 'experts') return experts.length ? (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {students.map((student) => (
-        <article key={student.id} className="rounded-2xl border border-[#e6e7df] bg-white p-4 dark:border-[#303a31] dark:bg-[#1b231c]">
-          <div className="flex items-start justify-between gap-2"><div className="flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#edf3ec] text-[#527256]"><GraduationCap size={16} /></span><div><h2 className="text-[11px] font-semibold text-[#465147] dark:text-[#d4dbd2]">{student.name}</h2><p className="mt-0.5 text-[9px] text-[#879084]">{student.university}</p></div></div><StatusBadge status="verified" /></div>
-          <p className="mt-3 flex items-center gap-1 text-[10px] font-semibold text-[#8d743c]"><Star size={12} className="fill-[#d5b563]" />{student.rating?.toFixed(1) || 'New'} <span className="font-normal text-[#92998f]">· {student.completedReviews} reviews</span></p>
-          <div className="mt-3 flex flex-wrap gap-1.5">{student.expertise.map((area) => <span key={area} className="rounded-full bg-[#f0f3ed] px-2 py-1 text-[9px] text-[#607560] dark:bg-[#29352b] dark:text-[#bacbbb]">{area}</span>)}</div>
-          <p className="mt-3 text-[9px] leading-4 text-[#92998f]">Verified law student · Educational feedback only</p>
+      {experts.map((expert) => (
+        <article key={expert.id} className="rounded-2xl border border-[#e6e7df] bg-white p-4 dark:border-[#303a31] dark:bg-[#1b231c]">
+          <div className="flex items-start justify-between gap-2"><div className="flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#edf3ec] text-[#527256]"><GraduationCap size={16} /></span><div><h2 className="text-[11px] font-semibold text-[#465147] dark:text-[#d4dbd2]">{expert.name}</h2><p className="mt-0.5 text-[9px] text-[#879084]">{expert.university}</p></div></div><StatusBadge status="verified" /></div>
+          <p className="mt-3 flex items-center gap-1 text-[10px] font-semibold text-[#8d743c]"><Star size={12} className="fill-[#d5b563]" />{expert.rating?.toFixed(1) || 'New'} <span className="font-normal text-[#92998f]">· {expert.completedReviews} reviews</span></p>
+          <div className="mt-3 flex flex-wrap gap-1.5">{expert.expertise.map((area) => <span key={area} className="rounded-full bg-[#f0f3ed] px-2 py-1 text-[9px] text-[#607560] dark:bg-[#29352b] dark:text-[#bacbbb]">{area}</span>)}</div>
+          <p className="mt-3 text-[9px] leading-4 text-[#92998f]">Verified expert · Educational feedback only</p>
         </article>
       ))}
     </div>
   ) : (
     <EmptyState
-      title="No verified law students available"
-      description="There are currently no verified law students available. Student reviewers onboarded by the administrator will appear here."
+      title="No verified experts available"
+      description="There are currently no verified experts available. Expert reviewers onboarded by the administrator will appear here."
     />
   );
   if (section === 'notifications') return <NotificationList userId={person.id} data={data} />;
@@ -302,27 +304,27 @@ function ClientReviewRequests({ person, data, requests, reload, creating, setCre
           <ReviewRequestForm person={person} data={data} reload={async () => { await reload(); setCreating?.(false); }} />
         </div>
       )}
-      {requests.length ? <DataTable columns={requestColumns} rows={requests} searchPlaceholder="Search review requests" pageSize={8} filterOptions={reviewFilters} /> : <EmptyState title="No review requests yet" description="Create a request to ask an eligible student for feedback." />}
+      {requests.length ? <DataTable columns={requestColumns} rows={requests} searchPlaceholder="Search review requests" pageSize={8} filterOptions={reviewFilters} /> : <EmptyState title="No review requests yet" description="Create a request to ask an eligible expert for feedback." />}
     </SectionCard>
   );
 }
 
-function StudentSection({ section, person, data, reload }) {
-  const student = data.students.find((profile) => profile.userId === person.id) || null;
-  const assigned = student ? data.requestRows.filter((request) => request.studentId === student.id) : [];
+function ExpertSection({ section, person, data, reload }) {
+  const expert = data.experts.find((profile) => profile.userId === person.id) || null;
+  const assigned = expert ? data.requestRows.filter((request) => request.reviewerId === expert.id) : [];
   const pending = assigned.filter((request) => request.status === 'pending');
   const completed = assigned.filter((request) => request.status === 'completed');
-  const user = student ? data.users.find((item) => item.id === student.userId) : null;
-  if (section === 'review-requests') return <StudentRequestsTable rows={pending} verified={student?.verificationStatus === 'verified'} reload={reload} />;
-  if (section === 'active-reviews') return <DataTable columns={studentRequestColumns} rows={assigned.filter((request) => request.status === 'accepted')} searchPlaceholder="Search active reviews" pageSize={8} emptyMessage="No active reviews found." />;
-  if (section === 'completed-reviews' || section === 'portfolio') return <DataTable columns={studentRequestColumns} rows={completed} searchPlaceholder="Search completed reviews" pageSize={8} emptyMessage="No completed reviews found." />;
-  if (section === 'profile' || section === 'expertise') return <ProfileEditor role="student" person={person} student={student} user={user} data={data} reload={reload} expertiseOnly={section === 'expertise'} />;
+  const user = expert ? data.users.find((item) => item.id === expert.userId) : null;
+  if (section === 'review-requests') return <ExpertRequestsTable rows={pending} verified={expert?.verificationStatus === 'verified'} reload={reload} />;
+  if (section === 'active-reviews') return <DataTable columns={expertRequestColumns} rows={assigned.filter((request) => request.status === 'accepted')} searchPlaceholder="Search active reviews" pageSize={8} emptyMessage="No active reviews found." />;
+  if (section === 'completed-reviews' || section === 'portfolio') return <DataTable columns={expertRequestColumns} rows={completed} searchPlaceholder="Search completed reviews" pageSize={8} emptyMessage="No completed reviews found." />;
+  if (section === 'profile' || section === 'expertise') return <ProfileEditor role="expert" person={person} expert={expert} user={user} data={data} reload={reload} expertiseOnly={section === 'expertise'} />;
   if (section === 'notifications') return <NotificationList userId={person.id} data={data} />;
   if (section === 'settings') return <Settings />;
-  return <div className="rounded-2xl border border-[#e6e7df] bg-white p-5 text-xs text-[#687267] dark:border-[#303a31] dark:bg-[#1b231c]">Choose a review request or update your student profile to get started.</div>;
+  return <div className="rounded-2xl border border-[#e6e7df] bg-white p-5 text-xs text-[#687267] dark:border-[#303a31] dark:bg-[#1b231c]">Choose a review request or update your expert profile to get started.</div>;
 }
 
-function StudentRequestsTable({ rows, verified, reload }) {
+function ExpertRequestsTable({ rows, verified, reload }) {
   const [message, setMessage] = useState('');
   async function respond(requestId, status) {
     setMessage('');
@@ -351,14 +353,14 @@ function StudentRequestsTable({ rows, verified, reload }) {
 
 function AdminSection({ section, person, data, reload }) {
   const users = data.users.map((user) => ({ ...user, roleLabel: user.roles.map(titleCase).join(', ') }));
-  const pendingStudents = data.studentRows.filter((student) => student.verificationStatus === 'pending');
+  const pendingExperts = data.expertRows.filter((expert) => expert.verificationStatus === 'pending');
   if (section === 'users') return <DataTable columns={[...adminUserColumns, { key: 'actions', label: 'Actions', sortable: false, render: row => <UserAccountActions account={row} onChanged={reload} /> }]} rows={users} searchPlaceholder="Search all users" pageSize={10}  />;
   if (section === 'clients') {
     const clientUsers = users.filter((user) => user.roles?.includes('CLIENT')).map((user) => ({ ...user, organization: data.clients.find((client) => client.userId === user.id)?.organizationName || '—' }));
     return <DataTable columns={clientColumns} rows={clientUsers} searchPlaceholder="Search clients" pageSize={8}  />;
   }
-  if (section === 'students') return <DataTable columns={adminStudentColumns} rows={data.studentRows} searchPlaceholder="Search law students" pageSize={8} filterOptions={[{ value: 'verified', label: 'Verified' }, { value: 'pending', label: 'Pending verification' }]} emptyMessage="No law students registered yet." />;
-  if (section === 'verification') return <DataTable columns={verificationColumns(reload)} rows={pendingStudents} searchPlaceholder="Search pending verification queue" pageSize={8} filterOptions={[{ value: 'pending', label: 'Pending' }]} emptyMessage="No pending verifications." />;
+  if (section === 'experts') return <DataTable columns={adminExpertColumns} rows={data.expertRows} searchPlaceholder="Search experts" pageSize={8} filterOptions={[{ value: 'verified', label: 'Verified' }, { value: 'pending', label: 'Pending verification' }]} emptyMessage="No experts registered yet." />;
+  if (section === 'verification') return <DataTable columns={verificationColumns(reload)} rows={pendingExperts} searchPlaceholder="Search pending verification queue" pageSize={8} filterOptions={[{ value: 'pending', label: 'Pending' }]} emptyMessage="No pending verifications." />;
   if (section === 'documents') return <DataTable columns={documentColumns.filter(column => column.key !== 'actions').map(column => column.key === 'title' ? { key: 'title', label: 'Document' } : column)} rows={data.documentsWithTypes} searchPlaceholder="Search platform documents" pageSize={8} filterOptions={documentFilters} />;
   if (section === 'reviews') return <DataTable columns={adminRequestColumns} rows={data.requestRows} searchPlaceholder="Search platform review requests" pageSize={8} filterOptions={reviewFilters} />;
   if (section === 'analytics') return <div className="rounded-2xl border border-[#e6e7df] bg-white p-5 text-xs text-[#687267] dark:border-[#303a31] dark:bg-[#1b231c]">Open the administrator dashboard for live analytics.</div>;
@@ -376,6 +378,9 @@ export default function DashboardSection() {
   const title = sectionTitle[role]?.[section] || 'Workspace';
 
   if (['review-requests','review-history','active-reviews','completed-reviews'].includes(section)) return <ReviewHistory statuses={section === 'active-reviews' ? ['accepted'] : section === 'completed-reviews' ? ['completed'] : section === 'review-history' ? ['completed', 'rejected', 'cancelled'] : null}/>;
+  if (section === 'experts' && role === 'client') return <Experts />;
+  if (role === 'expert' && section === 'consultations') return <Consultations />;
+  if (section === 'law-students' || section === 'students') return <Navigate replace to={`/dashboard/${role}/experts`} />;
   if (role === 'admin' && section === 'analytics') return <AdminDashboard />;
   if (section === 'settings') return <Settings profilePath={`/dashboard/${role}/profile`} />;
   if (loading && !data) return <div className="rounded-2xl border border-[#e6e7df] bg-white p-8 text-center text-xs text-[#879084] dark:border-[#303a31] dark:bg-[#1b231c]">Loading your database records…</div>;
@@ -399,23 +404,23 @@ export default function DashboardSection() {
         actions={headerActions}
       />
       {role === 'client' && <ClientSection section={section} person={person} data={data} reload={reload} creatingRequest={creatingRequest} setCreatingRequest={setCreatingRequest} />}
-      {role === 'student' && <StudentSection section={section} person={person} data={data} reload={reload} />}
+      {role === 'expert' && <ExpertSection section={section} person={person} data={data} reload={reload} />}
       {role === 'admin' && <AdminSection section={section} person={person} data={data} reload={reload} />}
     </div>
   );
 }
 
-function ProfileEditor({ role, person, user, student, data, reload, expertiseOnly = false }) {
+function ProfileEditor({ role, person, user, expert, data, reload, expertiseOnly = false }) {
   const { setUser } = useAuth();
-  const [university, setUniversity] = useState(student?.university || '');
+  const [university, setUniversity] = useState(expert?.university || '');
   const [additionalExpertise, setAdditionalExpertise] = useState('');
   const [name, setName] = useState(user?.fullName || person.fullName);
-  const [degree, setDegree] = useState(student?.degree || '');
-  const [year, setYear] = useState(student?.academicYear || 1);
-  const [selectedExpertise, setSelectedExpertise] = useState(student?.expertiseIds || []);
+  const [degree, setDegree] = useState(expert?.degree || '');
+  const [year, setYear] = useState(expert?.academicYear || '');
+  const [selectedExpertise, setSelectedExpertise] = useState(expert?.expertiseIds || []);
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
-  const studentView = role === 'student';
+  const expertView = role === 'expert';
 
   async function submit(event) {
     event.preventDefault();
@@ -423,7 +428,7 @@ function ProfileEditor({ role, person, user, student, data, reload, expertiseOnl
     setMessage('');
     try {
       if (!expertiseOnly) { const updated = await updateUserProfile(user?.id || person.id, { fullName: name }); setUser(previous => ({ ...previous, ...updated })); }
-      if (studentView) await updateStudentProfile(student.id, { university, degree, academicYear: Number(year), expertiseIds: [...new Set([...selectedExpertise, ...additionalExpertise.split(',').map(s => s.trim()).filter(Boolean)])] });
+      if (expertView) await updateExpertProfile(expert.id, { university, degree, academicYear: year ? Number(year) : null, expertiseIds: [...new Set([...selectedExpertise, ...additionalExpertise.split(',').map(s => s.trim()).filter(Boolean)])] });
       setMessage('Profile updated successfully.');
       await reload();
     } catch (error) {
@@ -443,11 +448,11 @@ function ProfileEditor({ role, person, user, student, data, reload, expertiseOnl
         {!expertiseOnly && (
           <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">Full name<input value={name} onChange={(event) => setName(event.target.value)} required className="form-control mt-1.5 text-[11px]" /></label>
         )}
-        {studentView && (
+        {expertView && (
           <>
-            <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">University<input value={university} onChange={e => setUniversity(e.target.value)} required className="form-control mt-1.5 text-[11px]" /></label>
-            <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">Degree<input value={degree} onChange={(event) => setDegree(event.target.value)} required className="form-control mt-1.5 text-[11px]" /></label>
-            <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">Current academic year<input type="number" min="1" max="6" value={year} onChange={(event) => setYear(event.target.value)} required className="form-control mt-1.5 text-[11px]" /></label>
+            <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">University<input value={university} onChange={e => setUniversity(e.target.value)} className="form-control mt-1.5 text-[11px]" /></label>
+            <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">Degree<input value={degree} onChange={(event) => setDegree(event.target.value)} className="form-control mt-1.5 text-[11px]" /></label>
+            <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">Current academic year<input type="number" min="1" max="6" value={year} onChange={(event) => setYear(event.target.value)} className="form-control mt-1.5 text-[11px]" /></label>
             <div className="sm:col-span-2">
               <p className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">Areas of expertise</p>
               <input aria-label="Additional expertise areas" value={additionalExpertise} onChange={e => setAdditionalExpertise(e.target.value)} placeholder="Additional areas, separated by commas" className="form-control mt-2 text-[11px]" />
@@ -463,7 +468,7 @@ function ProfileEditor({ role, person, user, student, data, reload, expertiseOnl
         )}
         {message && <p role="status" className="text-[10px] text-[#55775d] sm:col-span-2">{message}</p>}
         <div className="sm:col-span-2"><button type="submit" disabled={saving} className="inline-flex min-h-9 items-center rounded-full bg-[#31583b] px-4 text-[10px] font-semibold text-white hover:bg-[#284b32] disabled:opacity-50 dark:bg-[#779779] dark:text-[#101a12]">{saving ? 'Saving…' : 'Save'}</button></div>
-        {studentView && <div className="flex items-center gap-2 text-[9px] text-[#879084] sm:col-span-2"><ShieldCheck size={13} />Verification status remains controlled by the platform and cannot be changed here.</div>}
+        {expertView && <div className="flex items-center gap-2 text-[9px] text-[#879084] sm:col-span-2"><ShieldCheck size={13} />Verification status remains controlled by the platform and cannot be changed here.</div>}
       </form>
     </SectionCard>
   );
@@ -522,13 +527,13 @@ const documentColumns = [
   },
 ];
 const requestColumns = [
-  { key: 'studentName', label: 'Reviewer' },
+  { key: 'expertName', label: 'Reviewer' },
   { key: 'documentTitle', label: 'Document' },
   { key: 'requestedAt', label: 'Requested', render: (row) => formatDashboardDate(row.requestedAt), sortValue: (row) => row.requestedAt },
   { key: 'requestedCompletionAt', label: 'Due', render: (row) => formatDashboardDate(row.requestedCompletionAt), sortValue: (row) => row.requestedCompletionAt },
   { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
 ];
-const studentRequestColumns = [
+const expertRequestColumns = [
   { key: 'clientName', label: 'Client' },
   { key: 'documentTitle', label: 'Document' },
   { key: 'description', label: 'Focus area' },
@@ -546,8 +551,8 @@ const clientColumns = [
   { key: 'email', label: 'Email' },
   { key: 'createdAt', label: 'Joined', render: (row) => formatDashboardDate(row.createdAt) },
 ];
-const adminStudentColumns = [
-  { key: 'name', label: 'Student' },
+const adminExpertColumns = [
+  { key: 'name', label: 'Expert' },
   { key: 'university', label: 'University' },
   { key: 'expertise', label: 'Expertise', render: (row) => row.expertise.join(', ') },
   { key: 'completedReviews', label: 'Reviews' },
@@ -555,37 +560,37 @@ const adminStudentColumns = [
 ];
 const adminRequestColumns = [
   { key: 'clientName', label: 'Client' },
-  { key: 'studentName', label: 'Student' },
+  { key: 'expertName', label: 'Expert' },
   { key: 'documentTitle', label: 'Document' },
   { key: 'requestedAt', label: 'Requested', render: (row) => formatDashboardDate(row.requestedAt) },
   { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
 ];
 function verificationColumns(reload) {
   return [
-    { key: 'name', label: 'Student' },
+    { key: 'name', label: 'Expert' },
     { key: 'university', label: 'University' },
     { key: 'degree', label: 'Degree' },
     { key: 'verificationStatus', label: 'Status', render: (row) => <StatusBadge status={row.verificationStatus} /> },
-    { key: 'actions', label: 'Action', sortable: false, render: (row) => <VerificationButton student={row} reload={reload} /> },
+    { key: 'actions', label: 'Action', sortable: false, render: (row) => <VerificationButton expert={row} reload={reload} /> },
   ];
 }
-function VerificationButton({ student, reload }) {
+function VerificationButton({ expert, reload }) {
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
   async function verify() {
     setError('');
-    try { await updateStudentProfile(student.id, { verificationStatus: 'verified' }); setDone(true); await reload(); } catch (e) { setError(e.message); }
+    try { await updateExpertProfile(expert.id, { verificationStatus: 'verified' }); setDone(true); await reload(); } catch (e) { setError(e.message); }
   }
   return <><span role={error ? 'alert' : undefined}>{error}</span><button type="button" onClick={verify} disabled={done} className="inline-flex items-center gap-1 rounded-lg border border-[#d9e7d8] bg-[#f0f6ef] px-2.5 py-1.5 text-[9px] font-semibold text-[#42694a] disabled:opacity-50">{done ? 'Verified' : 'Verify'}<CheckCircle2 size={11} /></button></>;
 }
 
 const sectionTitle = {
-  client: { documents: 'My documents', 'create-document': 'Create document', 'ai-review': 'AI document review', 'law-students': 'Find law students', 'review-requests': 'Review requests', 'review-history': 'Review history', notifications: 'Notifications', profile: 'My profile', settings: 'Settings' },
-  student: { profile: 'My profile', 'review-requests': 'Review requests', 'active-reviews': 'Active reviews', 'completed-reviews': 'Completed reviews', expertise: 'My expertise', portfolio: 'Portfolio', notifications: 'Notifications', settings: 'Settings' },
-  admin: { users: 'User management', clients: 'Client management', students: 'Law student management', verification: 'Student verification', documents: 'Document management', reviews: 'Review management', analytics: 'Analytics & reports', notifications: 'Notifications', settings: 'Settings' },
+  client: { documents: 'My documents', 'create-document': 'Create document', 'ai-review': 'AI document review', 'experts': 'Find experts', 'review-requests': 'Review requests', 'review-history': 'Review history', notifications: 'Notifications', profile: 'My profile', settings: 'Settings' },
+  expert: { profile: 'My profile', 'review-requests': 'Review requests', 'active-reviews': 'Active reviews', 'completed-reviews': 'Completed reviews', expertise: 'My expertise', portfolio: 'Portfolio', notifications: 'Notifications', settings: 'Settings' },
+  admin: { users: 'User management', clients: 'Client management', experts: 'Expert management', verification: 'Expert verification', documents: 'Document management', reviews: 'Review management', analytics: 'Analytics & reports', notifications: 'Notifications', settings: 'Settings' },
 };
 const sectionDescription = {
-  client: { documents: 'Review the documents and drafts in your workspace.', 'create-document': 'Start a document from a reviewed template.', 'ai-review': 'Run advisory AI checks against a saved agreement version.', 'law-students': 'Browse verified law students who may be available to review a document.', 'review-requests': 'Follow review requests and expected completion dates.', 'review-history': 'Look back at completed or declined requests.', notifications: 'Updates about your documents and requests.', profile: 'Manage the account details shown in your workspace.', settings: 'View available account settings.' },
-  student: { profile: 'Manage your academic information and reviewer profile.', 'review-requests': 'Review invitations assigned to you.', 'active-reviews': 'Track work you have accepted.', 'completed-reviews': 'Your previously completed review requests.', expertise: 'Choose the subjects shown on your profile.', portfolio: 'A record of completed review work.', notifications: 'Updates about review requests and deadlines.', settings: 'View available account settings.' },
-  admin: { users: 'Search and filter member accounts across the platform.', clients: 'Review client accounts and their organization profiles.', students: 'Review student profiles, activity, and eligibility.', verification: 'Review pending student verification records.', documents: 'Search documents and their current workflow statuses.', reviews: 'Monitor submitted review requests and outcomes.', analytics: 'Platform-level trends and service health.', notifications: 'Platform administration updates.', settings: 'View available account settings.' },
+  client: { documents: 'Review the documents and drafts in your workspace.', 'create-document': 'Start a document from a reviewed template.', 'ai-review': 'Run advisory AI checks against a saved agreement version.', 'experts': 'Browse verified experts who may be available to review a document.', 'review-requests': 'Follow review requests and expected completion dates.', 'review-history': 'Look back at completed or declined requests.', notifications: 'Updates about your documents and requests.', profile: 'Manage the account details shown in your workspace.', settings: 'View available account settings.' },
+  expert: { profile: 'Manage your profile information and reviewer profile.', 'review-requests': 'Review invitations assigned to you.', 'active-reviews': 'Track work you have accepted.', 'completed-reviews': 'Your previously completed review requests.', expertise: 'Choose the subjects shown on your profile.', portfolio: 'A record of completed review work.', notifications: 'Updates about review requests and deadlines.', settings: 'View available account settings.' },
+  admin: { users: 'Search and filter member accounts across the platform.', clients: 'Review client accounts and their organization profiles.', experts: 'Review expert profiles, activity, and eligibility.', verification: 'Review pending expert verification records.', documents: 'Search documents and their current workflow statuses.', reviews: 'Monitor submitted review requests and outcomes.', analytics: 'Platform-level trends and service health.', notifications: 'Platform administration updates.', settings: 'View available account settings.' },
 };

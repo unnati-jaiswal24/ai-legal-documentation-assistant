@@ -1,3 +1,4 @@
+import {expertDirectory} from '../services/expertDirectoryService.js';
 import {productionReviewGate} from '../security/requestSecurity.js';
 import {log} from '../observability/logger.js';
 import {listReviewRequests,createReviewRequest,getReview,updateReview,annotateReview,feedbackReview,finalizeDraft} from '../services/reviewWorkflowService.js';
@@ -8,39 +9,13 @@ import { requireAuth } from "../middlewares/authMiddleware.js";
 export function createReviewRouter({db=prisma,authenticate=requireAuth}={}) {
   const router = Router();
 
-  // Public/Authenticated: GET /api/students - List verified law students
+  // Authenticated compatibility alias for the shared verified expert directory
   router.get("/students", authenticate, productionReviewGate(), async (_req, res) => {
     try {
-      const profiles = await db.studentProfile.findMany({
-        where: { verificationStatus: "VERIFIED", user: { deletedAt: null } },
-        include: {
-          user: {
-            select: {
-              userId: true,
-              fullName: true,
-            },
-          },
-        },
-        orderBy: { rating: "desc" },
-      });
-
-      return res.json(
-        profiles.map((sp) => ({
-          id: sp.studentId,
-          userId: sp.userId,
-          name: sp.user.fullName,
-          university: sp.university,
-          degree: sp.degree,
-          academicYear: sp.academicYear,
-          expertise: sp.expertise,
-          verificationStatus: sp.verificationStatus.toLowerCase(),
-          completedReviews: sp.completedReviews,
-          rating: sp.rating,
-        }))
-      );
+      return res.json((await expertDirectory({db})).filter(e=>e.reviewerId).map(e=>({...e,id:e.reviewerId})));
     } catch (err) {
       log('error',"List students error:",{code:err.code||'request_failed'});
-      return res.status(500).json({ error: "Failed to list law students." });
+      return res.status(500).json({ error: "Failed to list experts." });
     }
   });
 

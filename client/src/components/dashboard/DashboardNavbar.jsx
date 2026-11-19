@@ -21,7 +21,7 @@ export default function DashboardNavbar({ role, person, notifications, onMobileM
 
   function submitSearch(event) {
     event.preventDefault();
-    const section = role === 'admin' ? 'users' : role === 'student' ? 'review-requests' : 'documents';
+    const section = role === 'admin' ? 'users' : role === 'expert' ? 'review-requests' : 'documents';
     const query = search.trim();
     navigate(`/dashboard/${role}/${section}${query ? `?q=${encodeURIComponent(query)}` : ''}`);
   }
@@ -35,7 +35,7 @@ export default function DashboardNavbar({ role, person, notifications, onMobileM
           <input value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search dashboard" placeholder="Search anything..." className="w-full bg-transparent text-[10px] text-[#465147] outline-none placeholder:text-[#9aa197] dark:text-[#d4dbd2]" />
           <kbd className="rounded border border-[#e5e7df] px-1 py-0.5 text-[8px] text-[#9aa197] dark:border-[#39443a]">⌘ K</kbd>
         </form>
-        <span className="truncate text-[10px] font-medium text-[#879084] sm:hidden">{role === 'admin' ? 'Platform admin' : role === 'student' ? 'Student workspace' : 'Client workspace'}</span>
+        <span className="truncate text-[10px] font-medium text-[#879084] sm:hidden">{role === 'admin' ? 'Platform admin' : role === 'expert' ? 'Expert workspace' : 'Client workspace'}</span>
       </div>
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
         <button type="button" onClick={toggleTheme} disabled={loading || !!error || savingTheme} aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'} className="flex h-9 w-9 items-center justify-center rounded-full text-[#6d776c] hover:bg-[#eff2ec] dark:text-[#c0c8bf] dark:hover:bg-[#29332a]">{darkMode ? <Sun size={16} /> : <Moon size={16} />}</button>

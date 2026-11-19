@@ -2,6 +2,7 @@ import {log} from '../observability/logger.js';
 import { Router } from "express";
 import { z } from "zod";
 import { prisma, audit } from "../lib/db.js";
+import { expertDirectory } from '../services/expertDirectoryService.js';
 import { requireAuth } from "../middlewares/authMiddleware.js";
 
 const createConsultationSchema = z.object({
@@ -14,44 +15,26 @@ const postMessageSchema = z.object({
   messageText: z.string().trim().min(1, "Message text is required"),
 });
 
-export function createConsultationRouter() {
+export function createConsultationRouter({db=prisma,authenticate=requireAuth}={}) {
   const router = Router();
 
   // All consultation and expert routes require authentication
-  router.use(["/experts", "/consultations"], requireAuth);
+  router.use(["/experts", "/consultations"], authenticate);
 
   // GET /api/experts
   router.get("/experts", async (_req, res) => {
     try {
-      const experts = await prisma.expert.findMany({
-        where: { verificationStatus: "VERIFIED", user: { deletedAt: null } },
-        include: {
-          user: true,
-          specializations: { include: { specialization: true } },
-          languages: true,
-        },
-      });
-
-      return res.json(
-        experts.map((e) => ({
-          id: e.expertId,
-          name: e.user.fullName,
-          barCouncilId: e.barCouncilId,
-          specialization: e.specializations.map((s) => s.specialization.specializationName).join(", "),
-          isAvailable: e.isAvailable,
-          languages: e.languages.map((l) => l.languageCode),
-        }))
-      );
+      return res.json(await expertDirectory({db}));
     } catch (err) {
       log('error',"Fetch experts error:",{code:err.code||'request_failed'});
-      return res.status(500).json({ error: "Failed to fetch advocates." });
+      return res.status(500).json({ error: "Failed to fetch experts." });
     }
   });
 
   // GET /api/consultations
   router.get("/consultations", async (req, res) => {
     try {
-      const consultations = await prisma.consultation.findMany({
+      const consultations = await db.consultation.findMany({
         where: {
           OR: [
             { draft: { userId: req.user.id } },
@@ -81,6 +64,7 @@ export function createConsultationRouter() {
                 name: c.expert.user.fullName,
               }
             : null,
+          canReply: c.draft?.userId===req.user.id || c.expert?.userId===req.user.id && req.user.roles?.includes('EXPERT') && c.expert?.verificationStatus==='VERIFIED',
           draftTitle: c.draft?.template?.documentType?.typeName || "Draft Agreement",
           messages: c.messages.map((m) => ({
             id: m.messageId,
@@ -107,7 +91,7 @@ export function createConsultationRouter() {
     const { draftId, expertId, query } = parse.data;
 
     try {
-      const draft = await prisma.draft.findFirst({
+      const draft = await db.draft.findFirst({
         where: { draftId, userId: req.user.id },
       });
 
@@ -115,16 +99,11 @@ export function createConsultationRouter() {
         return res.status(404).json({ error: "Associated draft not found." });
       }
 
-      // If no expert was chosen, pick an available verified expert
-      let assignedExpertId = expertId;
-      if (!assignedExpertId) {
-        const defaultExpert = await prisma.expert.findFirst({
-          where: { verificationStatus: "VERIFIED", isAvailable: true },
-        });
-        assignedExpertId = defaultExpert?.expertId;
-      }
+      const eligible = await db.expert.findFirst({where:{...(expertId?{expertId}:{}),verificationStatus:'VERIFIED',isAvailable:true,user:{deletedAt:null,userId:{not:req.user.id},userRoles:{some:{role:{roleName:'EXPERT'}}}}},orderBy:{expertId:'asc'}});
+      if(!eligible)return res.status(expertId?400:409).json({error:'Choose an available verified expert other than yourself.'});
+      const assignedExpertId=eligible.expertId;
 
-      const consultation = await prisma.consultation.create({
+      const consultation = await db.consultation.create({
         data: {
           draftId,
           expertId: assignedExpertId || null,
@@ -144,7 +123,7 @@ export function createConsultationRouter() {
         },
       });
 
-      await audit(prisma, req.user.id, "CONSULTATION_REQUESTED", "Consultation", consultation.consultationId);
+      await audit(db, req.user.id, "CONSULTATION_REQUESTED", "Consultation", consultation.consultationId);
 
       return res.status(201).json({
         id: consultation.consultationId,
@@ -183,7 +162,7 @@ export function createConsultationRouter() {
     }
 
     try {
-      const consultation = await prisma.consultation.findUnique({
+      const consultation = await db.consultation.findUnique({
         where: { consultationId },
         include: {
           draft: true,
@@ -197,13 +176,13 @@ export function createConsultationRouter() {
 
       // Check authorization (must be draft owner or assigned expert)
       const isOwner = consultation.draft.userId === req.user.id;
-      const isAssignedExpert = consultation.expert?.userId === req.user.id;
+      const isAssignedExpert = consultation.expert?.userId === req.user.id && consultation.expert.verificationStatus==='VERIFIED' && req.user.roles?.includes('EXPERT');
 
       if (!isOwner && !isAssignedExpert) {
         return res.status(403).json({ error: "You are not a participant in this consultation." });
       }
 
-      const message = await prisma.consultationMessage.create({
+      const message = await db.consultationMessage.create({
         data: {
           consultationId,
           senderUserId: req.user.id,
@@ -214,7 +193,7 @@ export function createConsultationRouter() {
 
       // Update consultation status if expert replied
       if (isAssignedExpert && consultation.status !== "ANSWERED") {
-        await prisma.consultation.update({
+        await db.consultation.update({
           where: { consultationId },
           data: { status: "ANSWERED" },
         });

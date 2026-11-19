@@ -8,7 +8,7 @@ import SectionCard from '../../components/dashboard/SectionCard';
 import StatCard from '../../components/dashboard/StatCard';
 import StatusBadge from '../../components/dashboard/StatusBadge';
 import useDashboardData from '../../hooks/useDashboardData';
-import { onboardStudent, updateStudentProfile } from '../../services/studentService';
+import { onboardExpert, updateExpertProfile } from '../../services/expertService';
 import AiSystemStatus from '../../components/ai/AiSystemStatus';
 import UserAccountActions from '../../components/dashboard/UserAccountActions';
 import { formatDashboardDate, titleCase } from '../../utils/dashboardFormatters';
@@ -22,18 +22,18 @@ const rangeOptions = [
 
 const managementTabs = [
   { id: 'users', label: 'Recently registered users' },
-  { id: 'verification', label: 'Student verification' },
+  { id: 'verification', label: 'Expert verification' },
   { id: 'documents', label: 'Recent documents' },
   { id: 'reviews', label: 'Review requests' },
 ];
 
-function OnboardStudentCard({ expertiseAreas = [], onCompleted, onCancel }) {
+function OnboardExpertCard({ expertiseAreas = [], onCompleted, onCancel }) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [universityId, setUniversityId] = useState('');
   const [degree, setDegree] = useState('');
-  const [academicYear, setAcademicYear] = useState('3');
+  const [academicYear, setAcademicYear] = useState('');
   const [selectedExpertise, setSelectedExpertise] = useState([]);
   const [additionalExpertise, setAdditionalExpertise] = useState('');
   const [saving, setSaving] = useState(false);
@@ -50,7 +50,7 @@ function OnboardStudentCard({ expertiseAreas = [], onCompleted, onCancel }) {
     setSaving(true);
     setError('');
     try {
-      await onboardStudent({
+      await onboardExpert({
         fullName,
         email,
         password,
@@ -62,7 +62,7 @@ function OnboardStudentCard({ expertiseAreas = [], onCompleted, onCancel }) {
       });
       onCompleted?.();
     } catch (err) {
-      setError(err.message || 'Failed to onboard student.');
+      setError(err.message || 'Failed to onboard expert.');
     } finally {
       setSaving(false);
     }
@@ -72,8 +72,8 @@ function OnboardStudentCard({ expertiseAreas = [], onCompleted, onCancel }) {
     <div className="mb-5 rounded-2xl border border-[#d9e7d8] bg-[#f7faf6] p-5 dark:border-[#303a31] dark:bg-[#1f2820]">
       <div className="flex items-center justify-between border-b border-[#e2ece0] pb-3 dark:border-[#2f3d31]">
         <div>
-          <h3 className="text-xs font-semibold text-[#29332a] dark:text-[#e8ece6]">Onboard new law student</h3>
-          <p className="mt-0.5 text-[9px] text-[#747c73] dark:text-[#aab3a9]">Create reviewer credentials and profile for academic contract review.</p>
+          <h3 className="text-xs font-semibold text-[#29332a] dark:text-[#e8ece6]">Onboard new expert</h3>
+          <p className="mt-0.5 text-[9px] text-[#747c73] dark:text-[#aab3a9]">Create reviewer credentials and profile for document review.</p>
         </div>
         {onCancel && (
           <button type="button" onClick={onCancel} className="text-[10px] font-semibold text-[#6d776c] hover:underline">
@@ -87,11 +87,11 @@ function OnboardStudentCard({ expertiseAreas = [], onCompleted, onCancel }) {
       <form onSubmit={handleSubmit} className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
         <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">
           Full Name
-          <input required type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Student full name" className="form-control mt-1 text-[11px]" />
+          <input required type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Expert full name" className="form-control mt-1 text-[11px]" />
         </label>
         <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">
           Email address
-          <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="student@lawschool.edu.in" className="form-control mt-1 text-[11px]" />
+          <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="expert@example.com" className="form-control mt-1 text-[11px]" />
         </label>
         <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">
           Initial Password
@@ -99,16 +99,16 @@ function OnboardStudentCard({ expertiseAreas = [], onCompleted, onCancel }) {
         </label>
         <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">
           University
-          <input required value={universityId} onChange={e => setUniversityId(e.target.value)} placeholder="University name" className="form-control mt-1 text-[11px]" />
+          <input value={universityId} onChange={e => setUniversityId(e.target.value)} placeholder="University name" className="form-control mt-1 text-[11px]" />
         </label>
         <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">
           Degree
-          <input required type="text" value={degree} onChange={(e) => setDegree(e.target.value)} placeholder="e.g. B.A. LL.B. (Hons.)" className="form-control mt-1 text-[11px]" />
+          <input type="text" value={degree} onChange={(e) => setDegree(e.target.value)} placeholder="e.g. B.A. LL.B. (Hons.)" className="form-control mt-1 text-[11px]" />
         </label>
         <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">
           Academic Year
           <select value={academicYear} onChange={(e) => setAcademicYear(e.target.value)} className="form-control mt-1 text-[11px]">
-            {[1, 2, 3, 4, 5].map((y) => <option key={y} value={y}>Year {y}</option>)}
+            <option value="">Not applicable</option>{[1, 2, 3, 4, 5].map((y) => <option key={y} value={y}>Year {y}</option>)}
           </select>
         </label>
         <div className="sm:col-span-2 md:col-span-3">
@@ -148,15 +148,15 @@ export default function AdminDashboard() {
   const summary = data?.analytics.summary;
   const sortedUsers = [...(data?.users || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   const userRows = sortedUsers.map((user) => ({ ...user, roleLabel: user.roles.map(titleCase).join(', '), status: user.status || '—' }));
-  const pendingStudents = (data?.studentRows || []).filter((student) => student.verificationStatus === 'pending');
+  const pendingExperts = (data?.expertRows || []).filter((expert) => expert.verificationStatus === 'pending');
   const sortedDocuments = [...(data?.documentsWithTypes || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   const sortedRequests = [...(data?.requestRows || [])].sort((a, b) => new Date(b.requestedAt) - new Date(a.requestedAt));
-  const eligibleStudents = [...(data?.studentRows || [])].filter((student) => student.verificationStatus === 'verified');
-  const activeStudents = [...eligibleStudents].sort((a, b) => b.completedReviews - a.completedReviews).slice(0, 5);
+  const eligibleExperts = [...(data?.expertRows || [])].filter((expert) => expert.verificationStatus === 'verified');
+  const activeExperts = [...eligibleExperts].sort((a, b) => b.completedReviews - a.completedReviews).slice(0, 5);
   const expertiseCounts = useMemo(() => (data?.expertiseAreas || []).map((area) => ({
     ...area,
-    count: (data?.students || []).filter((student) => student.expertiseIds.includes(area.id)).length,
-  })), [data?.expertiseAreas, data?.students]);
+    count: (data?.experts || []).filter((expert) => expert.expertiseIds.includes(area.id)).length,
+  })), [data?.expertiseAreas, data?.experts]);
   const maximumExpertise = Math.max(...expertiseCounts.map((item) => item.count), 1);
   const typeNames = data?.documentTypes.map((type) => type.name) || [];
   const userRange = (
@@ -165,11 +165,11 @@ export default function AdminDashboard() {
     </select>
   );
 
-  async function verifyStudent(studentId) {
+  async function verifyExpert(reviewerId) {
     setMessage('');
     try {
-      await updateStudentProfile(studentId, { verificationStatus: 'verified' });
-      setMessage('Student marked verified.');
+      await updateExpertProfile(reviewerId, { verificationStatus: 'verified' });
+      setMessage('Expert marked verified.');
       await reload();
     } catch (error) {
       setMessage(error.message);
@@ -184,11 +184,11 @@ export default function AdminDashboard() {
     { key: 'createdAt', label: 'Joined', render: (row) => formatDashboardDate(row.createdAt), sortValue: (row) => row.createdAt },
   ];
   const verificationColumns = [
-    { key: 'name', label: 'Student', render: (row) => <span className="font-semibold text-[#465147] dark:text-[#d4dbd2]">{row.name}</span> },
+    { key: 'name', label: 'Expert', render: (row) => <span className="font-semibold text-[#465147] dark:text-[#d4dbd2]">{row.name}</span> },
     { key: 'university', label: 'University' },
     { key: 'degree', label: 'Degree' },
     { key: 'verificationStatus', label: 'Status', render: (row) => <StatusBadge status={row.verificationStatus} /> },
-    { key: 'actions', label: 'Action', sortable: false, render: (row) => <button type="button" onClick={() => verifyStudent(row.id)} className="rounded-lg border border-[#d9e7d8] bg-[#f0f6ef] px-2.5 py-1.5 text-[9px] font-semibold text-[#42694a] hover:bg-[#e6f0e5]">Verify</button> },
+    { key: 'actions', label: 'Action', sortable: false, render: (row) => <button type="button" onClick={() => verifyExpert(row.id)} className="rounded-lg border border-[#d9e7d8] bg-[#f0f6ef] px-2.5 py-1.5 text-[9px] font-semibold text-[#42694a] hover:bg-[#e6f0e5]">Verify</button> },
   ];
   const documentColumns = [
     { key: 'title', label: 'Document', render: (row) => <span className="font-semibold text-[#465147] dark:text-[#d4dbd2]">{row.title}</span> },
@@ -199,7 +199,7 @@ export default function AdminDashboard() {
   ];
   const requestColumns = [
     { key: 'clientName', label: 'Client' },
-    { key: 'studentName', label: 'Reviewer' },
+    { key: 'expertName', label: 'Reviewer' },
     { key: 'documentTitle', label: 'Document' },
     { key: 'requestedAt', label: 'Requested', render: (row) => formatDashboardDate(row.requestedAt), sortValue: (row) => row.requestedAt },
     { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
@@ -220,7 +220,7 @@ export default function AdminDashboard() {
               onClick={() => setShowOnboard((v) => !v)}
               className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-[#31583b] px-3 text-[10px] font-semibold text-white hover:bg-[#284b32] dark:bg-[#779779] dark:text-[#101a12]"
             >
-              <UserPlus size={13} /> {showOnboard ? 'Close' : 'Onboard law student'}
+              <UserPlus size={13} /> {showOnboard ? 'Close' : 'Onboard expert'}
             </button>
             {userRange}
           </div>
@@ -228,11 +228,11 @@ export default function AdminDashboard() {
       />
 
       {showOnboard && (
-        <OnboardStudentCard
+        <OnboardExpertCard
           expertiseAreas={data?.expertiseAreas || []}
           onCompleted={async () => {
             setShowOnboard(false);
-            setMessage('Law student onboarded successfully. They can now log in and accept review requests.');
+            setMessage('Expert onboarded successfully. They can now log in and accept review requests.');
             await reload();
           }}
           onCancel={() => setShowOnboard(false)}
@@ -244,8 +244,8 @@ export default function AdminDashboard() {
       <section aria-label="Platform statistics" className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard label="Total users" value={summary?.totalUsers.toLocaleString('en-IN') ?? '—'} icon={Users} helper="Registered database accounts" />
         <StatCard label="Total clients" value={summary?.totalClients.toLocaleString('en-IN') ?? '—'} icon={Users} tone="blue" helper="Registered client accounts" />
-        <StatCard label="Law students" value={summary?.totalLawStudents ?? '—'} icon={GraduationCap} tone="purple" helper={`${summary?.verifiedStudents ?? 0} verified`} />
-        <StatCard label="Pending verifications" value={summary?.pendingVerifications ?? '—'} icon={ShieldCheck} tone="amber" helper="Student profiles in queue" />
+        <StatCard label="Experts" value={summary?.totalExperts ?? '—'} icon={GraduationCap} tone="purple" helper={`${summary?.verifiedExperts ?? 0} verified`} />
+        <StatCard label="Pending verifications" value={summary?.pendingVerifications ?? '—'} icon={ShieldCheck} tone="amber" helper="Expert profiles in queue" />
         <StatCard label="Total documents" value={summary?.totalDocuments.toLocaleString('en-IN') ?? '—'} icon={FileText} tone="blue" helper="All document types" />
         <StatCard label="Review requests" value={summary?.totalReviewRequests.toLocaleString('en-IN') ?? '—'} icon={Activity} tone="purple" helper={`${summary?.reviewCompletionRate ?? 0}% completion rate`} />
         <StatCard label="Completed reviews" value={summary?.completedReviews.toLocaleString('en-IN') ?? '—'} icon={Check} helper="Feedback delivered" />
@@ -257,20 +257,20 @@ export default function AdminDashboard() {
       <div className="grid gap-4 xl:grid-cols-[1.4fr_0.8fr]">
         <AnalyticsChart
           title="User registration trends"
-          description="New client and student accounts by month"
+          description="New client and expert accounts by month"
           data={data?.analytics.registrations || []}
           series={[
             { key: 'clients', label: 'Clients', color: '#31583b' },
-            { key: 'students', label: 'Law students', color: '#c58b68' },
+            { key: 'experts', label: 'Experts', color: '#c58b68' },
           ]}
         />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
-          <DonutChart title="Client and student roles" totalLabel="memberships" data={[
+          <DonutChart title="Client and expert roles" totalLabel="memberships" data={[
             { label: 'Clients', count: summary?.totalClients || 0, color: '#31583b' },
-            { label: 'Law students', count: summary?.totalLawStudents || 0, color: '#c58b68' },
+            { label: 'Experts', count: summary?.totalExperts || 0, color: '#c58b68' },
           ]} />
-          <DonutChart title="Student verification" totalLabel="students" data={[
-            { label: 'Verified', count: summary?.verifiedStudents || 0, color: '#78977b' },
+          <DonutChart title="Expert verification" totalLabel="experts" data={[
+            { label: 'Verified', count: summary?.verifiedExperts || 0, color: '#78977b' },
             { label: 'Pending', count: summary?.pendingVerifications || 0, color: '#d8c88c' },
           ]} />
 
@@ -307,20 +307,20 @@ export default function AdminDashboard() {
             <div className="space-y-3">
               <div className="rounded-xl bg-[#f7f8f4] p-3 dark:bg-[#202820]"><p className="text-[9px] text-[#879084]">Review completion</p><p className="mt-1 text-xl font-semibold text-[#354136] dark:text-[#e0e6df]">{summary?.reviewCompletionRate}%</p><div className="mt-2 h-1.5 rounded-full bg-[#e8ece5] dark:bg-[#303a31]"><span className="block h-full rounded-full bg-[#78977b]" style={{ width: `${summary?.reviewCompletionRate || 0}%` }} /></div></div>
               <div className="rounded-xl bg-[#f7f8f4] p-3 dark:bg-[#202820]"><p className="text-[9px] text-[#879084]">Average turnaround</p><p className="mt-1 text-xl font-semibold text-[#354136] dark:text-[#e0e6df]">{summary?.averageTurnaroundHours ?? '—'} <span className="text-xs font-medium">hours</span></p></div>
-              <div className="rounded-xl bg-[#f7f8f4] p-3 dark:bg-[#202820]"><p className="text-[9px] text-[#879084]">Verified students</p><p className="mt-1 text-xl font-semibold text-[#354136] dark:text-[#e0e6df]">{summary?.verifiedStudents} <span className="text-xs font-medium text-[#879084]">of {summary?.totalLawStudents}</span></p></div>
+              <div className="rounded-xl bg-[#f7f8f4] p-3 dark:bg-[#202820]"><p className="text-[9px] text-[#879084]">Verified experts</p><p className="mt-1 text-xl font-semibold text-[#354136] dark:text-[#e0e6df]">{summary?.verifiedExperts} <span className="text-xs font-medium text-[#879084]">of {summary?.totalExperts}</span></p></div>
             </div>
           </div>
         </SectionCard>
-        <SectionCard title="Law student analytics" description="Verified reviewers, activity, and areas of expertise." action={<Link to="/dashboard/admin/students" className="text-[10px] font-semibold text-[#55775d] hover:underline">Manage students</Link>}>
+        <SectionCard title="Expert analytics" description="Verified reviewers, activity, and areas of expertise." action={<Link to="/dashboard/admin/experts" className="text-[10px] font-semibold text-[#55775d] hover:underline">Manage experts</Link>}>
           <div className="grid gap-4 p-4 sm:grid-cols-2">
             <div>
-              <p className="mb-3 text-[10px] font-semibold text-[#6d776c] dark:text-[#b4bdb2]">Most active students</p>
+              <p className="mb-3 text-[10px] font-semibold text-[#6d776c] dark:text-[#b4bdb2]">Most active experts</p>
               <ol className="space-y-3">
-                {activeStudents.map((student, index) => (
-                  <li key={student.id} className="flex items-center gap-2.5">
+                {activeExperts.map((expert, index) => (
+                  <li key={expert.id} className="flex items-center gap-2.5">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#edf3ec] text-[9px] font-semibold text-[#55775d] dark:bg-[#29352b] dark:text-[#b4c8b1]">{index + 1}</span>
-                    <span className="min-w-0 flex-1"><span className="block truncate text-[10px] font-medium text-[#465147] dark:text-[#d4dbd2]">{student.name}</span><span className="text-[9px] text-[#92998f]">{student.completedReviews} reviews</span></span>
-                    <span className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-[#8d743c]">★ {student.rating?.toFixed(1) || '—'}</span>
+                    <span className="min-w-0 flex-1"><span className="block truncate text-[10px] font-medium text-[#465147] dark:text-[#d4dbd2]">{expert.name}</span><span className="text-[9px] text-[#92998f]">{expert.completedReviews} reviews</span></span>
+                    <span className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-[#8d743c]">★ {expert.rating?.toFixed(1) || '—'}</span>
                   </li>
                 ))}
               </ol>
@@ -335,7 +335,7 @@ export default function AdminDashboard() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-4 text-[9px] text-[#879084]">{pendingStudents.length} students awaiting verification</p>
+              <p className="mt-4 text-[9px] text-[#879084]">{pendingExperts.length} experts awaiting verification</p>
             </div>
           </div>
         </SectionCard>
@@ -348,7 +348,7 @@ export default function AdminDashboard() {
           ))}
         </div>
         {activeTab === 'users' && <DataTable columns={userColumns} rows={userRows} searchPlaceholder="Search registered users" pageSize={6}  />}
-        {activeTab === 'verification' && <DataTable columns={verificationColumns} rows={pendingStudents} searchPlaceholder="Search students awaiting verification" pageSize={6} filterOptions={[{ value: 'pending', label: 'Pending' }]} />}
+        {activeTab === 'verification' && <DataTable columns={verificationColumns} rows={pendingExperts} searchPlaceholder="Search experts awaiting verification" pageSize={6} filterOptions={[{ value: 'pending', label: 'Pending' }]} />}
         {activeTab === 'documents' && <DataTable columns={documentColumns} rows={sortedDocuments} searchPlaceholder="Search recent documents" pageSize={6} filterOptions={[{ value: 'in_progress', label: 'In progress' }, { value: 'generated', label: 'Generated' }, { value: 'under_review', label: 'Under review' }, { value: 'finalized', label: 'Finalized' }]} />}
         {activeTab === 'reviews' && <DataTable columns={requestColumns} rows={sortedRequests} searchPlaceholder="Search review requests" pageSize={6} filterOptions={[{ value: 'pending', label: 'Pending' }, { value: 'accepted', label: 'Accepted' }, { value: 'completed', label: 'Completed' }, { value: 'rejected', label: 'Rejected' }, { value: 'cancelled', label: 'Cancelled' }]} />}
       </SectionCard>
