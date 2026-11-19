@@ -54,3 +54,12 @@ Tests cover persistence and account isolation, default and partial preferences, 
 
 
 Intake follow-up (2026-11-19): the full fictional cafe scenario now succeeds through the actual local model and durable suggestion endpoint after per-proposal grounding/normalization fixes. See `ai-subsystem.md` for the functional smoke result and remaining model limits. The chat now supports 8,000-character sends, non-truncating pastes, bounded history, and retries that do not duplicate the failed turn. All suggestions still require explicit confirmation.
+
+
+## Saved agreement review and revisions (2026-11-19)
+
+The saved-version page offers an optional **Check my agreement** action with explicit consent, expandable plain-language AI observations, inline editing, and a read-only paper-style preview of the persisted snapshot. References remain available inside each observation; AI severity labels are presented as points worth checking, never as legal approval. Editing is available without running AI.
+
+The inline editor loads the current working draft rather than silently restoring an older version. It supports manual answer updates (with optimistic revision checks) and optional full-clause custom wording. Unconfirmed AI suggestions are excluded from accepted values. **Save changes only** persists the working draft; **Save & create new version** saves edits and asks the existing validated generation endpoint for a new immutable snapshot. Saved versions and their AI checks remain tied to their original version and content hash. A new version requires a separate AI check. Existing review/finalization locks still prevent editing. Custom wording replaces that whole clause, as the editor explains.
+
+Saving and generation are separate requests: if generation fails, successfully saved draft changes remain available for correction and retry, and the UI explains the failure. Source citations and document text are rendered as escaped React content. The document view uses the saved clauses and captured party/date fields, with numbered headings and signature lines; it does not display the generated Markdown source.

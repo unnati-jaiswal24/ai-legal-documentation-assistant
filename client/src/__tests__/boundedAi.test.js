@@ -68,6 +68,11 @@ describe('Bounded AI client',()=>{
   const html=renderToStaticMarkup(createElement(PreReviewFindings,{result}));assert.match(html,/&lt;script&gt;/);assert.match(html,/&lt;source&gt;/);assert.doesNotMatch(html,/UNCITED/);assert.match(html,/do not approve/);
   const empty=renderToStaticMarkup(createElement(PreReviewFindings,{result:{...result,findings:[]}}));assert.match(empty,/does not establish legal validity/);
  });
+ it('document preview renders frozen clause text and signatures without executable HTML or markdown headings',async()=>{
+  const {default:Document}=await vite.ssrLoadModule('./src/components/DocumentPreview.jsx');
+  const version={versionNo:4,contentJson:{template:{documentType:'Saved agreement'},fields:{client_name:'Saved client',freelancer_name:'Saved freelancer',effective_date:'2026-11-19'},clauses:[{clauseId:1,title:'Terms',legalText:'Saved **important** terms. <script>bad</script>'}]}};
+  const html=renderToStaticMarkup(createElement(Document,{version}));assert.match(html,/<strong>important<\/strong>/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<script>/);assert.match(html,/Saved client/);assert.match(html,/Saved freelancer/);assert.match(html,/Signature:/);assert.match(html,/Read-only/);assert.doesNotMatch(html,/###|\*\*important/);
+ });
  it('renders suggestions separately with explicit confirmation and escaped evidence',async()=>{
   const {default:Suggestions}=await vite.ssrLoadModule('./src/components/ai/AiFieldSuggestions.jsx');
   const html=renderToStaticMarkup(createElement(Suggestions,{suggestions:[{fieldKey:'fee',value:'80000',evidence:'<script>not instructions</script>'}],fields:[{fieldKey:'fee',labelPlain:'Agreed fee'}],onConfirm(){assert.fail('Rendering must not apply values');},onDismiss(){}}));

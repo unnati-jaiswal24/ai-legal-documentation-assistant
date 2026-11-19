@@ -1,5 +1,5 @@
-import PreReviewPanel from '../components/ai/PreReviewPanel';
-import { useCallback, useState } from 'react';
+import SavedVersionWorkspace from '../components/SavedVersionWorkspace';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ClipboardCheck, Download, FileText, MessageSquare, RefreshCw, Sparkles } from 'lucide-react';
 import { versions as fetchVersions } from '../api/drafts';
@@ -44,6 +44,9 @@ export default function Documents() {
   const [savedVersion, setSavedVersion] = useState(null);
   const [versionLoading, setVersionLoading] = useState(false);
   const [versionError, setVersionError] = useState('');
+  const [versionNotice, setVersionNotice] = useState('');
+  const savedSection = useRef(null);
+  useEffect(() => { if (savedVersion) savedSection.current?.scrollIntoView({ block: 'start' }); }, [savedVersion]);
   const loadVersions = useCallback(() => fetchVersions(id).then(unwrapVersions), [id]);
   const { data: versions, loading, error, reload } = useAsyncData(loadVersions);
   const items = [...(versions || [])].sort((a, b) => (b.versionNo ?? b.version_no ?? 0) - (a.versionNo ?? a.version_no ?? 0));
@@ -53,6 +56,7 @@ export default function Documents() {
   async function viewVersion(versionNo) {
     setVersionLoading(true);
     setVersionError('');
+    setVersionNotice('');
     setSavedVersion(null);
     try {
       setSavedVersion(await api.version(id, versionNo));
@@ -71,7 +75,7 @@ export default function Documents() {
         description="Review available exports and finish the agreement checklist before sharing."
         actions={
           <>
-            <Link to={`/drafts/${id}/consult`} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#dfe2d9] bg-white px-4 text-xs font-semibold text-[#465147] hover:bg-[#f8f9f6] dark:border-[#39443a] dark:bg-[#1b231c] dark:text-[#d4dbd2] dark:hover:bg-[#242d25]"><MessageSquare size={14} /> Ask a lawyer</Link>
+            <Link to={`/drafts/${id}/consult`} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#dfe2d9] bg-white px-4 text-xs font-semibold text-[#465147] hover:bg-[#f8f9f6] dark:border-[#39443a] dark:bg-[#1b231c] dark:text-[#d4dbd2] dark:hover:bg-[#242d25]"><MessageSquare size={14} /> Ask an expert</Link>
             <Link to={`/drafts/${id}/fill`} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#31583b] px-4 text-xs font-semibold text-white hover:bg-[#284b32] dark:bg-[#779779] dark:text-[#101a12]"><RefreshCw size={14} /> Edit answers</Link>
           </>
         }
@@ -165,22 +169,7 @@ export default function Documents() {
           <p className="border-t border-[#ecece6] px-5 py-3 text-[10px] leading-5 text-[#858c82] dark:border-[#303a31] dark:text-[#9ca69c] sm:px-6">
             Generating after editing creates a new version. Saved versions keep their original content.
           </p>
-          <div aria-live="polite">
-            {versionLoading && <div className="p-5"><LoadingState label="Loading saved version…" /></div>}
-            {versionError && <div className="p-5"><ErrorState message={versionError} /></div>}
-            {savedVersion && (
-              <section className="border-t border-[#ecece6] p-5 dark:border-[#303a31]" aria-label={`Saved version ${savedVersion.versionNo}`}>
-                <div className="mb-4 flex items-center justify-between gap-3">
-                  <h2 className="text-sm font-semibold">Saved version {savedVersion.versionNo}</h2>
-                  <button type="button" onClick={() => setSavedVersion(null)} className="app-link text-xs">Close saved version</button>
-                </div>
-                <p className="mb-4 text-xs">This is the agreement as generated on {formatDateTime(savedVersion.generatedAt)}.</p>
-                <Link className="app-link text-sm" to={`/drafts/${id}/request-review?version=${savedVersion.versionNo}`}>Request human review of this version</Link>
-                <PreReviewPanel key={`${id}:${savedVersion.contentHash}`} draftId={id} versionNo={savedVersion.versionNo} contentHash={savedVersion.contentHash}/>
-                <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-6">{savedVersion.contentText}</pre>
-              </section>
-            )}
-          </div>
+
         </Card>
 
         <Card className="p-5">
@@ -206,6 +195,23 @@ export default function Documents() {
           </p>
         </Card>
       </div>
+          <div>
+            {versionLoading && <div className="p-5"><LoadingState label="Loading saved version…" /></div>}
+            {versionError && <div className="p-5"><ErrorState message={versionError} /></div>}
+            {savedVersion && (
+              <section ref={savedSection} className="mt-6 scroll-mt-6 rounded-2xl border border-[#ecece6] bg-white p-4 sm:p-6 dark:border-[#303a31] dark:bg-[#1b231c]" aria-label={`Saved version ${savedVersion.versionNo}`}>
+                {versionNotice && <p role="status" className="mb-4 rounded-xl bg-[#eef4e9] p-3 text-sm dark:bg-[#293d2c]">{versionNotice}</p>}
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <h2 className="text-sm font-semibold">Saved version {savedVersion.versionNo}</h2>
+                  <button type="button" onClick={() => setSavedVersion(null)} className="app-link text-xs">Close saved version</button>
+                </div>
+                <p className="mb-4 text-xs">This is the agreement as generated on {formatDateTime(savedVersion.generatedAt)}.</p>
+                <Link className="app-link text-sm" to={`/drafts/${id}/request-review?version=${savedVersion.versionNo}`}>Request human review of this version</Link>
+                <SavedVersionWorkspace key={`${id}:${savedVersion.contentHash}`} draftId={id} version={savedVersion} onCreated={async versionNo => { const version = await api.version(id, versionNo); setSavedVersion(version); reload(); setVersionNotice(`Version ${versionNo} created. Your earlier versions are still available above.`); }}/>
+
+              </section>
+            )}
+          </div>
     </div>
   );
 }
