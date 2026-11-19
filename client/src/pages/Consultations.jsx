@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, FileText, LoaderCircle, MessageCircle, RefreshCw, Search, Send } from 'lucide-react';
 import { consultations, replyToConsultation } from '../api/consultations';
 import { useAuth } from '../auth/AuthContext';
@@ -14,8 +14,11 @@ function activity(item) { return new Date(item.messages.at(-1)?.sentAt||item.cre
 
 export default function Consultations() {
   const {user}=useAuth();
-  const [selectedId,setSelectedId]=useState(null),[mobileChat,setMobileChat]=useState(false),[search,setSearch]=useState('');
+  const [params]=useSearchParams();
+  const requestedChat=Number(params.get('chat'))||null;
+  const [selectedId,setSelectedId]=useState(requestedChat),[mobileChat,setMobileChat]=useState(Boolean(requestedChat)),[search,setSearch]=useState('');
   const load=useCallback(async()=>{const items=await consultations();setSelectedId(current=>current??items[0]?.id??null);return items;},[]),{data,loading,error,reload}=useAsyncData(load);
+  useEffect(()=>{if(requestedChat){setSelectedId(requestedChat);setMobileChat(true);}},[requestedChat]);
   const [replies,setReplies]=useState({}),[sentMessages,setSentMessages]=useState({});
   useEffect(()=>{
     const refresh=()=>{if(document.visibilityState==='visible')reload();};
@@ -24,7 +27,8 @@ export default function Consultations() {
   },[reload]);
   const items=(data||[]).map(item=>({...item,messages:[...new Map([...item.messages,...(sentMessages[item.id]||[])].map(message=>[message.id,message])).values()].sort((a,b)=>new Date(a.sentAt)-new Date(b.sentAt))})).sort((a,b)=>activity(b)-activity(a));
   const visible=items.filter(item=>[peer(item,user?.id).name,item.draftTitle,...item.messages.map(message=>message.text)].join(' ').toLowerCase().includes(search.toLowerCase().trim()));
-  const selected=visible.find(item=>item.id===selectedId)||visible[0];
+  const missingRequested=Boolean(requestedChat&&selectedId===requestedChat&&!items.some(item=>item.id===requestedChat));
+  const selected=missingRequested?null:visible.find(item=>item.id===selectedId)||visible[0];
   function sent(item,message,text) {
     setSentMessages(current=>({...current,[item.id]:[...(current[item.id]||[]),message]}));
     setReplies(current=>current[item.id]===text?{...current,[item.id]:''}:current);reload();
@@ -36,6 +40,7 @@ export default function Consultations() {
         <section aria-label="Conversation list" className={`${mobileChat&&selected?'hidden':'flex'} w-full shrink-0 flex-col border-r border-[#e2e7dd] md:flex md:w-[280px] xl:w-[320px] dark:border-[#344037]`}>
           <div className="flex h-16 shrink-0 items-center justify-between bg-[#f1f4ed] px-4 dark:bg-[#202e26]"><div><h2 className="text-sm font-semibold">Consultations</h2><p className="mt-0.5 text-[10px] opacity-60">{items.length} conversation{items.length===1?'':'s'}</p></div><button type="button" onClick={reload} aria-label="Refresh conversations" className="rounded-full p-2 hover:bg-black/5 dark:hover:bg-white/5"><RefreshCw size={16} className={loading?'animate-spin':''}/></button></div>
           <label className="relative m-3 block"><Search size={15} className="absolute left-3 top-3 opacity-50"/><input aria-label="Search conversations" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search conversations" className="h-10 w-full rounded-xl bg-[#f1f4ed] pl-9 pr-3 text-xs outline-none focus:ring-2 focus:ring-[#88a780] dark:bg-[#223027]"/></label>
+          {missingRequested&&<p role="status" className="p-4 text-xs leading-5">This conversation is unavailable for this account. Choose another conversation below.</p>}
           <nav aria-label="Consultation conversations" className="min-h-0 flex-1 overflow-y-auto">{!visible.length&&<p className="p-5 text-sm opacity-65">No matching conversations.</p>}{visible.map(item=>{
             const person=peer(item,user.id),last=item.messages.at(-1),active=selected?.id===item.id;
             return <button key={item.id} type="button" aria-label={`Open conversation with ${person.name} about ${item.draftTitle}`} aria-current={active?'true':undefined} onClick={()=>{setSelectedId(item.id);setMobileChat(true);}} className={`flex w-full items-start gap-3 border-b border-[#edf0e8] p-4 text-left transition-colors dark:border-[#2b382f] ${active?'bg-[#e7efe1] dark:bg-[#2a3d2d]':'hover:bg-[#f6f8f3] dark:hover:bg-[#202e26]'}`}><Avatar name={person.name}/><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold">{person.name}</span><time className="shrink-0 text-[9px] opacity-55">{time(last?.sentAt)}</time></span><span className="mt-1 block truncate text-[10px] opacity-65">{item.draftTitle}</span><span className="mt-1 block truncate text-[11px] opacity-65">{last?`${last.senderId===user.id?'You':last.senderName}: ${last.text}`:'No messages yet'}</span></span></button>;

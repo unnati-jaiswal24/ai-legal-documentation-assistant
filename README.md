@@ -17,6 +17,8 @@ An AI-assisted platform that helps Indian freelancers and small businesses draft
 
 Unified roles (2026-11-19): [client, administrator, and expert dashboards](docs/expert-consolidation.md).
 
+Notifications (2026-11-19): [client/expert events, review replies, and live inbox](docs/notifications.md).
+
 Local dashboards (2026-11-18): [admin and reviewer database connections, actions, and AI integration](docs/local-dashboards.md).
 
 Implementation status (2026-11-17): the sections below include the original product

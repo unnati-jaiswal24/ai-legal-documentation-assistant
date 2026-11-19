@@ -5,7 +5,7 @@ import NotificationDropdown from './NotificationDropdown';
 import ProfileDropdown from './ProfileDropdown';
 import { useSettings } from '../../settings/SettingsContext';
 
-export default function DashboardNavbar({ role, person, notifications, onMobileMenu }) {
+export default function DashboardNavbar({ role, person, onMobileMenu }) {
   const { darkMode, loading, error, savePreferences } = useSettings();
   const [themeError, setThemeError] = useState('');
   const [savingTheme, setSavingTheme] = useState(false);
@@ -40,7 +40,7 @@ export default function DashboardNavbar({ role, person, notifications, onMobileM
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
         <button type="button" onClick={toggleTheme} disabled={loading || !!error || savingTheme} aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'} className="flex h-9 w-9 items-center justify-center rounded-full text-[#6d776c] hover:bg-[#eff2ec] dark:text-[#c0c8bf] dark:hover:bg-[#29332a]">{darkMode ? <Sun size={16} /> : <Moon size={16} />}</button>
         {themeError && <span role="alert" className="max-w-48 text-xs text-red-700">{themeError}</span>}
-        <NotificationDropdown notifications={notifications} />
+        <NotificationDropdown />
         <span className="mx-1 hidden h-7 w-px bg-[#e5e6de] sm:block dark:bg-[#303a31]" />
         <ProfileDropdown role={role} person={person} />
       </div>

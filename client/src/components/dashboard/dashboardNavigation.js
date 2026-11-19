@@ -78,6 +78,7 @@ export function activeDashboardSection(role, pathname, search = '') {
   if (['/documents/new', '/drafts/new', '/templates'].includes(pathname)) return 'create-document';
   if (pathname === '/assistant') return 'ai-review';
   if (/^\/(drafts|documents)(\/|$)/.test(pathname)) return 'documents';
+  if (pathname === '/notifications') return 'notifications';
   if (pathname === '/profile') return 'profile';
   if (pathname === '/settings') return 'settings';
   return null;

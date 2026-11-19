@@ -1,7 +1,9 @@
 import {log} from '../observability/logger.js';
 import { Router } from "express";
 import { z } from "zod";
-import { prisma, audit } from "../lib/db.js";
+import { prisma } from "../lib/db.js";
+import {notify} from '../services/notificationService.js';
+import {serializable} from '../services/draftStateService.js';
 import { expertDirectory } from '../services/expertDirectoryService.js';
 import { requireAuth } from "../middlewares/authMiddleware.js";
 
@@ -81,138 +83,37 @@ export function createConsultationRouter({db=prisma,authenticate=requireAuth}={}
     }
   });
 
-  // POST /api/consultations
-  router.post("/consultations", async (req, res) => {
-    const parse = createConsultationSchema.safeParse(req.body);
-    if (!parse.success) {
-      return res.status(400).json({ error: parse.error.issues[0]?.message || "Invalid input" });
-    }
-
-    const { draftId, expertId, query } = parse.data;
-
+  router.post('/consultations',async(req,res)=>{
+    const parsed=createConsultationSchema.safeParse(req.body);if(!parsed.success)return res.status(400).json({error:parsed.error.issues[0]?.message||'Invalid input'});
     try {
-      const draft = await db.draft.findFirst({
-        where: { draftId, userId: req.user.id },
+      const {draftId,expertId,query}=parsed.data;
+      const consultation=await serializable(db,async tx=>{
+        if(!await tx.draft.findFirst({where:{draftId,userId:req.user.id}}))throw Object.assign(new Error('Associated draft not found.'),{status:404});
+        const expert=await tx.expert.findFirst({where:{...(expertId?{expertId}:{}),verificationStatus:'VERIFIED',isAvailable:true,user:{deletedAt:null,userId:{not:req.user.id},userRoles:{some:{role:{roleName:'EXPERT'}}}}},orderBy:{expertId:'asc'}});
+        if(!expert)throw Object.assign(new Error('Choose an available verified expert other than yourself.'),{status:expertId?400:409});
+        const item=await tx.consultation.create({data:{draftId,expertId:expert.expertId,status:'ASSIGNED',messages:{create:{senderUserId:req.user.id,messageText:query}}},include:{expert:{include:{user:true}},messages:{include:{sender:true}}}});
+        await notify(tx,{recipients:[expert.userId],actorId:req.user.id,type:'CONSULTATION_REQUESTED',title:'A client asked about an agreement',message:'Open the consultation to read their question.',href:`/consultations?chat=${item.consultationId}`,eventKey:`consultation:${item.consultationId}:created`});
+        await tx.auditLog.create({data:{userId:req.user.id,action:'CONSULTATION_REQUESTED',entityType:'Consultation',entityId:String(item.consultationId)}});return item;
       });
-
-      if (!draft) {
-        return res.status(404).json({ error: "Associated draft not found." });
-      }
-
-      const eligible = await db.expert.findFirst({where:{...(expertId?{expertId}:{}),verificationStatus:'VERIFIED',isAvailable:true,user:{deletedAt:null,userId:{not:req.user.id},userRoles:{some:{role:{roleName:'EXPERT'}}}}},orderBy:{expertId:'asc'}});
-      if(!eligible)return res.status(expertId?400:409).json({error:'Choose an available verified expert other than yourself.'});
-      const assignedExpertId=eligible.expertId;
-
-      const consultation = await db.consultation.create({
-        data: {
-          draftId,
-          expertId: assignedExpertId || null,
-          status: assignedExpertId ? "ASSIGNED" : "OPEN",
-          messages: {
-            create: [
-              {
-                senderUserId: req.user.id,
-                messageText: query,
-              },
-            ],
-          },
-        },
-        include: {
-          expert: { include: { user: true } },
-          messages: { include: { sender: true } },
-        },
-      });
-
-      await audit(db, req.user.id, "CONSULTATION_REQUESTED", "Consultation", consultation.consultationId);
-
-      return res.status(201).json({
-        id: consultation.consultationId,
-        draftId: consultation.draftId,
-        status: consultation.status.toLowerCase(),
-        expert: consultation.expert
-          ? {
-              id: consultation.expert.expertId,
-              name: consultation.expert.user.fullName,
-            }
-          : null,
-        messages: consultation.messages.map((m) => ({
-          id: m.messageId,
-          senderId: m.senderUserId,
-          senderName: m.sender.fullName,
-          text: m.messageText,
-          sentAt: m.sentAt.toISOString(),
-        })),
-      });
-    } catch (err) {
-      log('error',"Create consultation error:",{code:err.code||'request_failed'});
-      return res.status(500).json({ error: "Failed to create consultation." });
-    }
+      return res.status(201).json({id:consultation.consultationId,draftId:consultation.draftId,status:consultation.status.toLowerCase(),expert:{id:consultation.expert.expertId,name:consultation.expert.user.fullName},messages:consultation.messages.map(message=>({id:message.messageId,senderId:message.senderUserId,senderName:message.sender.fullName,text:message.messageText,sentAt:message.sentAt.toISOString()}))});
+    }catch(error){log('error','consultation_failed',{code:error.code||'request_failed'});return res.status(error.status||500).json({error:error.status?error.message:'Failed to create consultation.'});}
   });
-
-  // POST /api/consultations/:id/messages
-  router.post("/consultations/:id/messages", async (req, res) => {
-    const parse = postMessageSchema.safeParse(req.body);
-    if (!parse.success) {
-      return res.status(400).json({ error: parse.error.issues[0]?.message || "Invalid message text" });
-    }
-
-    const consultationId = parseInt(req.params.id, 10);
-    if (Number.isNaN(consultationId)) {
-      return res.status(400).json({ error: "Invalid consultation ID" });
-    }
-
+  router.post('/consultations/:id/messages',async(req,res)=>{
+    const parsed=postMessageSchema.safeParse(req.body),consultationId=Number(req.params.id);
+    if(!parsed.success||!Number.isSafeInteger(consultationId)||consultationId<1)return res.status(400).json({error:'Provide a valid consultation and message.'});
     try {
-      const consultation = await db.consultation.findUnique({
-        where: { consultationId },
-        include: {
-          draft: true,
-          expert: true,
-        },
+      const message=await serializable(db,async tx=>{
+        const item=await tx.consultation.findUnique({where:{consultationId},include:{draft:true,expert:true}});
+        if(!item)throw Object.assign(new Error('Consultation not found.'),{status:404});
+        const owner=item.draft.userId===req.user.id,assigned=item.expert?.userId===req.user.id&&item.expert.verificationStatus==='VERIFIED'&&req.user.roles?.includes('EXPERT');
+        if(!owner&&!assigned)throw Object.assign(new Error('You are not a participant in this consultation.'),{status:403});
+        const saved=await tx.consultationMessage.create({data:{consultationId,senderUserId:req.user.id,messageText:parsed.data.messageText},include:{sender:true}});
+        if(assigned)await tx.consultation.update({where:{consultationId},data:{status:'ANSWERED'}});
+        await notify(tx,{recipients:[owner?item.expert?.userId:item.draft.userId],actorId:req.user.id,type:owner?'CONSULTATION_CLIENT_REPLY':'CONSULTATION_EXPERT_REPLY',title:owner?'Your client replied':'Your expert replied',message:'Open the consultation to read the new message.',href:`/consultations?chat=${consultationId}`,eventKey:`consultation-message:${saved.messageId}`});
+        return saved;
       });
-
-      if (!consultation) {
-        return res.status(404).json({ error: "Consultation not found" });
-      }
-
-      // Check authorization (must be draft owner or assigned expert)
-      const isOwner = consultation.draft.userId === req.user.id;
-      const isAssignedExpert = consultation.expert?.userId === req.user.id && consultation.expert.verificationStatus==='VERIFIED' && req.user.roles?.includes('EXPERT');
-
-      if (!isOwner && !isAssignedExpert) {
-        return res.status(403).json({ error: "You are not a participant in this consultation." });
-      }
-
-      const message = await db.consultationMessage.create({
-        data: {
-          consultationId,
-          senderUserId: req.user.id,
-          messageText: parse.data.messageText,
-        },
-        include: { sender: true },
-      });
-
-      // Update consultation status if expert replied
-      if (isAssignedExpert && consultation.status !== "ANSWERED") {
-        await db.consultation.update({
-          where: { consultationId },
-          data: { status: "ANSWERED" },
-        });
-      }
-
-      return res.status(201).json({
-        id: message.messageId,
-        consultationId: message.consultationId,
-        senderId: message.senderUserId,
-        senderName: message.sender.fullName,
-        text: message.messageText,
-        sentAt: message.sentAt.toISOString(),
-      });
-    } catch (err) {
-      log('error',"Post message error:",{code:err.code||'request_failed'});
-      return res.status(500).json({ error: "Failed to send message." });
-    }
+      return res.status(201).json({id:message.messageId,consultationId,senderId:message.senderUserId,senderName:message.sender.fullName,text:message.messageText,sentAt:message.sentAt.toISOString()});
+    }catch(error){log('error','consultation_message_failed',{code:error.code||'request_failed'});return res.status(error.status||500).json({error:error.status?error.message:'Failed to send message.'});}
   });
-
   return router;
 }
-

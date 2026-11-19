@@ -31,6 +31,7 @@ const ReviewWorkspace = lazy(() => import('../pages/ReviewWorkspace'));
 const ReviewHistory = lazy(() => import('../pages/ReviewWorkspace').then(m=>({default:m.ReviewHistory})));
 const RequestReview = lazy(() => import('../pages/ReviewWorkspace').then(m=>({default:m.RequestReview})));
 const Settings = lazy(() => import('../pages/Settings'));
+const Notifications = lazy(() => import('../pages/Notifications'));
 const Consultations = lazy(() => import('../pages/Consultations'));
 const Experts = lazy(() => import('../pages/Experts'));
 const Consult = lazy(() => import('../pages/Consult'));
@@ -125,6 +126,7 @@ export default function AppRoutes() {
               <Route path="drafts/:id/preview" element={<Preview />} />
               <Route path="drafts/:id/documents" element={<Documents />} />
               <Route path="drafts/:id/consult" element={<Consult />} />
+              <Route path="notifications" element={<Notifications />} />
               <Route path="consultations" element={<Consultations />} />
               <Route path="experts" element={<Experts />} />
               <Route path="profile" element={import.meta.env.PROD?<Profile/>:<AccountPageRedirect section="profile" />} />

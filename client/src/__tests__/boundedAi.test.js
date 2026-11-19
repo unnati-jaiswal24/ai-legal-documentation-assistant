@@ -73,6 +73,12 @@ describe('Bounded AI client',()=>{
   const version={versionNo:4,contentJson:{template:{documentType:'Saved agreement'},fields:{client_name:'Saved client',freelancer_name:'Saved freelancer',effective_date:'2026-11-19'},clauses:[{clauseId:1,title:'Terms',legalText:'Saved **important** terms. <script>bad</script>'}]}};
   const html=renderToStaticMarkup(createElement(Document,{version}));assert.match(html,/<strong>important<\/strong>/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<script>/);assert.match(html,/Saved client/);assert.match(html,/Saved freelancer/);assert.match(html,/Signature:/);assert.match(html,/Read-only/);assert.doesNotMatch(html,/###|\*\*important/);
  });
+ it('notification destinations stay on known internal review and consultation routes',async()=>{
+  const {notificationHref}=await vite.ssrLoadModule('./src/notifications/NotificationsContext.jsx');
+  assert.equal(notificationHref({href:'/reviews/00000000-0000-0000-0000-000000000003#review-conversation'}),'/reviews/00000000-0000-0000-0000-000000000003#review-conversation');
+  assert.equal(notificationHref({href:'/consultations?chat=12'}),'/consultations?chat=12');
+  for(const href of ['javascript:alert(1)','//example.com','https://example.com','/admin/users','/reviews/00000000-0000-0000-0000-000000000003#unexpected'])assert.equal(notificationHref({href}),null);
+ });
  it('renders suggestions separately with explicit confirmation and escaped evidence',async()=>{
   const {default:Suggestions}=await vite.ssrLoadModule('./src/components/ai/AiFieldSuggestions.jsx');
   const html=renderToStaticMarkup(createElement(Suggestions,{suggestions:[{fieldKey:'fee',value:'80000',evidence:'<script>not instructions</script>'}],fields:[{fieldKey:'fee',labelPlain:'Agreed fee'}],onConfirm(){assert.fail('Rendering must not apply values');},onDismiss(){}}));

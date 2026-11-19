@@ -160,7 +160,7 @@ test('settings persist across sessions and devices, apply preferences and secure
   const context = await browser.newContext(); const member = await context.newPage();
   const second = await browser.newContext(); const device = await second.newPage();
   try {
-    await member.route('**/api/notifications', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 'synthetic-notification', title: 'Synthetic update', message: 'An unread update.', read: false, createdAt: new Date().toISOString() }]) }));
+    await member.route('**/api/notifications?limit=30', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({items:[{ id: 'synthetic-notification', title: 'Synthetic update', message: 'An unread update.', read: false, createdAt: new Date().toISOString() }],unreadCount:1,nextCursor:null}) }));
     await login(member, email, password); await member.goto('/dashboard/expert/settings');
     await expect(member.getByRole('heading', { name: 'Settings', exact: true })).toHaveCount(1);
     await expect(member.getByLabel('Theme', { exact: true })).toHaveValue('system');
@@ -593,4 +593,43 @@ test('consultation chat supports conversation search, message bubbles, draft ret
  await page.screenshot({path:'/tmp/saraldocs-consultation-chat-mobile.png',fullPage:true});
  await api(page,'PUT','/settings',{theme:'dark'});await page.reload();await page.getByRole('button',{name:/Open conversation with Meera Expert/}).click();
  await expect(page.locator('html')).toHaveClass(/dark/);await page.screenshot({path:'/tmp/saraldocs-consultation-chat-mobile-dark.png',fullPage:true});
+ await page.goto('/consultations?chat=999999999');await expect(page.getByText('This conversation is unavailable for this account. Choose another conversation below.',{exact:true})).toBeVisible();await expect(page.getByRole('log',{name:'Conversation messages',exact:true})).toHaveCount(0);
+});
+
+test('notifications connect expert feedback, client change responses and consultation replies for the correct accounts',async({page,browser})=>{
+ test.setTimeout(90000);page.setDefaultTimeout(10000);await login(page);
+ const id=await preparedDraft(page);await api(page,'POST',`/drafts/${id}/generate`,{});
+ const expertInfo=(await api(page,'GET','/experts')).find(person=>person.name==='Synthetic Expert');
+ const review=await api(page,'POST','/review-requests',{draftId:id,versionNo:1,reviewerId:expertInfo.reviewerId,description:'Please check this synthetic scope.'});
+ const context=await browser.newContext();const expert=await context.newPage();expert.setDefaultTimeout(10000);
+ async function notice(tab,type,href){let item;await expect.poll(async()=>{const result=await api(tab,'GET','/notifications?limit=50');item=result.items.find(item=>item.type===type&&item.href?.split('#')[0]===href);return Boolean(item);},{message:`${type} for ${href}`}).toBe(true);return item;}
+ async function openNotice(tab,item){await tab.goto('/notifications');await tab.getByTestId(`notification-${item.id}`).getByRole('button',{name:'Open update',exact:true}).click();}
+ try {
+  await login(expert,'student@synthetic.invalid','Synthetic-password-123');
+  const invite=await notice(expert,'REVIEW_REQUESTED',`/reviews/${review.id}`);await openNotice(expert,invite);
+  await expect(expert).toHaveURL(new RegExp(`/reviews/${review.id}$`));
+  expect((await api(expert,'GET','/notifications?limit=50')).items.find(item=>item.id===invite.id).read).toBe(true);
+  await expert.getByRole('button',{name:'Accept assignment',exact:true}).click();await expect(expert.getByRole('button',{name:'Accept assignment',exact:true})).toHaveCount(0);
+  await notice(page,'REVIEW_ACCEPTED',`/reviews/${review.id}`);
+  await expert.getByLabel('Summary',{exact:true}).fill('Clarify the synthetic project deliverables.');await expert.getByLabel('Review outcome',{exact:true}).selectOption('CHANGES_REQUESTED');await expert.getByRole('button',{name:'Complete review',exact:true}).click();await expect(expert.getByRole('heading',{name:/Review summary/})).toBeVisible();
+  const changes=await notice(page,'REVIEW_CHANGES_REQUESTED',`/reviews/${review.id}`);
+  await page.goto('/dashboard/client/notifications');await expect(page.getByRole('heading',{name:'Notifications',exact:true})).toBeVisible();
+  await page.getByTestId(`notification-${changes.id}`).getByRole('button',{name:'Open update',exact:true}).click();
+  await expect(page.getByText('Clarify the synthetic project deliverables.',{exact:true})).toBeVisible();
+  await page.getByLabel('Review reply',{exact:true}).fill('I clarified the scope. Which deliverable needs more detail?');await page.getByRole('button',{name:'Send response to expert',exact:true}).click();
+  await expect(page.getByRole('log',{name:'Review replies',exact:true})).toContainText('I clarified the scope.');
+  const response=await notice(expert,'REVIEW_CLIENT_REPLY',`/reviews/${review.id}`);await openNotice(expert,response);
+  await expect(expert.getByRole('log',{name:'Review replies',exact:true})).toContainText('I clarified the scope.');
+  await expert.getByLabel('Review reply',{exact:true}).fill('Please add the agreed number of pages.');await expert.getByRole('button',{name:'Send reply to client',exact:true}).click();await expect(expert.getByRole('log',{name:'Review replies',exact:true})).toContainText('Please add the agreed number of pages.');
+  const clarification=await notice(page,'REVIEW_EXPERT_REPLY',`/reviews/${review.id}`);await openNotice(page,clarification);await expect(page.getByRole('log',{name:'Review replies',exact:true})).toContainText('Please add the agreed number of pages.');
+  const consultation=await api(page,'POST','/consultations',{draftId:id,expertId:expertInfo.id,query:'Please explain this synthetic payment window.'});
+  const newChat=await notice(expert,'CONSULTATION_REQUESTED',`/consultations?chat=${consultation.id}`);
+  await expert.setViewportSize({width:390,height:844});await openNotice(expert,newChat);
+  await expect(expert.getByRole('log',{name:'Conversation messages',exact:true})).toContainText('Please explain this synthetic payment window.');
+  await expert.getByLabel('Your reply',{exact:true}).fill('This is the agreed time to pay the invoice.');await expert.getByRole('button',{name:'Send reply',exact:true}).click();
+  const chatReply=await notice(page,'CONSULTATION_EXPERT_REPLY',`/consultations?chat=${consultation.id}`);await openNotice(page,chatReply);await expect(page.getByRole('log',{name:'Conversation messages',exact:true})).toContainText('This is the agreed time to pay the invoice.');
+  await page.goto('/notifications');await expect(page.getByLabel('Unread notifications',{exact:true})).toBeVisible();await page.screenshot({path:'/tmp/saraldocs-notifications-inbox.png',fullPage:true});
+  await page.getByRole('button',{name:'Mark all as read',exact:true}).click();await expect(page.getByRole('button',{name:'Unread (0)',exact:true})).toBeVisible();await expect(page.getByLabel('Unread notifications',{exact:true})).toHaveCount(0);
+  await page.reload();await expect(page.getByRole('button',{name:'Unread (0)',exact:true})).toBeVisible();
+ }finally{await context.close();}
 });

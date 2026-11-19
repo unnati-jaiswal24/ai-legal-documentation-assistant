@@ -2,6 +2,7 @@ import 'dotenv/config';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';import assert from 'node:assert/strict';import{randomUUID}from'node:crypto';import{execFile}from'node:child_process';import{promisify}from'node:util';
 import pg from'pg';import{PrismaClient}from'@prisma/client';import{PrismaPg}from'@prisma/adapter-pg';import express from'express';import request from'supertest';
+import {createConsultationRouter} from '../routes/consultationRoutes.js';
 import{createReviewRouter}from'../routes/reviewRoutes.js';import{generateDocumentVersion}from'./documentExportService.js';import{saveDraftAnswers}from'./fieldProvenanceService.js';import{assertDraftTransition}from'./draftStateService.js';
 const run=promisify(execFile),owner='00000000-0000-0000-0000-000000000003',other='00000000-0000-0000-0000-000000000002';
 test('draft state machine prevents bypassing review or changing finalized content',()=>{for(const pair of [['IN_PROGRESS','REVIEWED'],['REVIEW_PENDING','GENERATED'],['UNDER_REVIEW','FINALIZED'],['FINALIZED','GENERATED']]){if(pair[0]==='REVIEW_PENDING')assert.doesNotThrow(()=>assertDraftTransition(...pair));else assert.throws(()=>assertDraftTransition(...pair));}});
@@ -12,6 +13,7 @@ test('human review is version-bound, authorized, atomic and isolated from legal 
  for(let i=0;i<3;i++){const u=await db.user.create({data:{fullName:`Synthetic Reviewer ${i}`,email:`reviewer${i}@synthetic.invalid`,passwordHash:'not-a-password',userRoles:{create:{roleId:role.roleId}},expert:{create:{verificationStatus:i===2?'PENDING':'VERIFIED'}},studentProfile:{create:{university:'Synthetic University',degree:'LLB',academicYear:3,verificationStatus:i===2?'PENDING':'VERIFIED'}}},include:{studentProfile:true}});students.push(u);}
  const users={[owner]:{id:owner,roles:['CLIENT']},[other]:{id:other,roles:['CLIENT']},...Object.fromEntries(students.map(s=>[s.userId,{id:s.userId,roles:['EXPERT']}]))};
  const app=express();app.use(express.json());app.use('/api',createReviewRouter({db,authenticate:(req,res,next)=>{req.user=users[req.get('X-User')];return req.user?next():res.sendStatus(401);}}));
+ app.use('/api',createConsultationRouter({db,authenticate:(req,res,next)=>{req.user=users[req.get('X-User')];return req.user?next():res.sendStatus(401);}}));
  const api=(method,path,body,user=owner)=>{const q=request(app)[method](`/api${path}`).set('X-User',user);return body?q.send(body):q;};
  const d=await db.draft.create({data:{userId:owner,templateId:1}});const fields=await db.templateField.findMany({where:{templateId:1}});const vals={effective_date:'2026-11-18',client_name:'Synthetic Client',freelancer_name:'Synthetic Freelancer',fee_amount:'80000',payment_days:'30',notice_days:'14',scope_description:'Synthetic project',deliverables:'Synthetic output',governing_law:'Maharashtra',arbitration_city:'Pune'};
  await saveDraftAnswers(d.draftId,owner,{values:fields.filter(f=>Object.hasOwn(vals,f.fieldKey)).map(f=>({fieldId:f.fieldId,value:vals[f.fieldKey]}))},{db});const v=await generateDocumentVersion(d.draftId,owner,{db});let id;
@@ -78,6 +80,61 @@ test('human review is version-bound, authorized, atomic and isolated from legal 
  const second=await generateDocumentVersion(edited.draftId,owner,{db});
  const requested=await api('post','/review-requests',{draftId:edited.draftId,versionNo:2,description:'Review my latest edited agreement'});
  assert.equal(requested.status,201,requested.text);assert.equal(requested.body.contentHash,second.contentHash);assert.equal(requested.body.versionNo,2);
+ });
+ await t.test('review lifecycle creates targeted notifications and client replies notify the assigned expert',async()=>{
+ const changed=await db.draft.create({data:{userId:owner,templateId:1}});
+ await saveDraftAnswers(changed.draftId,owner,{values:fields.filter(f=>Object.hasOwn(vals,f.fieldKey)).map(f=>({fieldId:f.fieldId,value:vals[f.fieldKey]}))},{db});const snapshot=await generateDocumentVersion(changed.draftId,owner,{db});
+ const created=await api('post','/review-requests',{draftId:changed.draftId,versionNo:1,reviewerId:reviewer.studentProfile.studentId,description:'Check my synthetic agreement'});assert.equal(created.status,201,created.text);const reviewId=created.body.id;
+ const invitation=await db.notification.findFirst({where:{eventKey:`review:${reviewId}:requested`}});assert.equal(invitation.userId,reviewer.userId);assert.equal(invitation.href,`/reviews/${reviewId}`);
+ assert.equal(await db.notification.count({where:{eventKey:`review:${reviewId}:requested`,userId:owner}}),0);
+ assert.equal((await api('put',`/review-requests/${reviewId}`,{status:'accepted'},reviewer.userId)).status,200);
+ assert.equal((await db.notification.findFirst({where:{eventKey:`review:${reviewId}:accepted`}})).userId,owner);
+ assert.equal((await api('put',`/review-requests/${reviewId}`,{status:'completed',outcome:'CHANGES_REQUESTED',summary:'Clarify the synthetic project scope.'},reviewer.userId)).status,200);
+ const notice=await db.notification.findFirst({where:{eventKey:`review:${reviewId}:completed`}});assert.equal(notice.type,'REVIEW_CHANGES_REQUESTED');assert.equal(notice.userId,owner);
+ const body={message:'I updated the scope; please clarify the remaining point.',clientMessageId:randomUUID()};
+ const reply=await api('post',`/review-requests/${reviewId}/messages`,body);assert.equal(reply.status,201,reply.text);
+ assert.equal((await api('post',`/review-requests/${reviewId}/messages`,body)).body.messageId,reply.body.messageId);
+ assert.equal(await db.reviewMessage.count({where:{requestId:reviewId}}),1);
+ const replied=await db.notification.findMany({where:{eventKey:`review-message:${reply.body.messageId}`}});assert.equal(replied.length,1);assert.equal(replied[0].userId,reviewer.userId);assert.equal(replied[0].type,'REVIEW_CLIENT_REPLY');assert.ok(!replied[0].message.includes(body.message));
+ assert.equal((await api('post',`/review-requests/${reviewId}/messages`,{...body,message:'Changed payload'})).status,409);
+ assert.equal((await api('post',`/review-requests/${reviewId}/messages`,{message:'Not my review',clientMessageId:randomUUID()},other)).status,404);
+ assert.equal((await api('post',`/review-requests/${reviewId}/messages`,{message:'Expert clarification.',clientMessageId:randomUUID()},reviewer.userId)).status,201);
+ const detail=await api('get',`/review-requests/${reviewId}`);assert.equal(detail.body.messages.length,2);assert.equal(detail.body.canMessage,true);
+ assert.equal((await db.draft.findUnique({where:{draftId:changed.draftId}})).status,'CHANGES_REQUESTED');assert.equal((await db.documentVersion.findUnique({where:{versionId:snapshot.id}})).contentHash,snapshot.contentHash);
+ await saveDraftAnswers(changed.draftId,owner,{values:[{fieldId:fields.find(f=>f.fieldKey==='fee_amount').fieldId,value:'96000'}]},{db});await generateDocumentVersion(changed.draftId,owner,{db});
+ const resubmitted=await api('post','/review-requests',{draftId:changed.draftId,versionNo:2,reviewerId:reviewer.studentProfile.studentId,description:'Review the updated synthetic version'});assert.equal(resubmitted.status,201,resubmitted.text);assert.equal((await db.notification.findFirst({where:{eventKey:`review:${resubmitted.body.id}:requested`}})).type,'REVIEW_RESUBMITTED');
+ await db.$executeRawUnsafe(`CREATE FUNCTION "${schema}".fail_notification() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.type IN ('REVIEW_CLIENT_REPLY','CONSULTATION_EXPERT_REPLY') THEN RAISE EXCEPTION 'Synthetic notification failure'; END IF; RETURN NEW; END $$`);
+ await db.$executeRawUnsafe(`CREATE TRIGGER fail_notification BEFORE INSERT ON "${schema}".notifications FOR EACH ROW EXECUTE FUNCTION "${schema}".fail_notification()`);
+ try{const count=await db.reviewMessage.count();assert.equal((await api('post',`/review-requests/${reviewId}/messages`,{message:'This reply must roll back.',clientMessageId:randomUUID()})).status,500);assert.equal(await db.reviewMessage.count(),count);}finally{await db.$executeRawUnsafe(`DROP TRIGGER fail_notification ON "${schema}".notifications`);}
+ });
+ await t.test('consultation messages notify only the other participant and notification reads are private and paginated',async()=>{
+ const expert=await db.expert.findUnique({where:{userId:reviewer.userId}});
+ const result=await api('post','/consultations',{draftId:d.draftId,expertId:expert.expertId,query:'Please explain my saved agreement.'});assert.equal(result.status,201,result.text);const consultationId=result.body.id;
+ assert.equal((await db.notification.findFirst({where:{eventKey:`consultation:${consultationId}:created`}})).userId,reviewer.userId);
+ const response=await api('post',`/consultations/${consultationId}/messages`,{messageText:'Here is my expert reply.'},reviewer.userId);assert.equal(response.status,201,response.text);
+ const expertReply=await db.notification.findFirst({where:{eventKey:`consultation-message:${response.body.id}`}});assert.equal(expertReply.userId,owner);assert.equal(expertReply.href,`/consultations?chat=${consultationId}`);
+ const clientReply=await api('post',`/consultations/${consultationId}/messages`,{messageText:'Client follow-up.'});assert.equal(clientReply.status,201);assert.equal((await db.notification.findFirst({where:{eventKey:`consultation-message:${clientReply.body.id}`}})).userId,reviewer.userId);
+ const before=await db.consultationMessage.count();assert.equal((await api('post',`/consultations/${consultationId}/messages`,{messageText:'Not a participant'},other)).status,403);assert.equal(await db.consultationMessage.count(),before);
+ await db.$executeRawUnsafe(`CREATE TRIGGER fail_notification BEFORE INSERT ON "${schema}".notifications FOR EACH ROW EXECUTE FUNCTION "${schema}".fail_notification()`);
+ try{assert.equal((await api('post',`/consultations/${consultationId}/messages`,{messageText:'Must roll back.'},reviewer.userId)).status,500);assert.equal(await db.consultationMessage.count(),before);}finally{await db.$executeRawUnsafe(`DROP TRIGGER fail_notification ON "${schema}".notifications`);}
+ await db.notification.createMany({data:Array.from({length:35},(_,i)=>({userId:owner,title:`Synthetic ${i}`,message:'Synthetic inbox pagination.'}))});
+ const first=await api('get','/notifications?limit=2');assert.equal(first.status,200);assert.equal(first.body.items.length,2);assert.ok(first.body.unreadCount>30);assert.ok(first.body.nextCursor);
+ const second=await api('get',`/notifications?limit=2&cursor=${first.body.nextCursor}`);assert.ok(second.body.items.every(item=>!first.body.items.some(old=>old.id===item.id)));assert.ok(second.body.items.every(item=>item.userId===owner));
+ assert.equal((await api('get',`/notifications?limit=2&cursor=${first.body.nextCursor}`,null,other)).status,404);
+ assert.equal((await api('put',`/notifications/${expertReply.notificationId}/read`,{},other)).status,404);
+ const marked=await api('put',`/notifications/${expertReply.notificationId}/read`,{});assert.equal(marked.status,200);assert.equal((await db.notification.findUnique({where:{notificationId:expertReply.notificationId}})).read,true);
+ const expertUnread=await db.notification.count({where:{userId:reviewer.userId,read:false}});await api('put','/notifications/read-all',{});
+ assert.equal((await api('get','/notifications?limit=2')).body.unreadCount,0);assert.equal(await db.notification.count({where:{userId:reviewer.userId,read:false}}),expertUnread);
+ assert.equal((await api('put','/notifications/not-a-uuid/read',{})).status,400);
+ });
+ await t.test('recent-activity backfill is repeatable and preserves read state',async()=>{
+ const source=await readFile(new URL('../../prisma/migrations/202611190017_workflow_notifications/migration.sql',import.meta.url),'utf8');
+ const backfill=source.slice(source.indexOf('-- Seed actionable'),source.lastIndexOf('COMMIT;'));
+ const before=await db.notification.count();await sql.query(backfill);assert.equal(await db.notification.count(),before);
+ const existing=await db.notification.findFirst({where:{eventKey:`review:${id}:completed`}});assert.ok(existing);await db.notification.delete({where:{notificationId:existing.notificationId}});
+ await sql.query(backfill);const restored=await db.notification.findFirst({where:{eventKey:existing.eventKey,userId:existing.userId}});assert.ok(restored);assert.equal(restored.type,'REVIEW_COMPLETED');
+ await db.notification.update({where:{notificationId:restored.notificationId},data:{read:true}});await sql.query(backfill);
+ assert.equal(await db.notification.count(),before);assert.equal((await db.notification.findUnique({where:{notificationId:restored.notificationId}})).read,true);
  });
  }finally{if(db)await db.$disconnect();await sql.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);await sql.end();}
 });

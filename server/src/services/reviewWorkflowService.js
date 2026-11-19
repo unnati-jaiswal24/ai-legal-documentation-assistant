@@ -1,3 +1,4 @@
+import {notifyReview} from './notificationService.js';
 import {duration} from '../observability/metrics.js';
 import { z } from 'zod';
 import { prisma } from '../lib/db.js';
@@ -45,15 +46,18 @@ export async function createReviewRequest(body,user,{db=prisma}={}){
   if(b.studentId){const sp=await tx.studentProfile.findUnique({where:{studentId:b.studentId},include:{user:{include:{expert:true,userRoles:{include:{role:true}}}}}});if(!sp||sp.userId===user.id||sp.user.deletedAt||sp.user.expert?.verificationStatus!=='VERIFIED'||!sp.user.expert?.isAvailable||!sp.user.userRoles.some(r=>r.role.roleName==='EXPERT'))fail('Choose a verified expert other than yourself.',400,'invalid_reviewer');}
   await transitionDraft(tx,draft,'REVIEW_PENDING');
   const r=await tx.reviewRequest.create({data:{clientId:user.id,draftId,studentId:b.studentId||null,documentVersionId:v.versionId,contentHash:v.contentHash,documentTitle:v.contentJson.template.documentType,description:b.description,requestedCompletionAt:b.requestedCompletionAt?new Date(b.requestedCompletionAt):null},include:{documentVersion:{select:{versionNo:true}}}});
-  await audit(tx,user,'REVIEW_REQUESTED',r.requestId);return serialize(r);
+  await audit(tx,user,'REVIEW_REQUESTED',r.requestId);
+  const previous=await tx.reviewRequest.findFirst({where:{draftId,requestId:{not:r.requestId},status:'completed',outcome:'CHANGES_REQUESTED'},select:{requestId:true}});
+  await notifyReview(tx,r,{actorId:user.id,experts:true,type:previous?'REVIEW_RESUBMITTED':'REVIEW_REQUESTED',title:previous?'Updated agreement ready for review':'New agreement review request',message:`A client requested review of saved version ${b.versionNo}.`,eventKey:`review:${r.requestId}:requested`});
+  return serialize(r);
  });
 }
 export async function getReview(id,user,{db=prisma}={}){
  const {r,version,assigned}=await ownedReview(db,id,user);
- const [annotations,feedback,preReviews]=await Promise.all([
+ const [annotations,feedback,preReviews,messages]=await Promise.all([
  db.reviewAnnotation.findMany({where:{requestId:id},orderBy:{createdAt:'asc'}}),db.aiFeedback.findMany({where:{requestId:id},orderBy:{createdAt:'asc'}}),
- db.preReviewResult.findMany({where:{documentVersionId:version.versionId,run:{userId:r.clientId}},orderBy:{createdAt:'desc'},take:10})]);
- return {...serialize(r),canRespond:!!assigned&&r.status==='pending',isOwner:r.clientId===user.id,canReview:!!assigned&&r.status==='accepted',version:{versionNo:version.versionNo,contentHash:version.contentHash,contentJson:version.contentJson,contentText:version.contentText},annotations,feedback,preReviews:preReviews.map(p=>({runId:p.runId,...p.resultJson}))};
+ db.preReviewResult.findMany({where:{documentVersionId:version.versionId,run:{userId:r.clientId}},orderBy:{createdAt:'desc'},take:10}),db.reviewMessage.findMany({where:{requestId:id},include:{sender:{select:{fullName:true}}},orderBy:[{createdAt:'asc'},{messageId:'asc'}]})]);
+ return {...serialize(r),messages:messages.map(message=>({id:message.messageId,senderId:message.senderUserId,senderName:message.sender.fullName,body:message.body,createdAt:message.createdAt})),canMessage:!!r.studentId&&!['rejected','cancelled'].includes(r.status),canRespond:!!assigned&&r.status==='pending',isOwner:r.clientId===user.id,canReview:!!assigned&&r.status==='accepted',version:{versionNo:version.versionNo,contentHash:version.contentHash,contentJson:version.contentJson,contentText:version.contentText},annotations,feedback,preReviews:preReviews.map(p=>({runId:p.runId,...p.resultJson}))};
 }
 export async function updateReview(id,body,user,{db=prisma}={}){
  const b=parse(actionSchema,body);
@@ -70,6 +74,7 @@ export async function updateReview(id,body,user,{db=prisma}={}){
   await transitionDraft(tx,draft,b.status==='accepted'?'UNDER_REVIEW':b.status==='rejected'?'GENERATED':b.outcome);
   const r=await tx.reviewRequest.update({where:{requestId:id},data:{status:b.status,studentId:sp.studentId,...(b.status==='completed'?{outcome:b.outcome}:{} )},include:{documentVersion:{select:{versionNo:true}}}});
   if(b.status==='completed'){await tx.review.create({data:{requestId:id,studentId:sp.studentId,summary:b.summary}});await tx.studentProfile.update({where:{studentId:sp.studentId},data:{completedReviews:{increment:1}}});}
+  await notifyReview(tx,r,{actorId:user.id,type:b.status==='completed'?(b.outcome==='CHANGES_REQUESTED'?'REVIEW_CHANGES_REQUESTED':'REVIEW_COMPLETED'):`REVIEW_${b.status.toUpperCase()}`,title:b.status==='accepted'?'Expert accepted your review':b.status==='rejected'?'Expert declined your review':b.outcome==='CHANGES_REQUESTED'?'Your expert requested changes':'Your expert review is complete',message:`Open feedback for saved version ${v.versionNo}.`,anchor:b.status==='completed'?'review-summary':null,eventKey:`review:${id}:${b.status}`});
   await audit(tx,user,`REVIEW_${b.status.toUpperCase()}`,id);if(b.status==='completed')duration('review.turnaround',Date.now()-existing.requestedAt.getTime());return serialize(r);
  });
 }
@@ -78,7 +83,7 @@ export async function annotateReview(id,body,user,{db=prisma}={}){
  return serializable(db,async tx=>{const {r,version}=await ownedReview(tx,id,user,{write:true});if(r.status!=='accepted')fail('Only active reviews accept annotations.');
   const clause=version.contentJson.clauses.find(c=>c.id===b.clauseId);if(!clause)fail('Choose a clause in this saved version.',400,'invalid_clause');
   await tx.draft.update({where:{draftId:r.draftId},data:{updatedAt:new Date()}});
-  const a=await tx.reviewAnnotation.create({data:{requestId:id,documentVersionId:r.documentVersionId,clauseId:clause.id,clauseCode:clause.clauseCode,annotationType:b.annotationType,comment:b.comment,suggestedText:b.suggestedText||null,createdBy:user.id}});await audit(tx,user,'REVIEW_ANNOTATED',id);return a;});
+  const a=await tx.reviewAnnotation.create({data:{requestId:id,documentVersionId:r.documentVersionId,clauseId:clause.id,clauseCode:clause.clauseCode,annotationType:b.annotationType,comment:b.comment,suggestedText:b.suggestedText||null,createdBy:user.id}});await audit(tx,user,'REVIEW_ANNOTATED',id);await notifyReview(tx,r,{actorId:user.id,type:'REVIEW_COMMENT',title:'Your expert added feedback',message:`An expert added a ${b.annotationType.toLowerCase().replaceAll('_',' ')} to your saved agreement.`,anchor:`clause-${b.clauseId}`,eventKey:`annotation:${a.annotationId}`});return a;});
 }
 export async function feedbackReview(id,body,user,{db=prisma}={}){
  const b=parse(feedbackSchema,body);if(b.decision==='EDITED'&&!b.correctedData)fail('Edited feedback needs a correction.',400,'invalid_input');
@@ -93,4 +98,23 @@ export async function finalizeDraft(draftId,body,user,{db=prisma}={}){
  return serializable(db,async tx=>{const v=await getDocumentVersionSnapshot(draftId,b.versionNo,user.id,{db:tx}),draft=await tx.draft.findFirst({where:{draftId,userId:user.id}}),latest=await tx.documentVersion.findFirst({where:{draftId},orderBy:{versionNo:'desc'}});
  if(latest.versionId!==v.versionId||!await tx.reviewRequest.findFirst({where:{draftId,documentVersionId:v.versionId,status:'completed',outcome:'REVIEWED',contentHash:v.contentHash}}))fail('Finalize the latest version only after its completed human review.');
  await transitionDraft(tx,draft,'FINALIZED');await audit(tx,user,'DOCUMENT_FINALIZED',String(v.versionId));return {status:'FINALIZED',versionNo:v.versionNo,contentHash:v.contentHash};});
+}
+
+export async function replyToReview(id,body,user,{db=prisma}={}) {
+ parse(uuid,id);
+ const input=parse(z.object({message:z.string().trim().min(1).max(5000),clientMessageId:uuid}).strict(),body);
+ return serializable(db,async tx=>{
+  const {r,assigned}=await ownedReview(tx,id,user);
+  if(!r.studentId||['rejected','cancelled'].includes(r.status))fail('Replies are unavailable for this review.');
+  const expert=await tx.studentProfile.findUnique({where:{studentId:r.studentId},include:{user:{include:{expert:true,userRoles:{include:{role:true}}}}}});
+  const owner=await tx.user.findUnique({where:{userId:r.clientId},select:{deletedAt:true}});
+  if(!expert||expert.user.deletedAt||expert.user.expert?.verificationStatus!=='VERIFIED'||!expert.user.userRoles.some(role=>role.role.roleName==='EXPERT')||!owner||owner.deletedAt)fail('The other participant is no longer available.');
+  const where={requestId_senderUserId_clientMessageId:{requestId:id,senderUserId:user.id,clientMessageId:input.clientMessageId}};
+  const old=await tx.reviewMessage.findUnique({where});if(old){if(old.body!==input.message)fail('This message identifier has already been used.');return old;}
+  // Serialize replies with review lifecycle changes, without altering the saved version.
+  await tx.draft.update({where:{draftId:r.draftId},data:{updatedAt:new Date()}});
+  const message=await tx.reviewMessage.create({data:{requestId:id,senderUserId:user.id,clientMessageId:input.clientMessageId,body:input.message}});
+  await notifyReview(tx,r,{actorId:user.id,experts:!assigned,type:assigned?'REVIEW_EXPERT_REPLY':'REVIEW_CLIENT_REPLY',title:assigned?'Your expert replied':'Your client replied to review feedback',message:'Open the review conversation to read the reply.',anchor:'review-conversation',eventKey:`review-message:${message.messageId}`});
+  await audit(tx,user,'REVIEW_MESSAGE_SENT',id);return message;
+ });
 }

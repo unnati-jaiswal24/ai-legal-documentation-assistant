@@ -1,7 +1,9 @@
+import {z} from 'zod';
+import {listNotifications} from '../services/notificationService.js';
 import {expertDirectory} from '../services/expertDirectoryService.js';
 import {productionReviewGate} from '../security/requestSecurity.js';
 import {log} from '../observability/logger.js';
-import {listReviewRequests,createReviewRequest,getReview,updateReview,annotateReview,feedbackReview,finalizeDraft} from '../services/reviewWorkflowService.js';
+import {listReviewRequests,createReviewRequest,getReview,updateReview,annotateReview,feedbackReview,finalizeDraft,replyToReview} from '../services/reviewWorkflowService.js';
 import { Router } from "express";
 import { prisma } from "../lib/db.js";
 import { requireAuth } from "../middlewares/authMiddleware.js";
@@ -29,49 +31,17 @@ export function createReviewRouter({db=prisma,authenticate=requireAuth}={}) {
   router.get('/review-requests/:id',endpoint(req=>getReview(req.params.id,req.user,{db})));
   router.put('/review-requests/:id',productionReviewGate(),endpoint(req=>updateReview(req.params.id,req.body,req.user,{db})));
   router.post('/review-requests/:id/annotations',productionReviewGate(),endpoint(req=>annotateReview(req.params.id,req.body,req.user,{db}),201));
+  router.post('/review-requests/:id/messages',productionReviewGate(),endpoint(req=>replyToReview(req.params.id,req.body,req.user,{db}),201));
   router.post('/review-requests/:id/feedback',productionReviewGate(),endpoint(req=>feedbackReview(req.params.id,req.body,req.user,{db})));
   router.post('/drafts/:id/finalize',endpoint(req=>finalizeDraft(req.params.id,req.body,req.user,{db})));
 
-  // GET /api/notifications - User's notifications
-  router.get("/notifications", async (req, res) => {
-    try {
-      const list = await db.notification.findMany({
-        where: { userId: req.user.id },
-        orderBy: { createdAt: "desc" },
-        take: 30,
-      });
-
-      return res.json(
-        list.map((n) => ({
-          id: n.notificationId,
-          userId: n.userId,
-          title: n.title,
-          message: n.message,
-          read: n.read,
-          createdAt: n.createdAt.toISOString(),
-        }))
-      );
-    } catch (err) {
-      log('error',"Fetch notifications error:",{code:err.code||'request_failed'});
-      return res.status(500).json({ error: "Failed to load notifications." });
-    }
-  });
-
-  // PUT /api/notifications/:id/read - Mark notification as read
-  router.put("/notifications/:id/read", async (req, res) => {
-    try {
-      await db.notification.updateMany({
-        where: {
-          notificationId: req.params.id,
-          userId: req.user.id,
-        },
-        data: { read: true },
-      });
-      return res.json({ ok: true });
-    } catch (err) {
-      return res.status(500).json({ error: "Failed to update notification." });
-    }
-  });
+  router.get('/notifications',endpoint(async req=>{const result=await listNotifications(db,req.user.id,req.query);return req.query.limit||req.query.cursor?result:result.items;}));
+  router.put('/notifications/read-all',endpoint(req=>db.notification.updateMany({where:{userId:req.user.id,read:false},data:{read:true}})));
+  router.put('/notifications/:id/read',endpoint(async req=>{
+    if(!z.string().uuid().safeParse(req.params.id).success)throw Object.assign(new Error('Invalid notification.'),{status:400});
+    const result=await db.notification.updateMany({where:{notificationId:req.params.id,userId:req.user.id},data:{read:true}});
+    if(!result.count)throw Object.assign(new Error('Notification not found.'),{status:404});return {ok:true,unreadCount:await db.notification.count({where:{userId:req.user.id,read:false}})};
+  }));
 
   return router;
 }

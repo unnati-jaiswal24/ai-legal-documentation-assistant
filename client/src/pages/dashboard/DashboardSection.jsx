@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import Notifications from '../Notifications';
 import { Link, useOutletContext, useParams, Navigate } from 'react-router-dom';
 import { ArrowRight, Bell, Check, CheckCircle2, FilePlus2, FileSearch, GraduationCap, ShieldCheck, Star, Trash2, X } from 'lucide-react';
 import { api } from '../../api/client';
@@ -291,6 +292,7 @@ function ClientSection({ section, person, data, reload, creatingRequest, setCrea
   );
   if (section === 'notifications') return <NotificationList userId={person.id} data={data} />;
   if (section === 'profile') return <ProfileEditor role="client" person={person} user={profileUser} reload={reload} />;
+  if (section === 'notifications') return <Notifications />;
   if (section === 'settings') return <Settings profilePath="/dashboard/client/profile" />;
   if (section === 'documents') return <DataTable columns={clientDocumentColumns} rows={documents} searchPlaceholder="Search your documents" pageSize={8} filterOptions={documentFilters} emptyMessage="No documents found in your workspace." />;
   return <ReviewRequestForm person={person} data={data} reload={reload} />;
