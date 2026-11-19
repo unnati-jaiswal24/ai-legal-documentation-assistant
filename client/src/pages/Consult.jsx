@@ -9,6 +9,7 @@ import PageHeader from '../components/PageHeader';
 import StatusBadge from '../components/StatusBadge';
 import { EmptyState, ErrorState, LoadingState } from '../components/StatePanel';
 import useAsyncData from '../hooks/useAsyncData';
+import { useShareChecklist } from '../components/ShareChecklist';
 
 function unwrapExperts(response) {
   return Array.isArray(response) ? response : response?.experts || [];
@@ -16,6 +17,7 @@ function unwrapExperts(response) {
 
 export default function Consult() {
   const { id } = useParams();
+  const {confirmShare, checklistDialog} = useShareChecklist();
   const [query, setQuery] = useState('');
   const [expertId, setExpertId] = useState('');
   const [submitted, setSubmitted] = useState(null);
@@ -25,8 +27,7 @@ export default function Consult() {
   const { data: experts, loading, error, reload } = useAsyncData(loadExperts);
   const availableExperts = (experts || []).filter((expert) => expert.isAvailable ?? expert.is_available);
 
-  async function submit(event) {
-    event.preventDefault();
+  async function submit() {
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -41,6 +42,7 @@ export default function Consult() {
 
   return (
     <div className="mx-auto max-w-3xl">
+      {checklistDialog}
       <PageHeader title="Ask about your agreement." description="Send a question related to this draft. Availability and status are provided by the service." />
       <Link to={`/drafts/${id}/preview`} className="mb-5 inline-flex items-center gap-2 text-xs font-semibold text-[#55775d] hover:underline dark:text-[#a9c5a9]"><ArrowLeft size={14} /> Return to agreement preview</Link>
       {submitted ? (
@@ -61,7 +63,7 @@ export default function Consult() {
               : !availableExperts.length ? (
                 <EmptyState title="No experts are currently available." description="You can return to your draft and continue reviewing it." />
               ) : (
-                <form onSubmit={submit} className="space-y-5">
+                <form onSubmit={event => { event.preventDefault(); confirmShare(submit, 'Send to expert'); }} className="space-y-5">
                   <FormField label="Your question" htmlFor="consultation-question" required hint="Do not include sensitive information you do not need to share.">
                     <textarea id="consultation-question" required rows={6} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="What would you like help understanding?" className="form-control min-h-36 resize-y" />
                   </FormField>

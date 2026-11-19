@@ -6,6 +6,7 @@ import Button from './Button';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ShieldCheck, Download } from 'lucide-react';
 import { API, api } from '../api/client';
+import { ChecklistDownload } from './ShareChecklist';
 import useAsyncData from '../hooks/useAsyncData';
 import { ErrorState, LoadingState } from './StatePanel';
 export default function SavedVersionWorkspace({ draftId, version, onCreated, latestVersionNo = version.versionNo, onViewLatest }) {
@@ -29,7 +30,7 @@ export default function SavedVersionWorkspace({ draftId, version, onCreated, lat
           <Button as={Link} to={`/drafts/${draftId}/request-review?version=${version.versionNo}`}>Request expert review <ArrowRight size={15}/></Button><p className="mt-3 text-xs opacity-70">You’ll choose who reviews it on the next page. Nothing is sent until you submit the request.</p>
         </>}
       </div>
-      <details className="border-t border-[#d5e0cd] p-5 text-sm dark:border-[#43543e] sm:px-6"><summary className="cursor-pointer font-medium">Prefer to download without expert review?</summary><p className="my-3 max-w-2xl text-xs leading-5 opacity-75">Expert review is optional. Downloading does not mean this agreement has been checked or approved by an expert. Confirm the details and terms with the other party before signing.</p><a className="app-link inline-flex min-h-10 items-center gap-2 text-sm font-semibold" href={`${API}/drafts/${draftId}/download/${version.versionNo}/pdf`} download><Download size={15}/>Download version {version.versionNo} (PDF)</a></details>
+      <details className="border-t border-[#d5e0cd] p-5 text-sm dark:border-[#43543e] sm:px-6"><summary className="cursor-pointer font-medium">Prefer to download without expert review?</summary><p className="my-3 max-w-2xl text-xs leading-5 opacity-75">Expert review is optional. Downloading does not mean this agreement has been checked or approved by an expert. Confirm the details and terms with the other party before signing.</p><ChecklistDownload className="app-link inline-flex min-h-10 items-center gap-2 text-sm font-semibold" href={`${API}/drafts/${draftId}/download/${version.versionNo}/pdf`} filename={`agreement-version-${version.versionNo}.pdf`}><Download size={15}/>Download version {version.versionNo} (PDF)</ChecklistDownload></details>
     </section> : <p className="mt-5 rounded-xl bg-[#f2f4ed] p-4 text-sm dark:bg-[#263329]">Finish editing above to choose your next step: request expert review or download your saved agreement.</p>}
   </div>;
 }

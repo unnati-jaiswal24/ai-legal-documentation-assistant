@@ -3,6 +3,7 @@ import{writeFile,mkdir}from'node:fs/promises';
 const origin='http://127.0.0.1:4181';
 async function login(page,email='aarav.mehta@example.in',password='password123'){await page.goto('/login');await page.locator('#login-email').fill(email);await page.locator('#login-password').fill(password);await page.locator('form').getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/workspace|dashboard/);}
 async function api(page,method,path,data){const response=await page.request.fetch(`/api${path}`,{method,data,headers:{Origin:origin}});expect(response.ok(),await response.text()).toBeTruthy();return response.status()===204?null:response.json();}
+async function confirmSharing(page){const dialog=page.getByRole('dialog',{name:'Before you share',exact:true});await expect(dialog).toBeVisible();for(const box of await dialog.getByRole('checkbox').all())await box.check();await dialog.getByRole('button',{name:/^(Send to expert|Download agreement)$/}).click();}
 async function preparedDraft(page){const d=await api(page,'POST','/drafts',{templateId:1});const detail=await api(page,'GET',`/drafts/${d.id}`);const vals={effective_date:'2026-11-18',client_name:'Synthetic Client',freelancer_name:'Synthetic Freelancer',fee_amount:'80000',payment_days:'30',notice_days:'14',scope_description:'Synthetic project',deliverables:'Synthetic output',governing_law:'Maharashtra',arbitration_city:'Pune'};await api(page,'PUT',`/drafts/${d.id}/values`,{values:detail.template.fields.filter(f=>Object.hasOwn(vals,f.fieldKey)).map(f=>({fieldId:f.id,value:vals[f.fieldKey]}))});return d.id;}
 test('signup, manual answers, explicit AI confirmation, generation and immutable download',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('/auth?tab=signup');
@@ -15,7 +16,7 @@ test('signup, manual answers, explicit AI confirmation, generation and immutable
 });
 test('saved pre-review, student annotations and feedback, completion and owner result',async({page,browser})=>{
  await login(page);const id=await preparedDraft(page);await api(page,'POST',`/drafts/${id}/generate`,{});await page.goto(`/drafts/${id}/documents`);await page.getByRole('button',{name:'View saved version'}).click();await page.getByLabel(/I agree to send a redacted copy/).check();await page.getByRole('button',{name:'Check my agreement',exact:true}).click();await page.getByText('Work and deliverables',{exact:true}).click();await expect(page.getByText('Review the saved project scope.',{exact:true})).toBeVisible();
- await page.getByRole('link',{name:'Request expert review',exact:true}).click();await page.getByLabel('What should the reviewer examine?').fill('Please review the saved scope and payment.');await page.getByRole('button',{name:'Submit review request'}).click();await expect(page).toHaveURL(/reviews\//);const reviewUrl=page.url();
+ await page.getByRole('link',{name:'Request expert review',exact:true}).click();await page.getByLabel('What should the reviewer examine?').fill('Please review the saved scope and payment.');await page.getByRole('button',{name:'Submit review request'}).click();await confirmSharing(page);await expect(page).toHaveURL(/reviews\//);const reviewUrl=page.url();
  const context=await browser.newContext();const student=await context.newPage();await login(student,'student@synthetic.invalid','Synthetic-password-123');await student.goto('/reviews');await student.getByRole('button',{name:'Accept assignment'}).click();await student.getByRole('link',{name:'Open review'}).first().click();await expect(student.getByRole('heading',{name:/Saved AI observations/})).toBeVisible();
  await student.getByLabel('Comment',{exact:true}).first().fill('Check this scope detail with the client.');await student.getByRole('button',{name:'Save annotation'}).first().click();await expect(student.getByText('COMMENT: Check this scope detail with the client.')).toBeVisible();await student.getByRole('button',{name:'Save AI feedback'}).click();await expect(student.getByText('Feedback on scope-note: ACCEPTED')).toBeVisible();
  await student.getByLabel('Summary',{exact:true}).fill('Educational review complete; verify the scope with counsel.');await student.getByLabel('Review outcome',{exact:true}).selectOption('REVIEWED');await student.getByRole('button',{name:'Complete review',exact:true}).click();await expect(student.getByRole('heading',{name:/Review summary/})).toBeVisible();await student.screenshot({path:'/tmp/saraldocs-human-review.png',fullPage:true});await page.goto(reviewUrl);await expect(page.getByText('Educational review complete; verify the scope with counsel.')).toBeVisible();await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:'/tmp/saraldocs-review-mobile.png',fullPage:true});await context.close();
@@ -309,7 +310,7 @@ test('unified expert dashboard handles consultations, specifically assigned revi
   await page.goto(`/drafts/${id}/consult`);
   await page.getByRole('textbox',{name:'Your question',exact:true}).fill('Please examine the payment timeline for this synthetic project.');
   await page.getByLabel('Choose an available expert',{exact:true}).selectOption(String(expert.id));
-  await page.getByRole('button',{name:'Send question',exact:true}).click();
+  await page.getByRole('button',{name:'Send question',exact:true}).click();await confirmSharing(page);
   await expect(page.getByText('Your question is recorded.')).toBeVisible();
   const context=await browser.newContext();const reviewer=await context.newPage();
   const adminContext=await browser.newContext();const admin=await adminContext.newPage();
@@ -338,7 +339,7 @@ test('unified expert dashboard handles consultations, specifically assigned revi
     await page.goto(`/drafts/${id}/request-review?version=1`);
     await page.getByRole('combobox',{name:'Reviewer',exact:true}).selectOption(expert.reviewerId);
     await page.getByLabel('What should the reviewer examine?').fill('Check the agreed payment and project scope.');
-    await page.getByRole('button',{name:'Submit review request',exact:true}).click();
+    await page.getByRole('button',{name:'Submit review request',exact:true}).click();await confirmSharing(page);
     await expect(page).toHaveURL(/reviews\//);
     const requestId=page.url().split('/').at(-1);
     await reviewer.goto(`/reviews/${requestId}`);
@@ -433,18 +434,65 @@ test('saved agreement checks support inline edits, new immutable versions and a 
   await page.getByRole('button',{name:'Open latest version',exact:true}).click();
   const nextSteps=page.getByRole('region',{name:'Next steps for this agreement',exact:true});
   await expect(nextSteps.getByRole('link',{name:'Request expert review',exact:true})).toHaveAttribute('href',`/drafts/${id}/request-review?version=3`);
-  await expect(nextSteps.getByRole('link',{name:'Download version 3 (PDF)',exact:true})).not.toBeVisible();
+  await expect(nextSteps.getByRole('button',{name:'Download version 3 (PDF)',exact:true})).not.toBeVisible();
   await nextSteps.getByText('Prefer to download without expert review?',{exact:true}).click();
-  await expect(nextSteps.getByRole('link',{name:'Download version 3 (PDF)',exact:true})).toHaveAttribute('href',/\/download\/3\/pdf$/);
+  await expect(nextSteps.getByRole('button',{name:'Download version 3 (PDF)',exact:true})).toBeVisible();
   await nextSteps.getByRole('link',{name:'Request expert review',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Request expert review',exact:true})).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/drafts/${id}/request-review\\?version=3$`));
   await page.getByLabel('What should the reviewer examine?').fill('Synthetic request to check editing locks.');
-  await page.getByRole('button',{name:'Submit review request',exact:true}).click();
+  await page.getByRole('button',{name:'Submit review request',exact:true}).click();await confirmSharing(page);
   await expect(page).toHaveURL(/reviews\//);
   await page.goto(`/drafts/${id}/documents`);
   await page.reload(); await page.getByRole('button',{name:'View saved version',exact:true}).first().click();
   await page.getByRole('button',{name:'Edit agreement',exact:true}).click();
   await expect(page.getByText(/This draft is locked while under review/)).toBeVisible();
   await expect(page.getByRole('button',{name:'Save & create new version',exact:true})).toHaveCount(0);
+});
+
+test('sharing checklist gates each download and expert submission, resets on cancel and preserves form input', async ({page}) => {
+  page.setDefaultTimeout(10000);
+  await login(page);const id=await preparedDraft(page);await api(page,'POST',`/drafts/${id}/generate`,{});
+  let downloads=0,requests=0,questions=0;
+  page.on('request',request=>{if(request.url().includes(`/drafts/${id}/download/`))downloads++;if(request.method()==='POST'&&request.url().endsWith('/api/review-requests'))requests++;if(request.method()==='POST'&&request.url().endsWith('/api/consultations'))questions++;});
+  await page.goto(`/drafts/${id}/documents`);
+  await expect(page.getByRole('heading',{name:'Before you share',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Download',exact:true}).click();
+  let dialog=page.getByRole('dialog',{name:'Before you share',exact:true});
+  const continueDownload=dialog.getByRole('button',{name:'Download agreement',exact:true});
+  await expect(continueDownload).toBeDisabled();expect(downloads).toBe(0);
+  const boxes=dialog.getByRole('checkbox');await expect(boxes).toHaveCount(4);
+  for(let index=0;index<3;index++)await boxes.nth(index).check();
+  await expect(continueDownload).toBeDisabled();expect(downloads).toBe(0);
+  await boxes.nth(3).check();await expect(continueDownload).toBeEnabled();
+  await boxes.nth(0).uncheck();await expect(continueDownload).toBeDisabled();
+  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);expect(downloads).toBe(0);
+  await page.getByRole('button',{name:'Download',exact:true}).click();
+  await expect(dialog.getByRole('checkbox',{checked:true})).toHaveCount(0);
+  const downloadPromise=page.waitForEvent('download');await confirmSharing(page);const download=await downloadPromise;
+  expect(download.suggestedFilename()).toBe('agreement-version-1.pdf');expect(downloads).toBe(1);
+  await page.getByRole('button',{name:'View saved version',exact:true}).click();
+  await page.getByText('Prefer to download without expert review?',{exact:true}).click();
+  await page.getByRole('button',{name:'Download version 1 (PDF)',exact:true}).click();
+  await expect(dialog.getByRole('checkbox',{checked:true})).toHaveCount(0);await expect(continueDownload).toBeDisabled();
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();expect(downloads).toBe(1);
+  await page.goto(`/drafts/${id}/request-review?version=1`);
+  await page.getByLabel('What should the reviewer examine?').fill('Please examine the payment timeline.');
+  await page.getByRole('button',{name:'Submit review request',exact:true}).click();
+  await expect(dialog.getByRole('button',{name:'Send to expert',exact:true})).toBeDisabled();expect(requests).toBe(0);
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  await expect(page.getByLabel('What should the reviewer examine?')).toHaveValue('Please examine the payment timeline.');
+  await page.getByRole('button',{name:'Submit review request',exact:true}).click();
+  await page.setViewportSize({width:390,height:844});
+  expect(await dialog.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
+  await page.screenshot({path:'/tmp/saraldocs-share-checklist-mobile.png',fullPage:true});
+  await confirmSharing(page);await expect(page).toHaveURL(/reviews\//);expect(requests).toBe(1);
+  await page.goto(`/drafts/${id}/consult`);
+  await page.getByRole('textbox',{name:'Your question',exact:true}).fill('Please explain the payment terms.');
+  await page.getByRole('button',{name:'Send question',exact:true}).click();
+  await expect(dialog.getByRole('checkbox',{checked:true})).toHaveCount(0);expect(questions).toBe(0);
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  await expect(page.getByRole('textbox',{name:'Your question',exact:true})).toHaveValue('Please explain the payment terms.');
+  await page.getByRole('button',{name:'Send question',exact:true}).click();await confirmSharing(page);
+  await expect(page.getByText('Your question is recorded.',{exact:true})).toBeVisible();expect(questions).toBe(1);
 });
