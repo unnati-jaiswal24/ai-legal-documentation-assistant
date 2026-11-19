@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import {readFile} from 'node:fs/promises';
 import test from 'node:test';import assert from 'node:assert/strict';import{randomUUID}from'node:crypto';import{execFile}from'node:child_process';import{promisify}from'node:util';
 import pg from'pg';import{PrismaClient}from'@prisma/client';import{PrismaPg}from'@prisma/adapter-pg';import express from'express';import request from'supertest';
 import{createReviewRouter}from'../routes/reviewRoutes.js';import{generateDocumentVersion}from'./documentExportService.js';import{saveDraftAnswers}from'./fieldProvenanceService.js';import{assertDraftTransition}from'./draftStateService.js';
@@ -14,6 +15,18 @@ test('human review is version-bound, authorized, atomic and isolated from legal 
  const api=(method,path,body,user=owner)=>{const q=request(app)[method](`/api${path}`).set('X-User',user);return body?q.send(body):q;};
  const d=await db.draft.create({data:{userId:owner,templateId:1}});const fields=await db.templateField.findMany({where:{templateId:1}});const vals={effective_date:'2026-11-18',client_name:'Synthetic Client',freelancer_name:'Synthetic Freelancer',fee_amount:'80000',payment_days:'30',notice_days:'14',scope_description:'Synthetic project',deliverables:'Synthetic output',governing_law:'Maharashtra',arbitration_city:'Pune'};
  await saveDraftAnswers(d.draftId,owner,{values:fields.filter(f=>Object.hasOwn(vals,f.fieldKey)).map(f=>({fieldId:f.fieldId,value:vals[f.fieldKey]}))},{db});const v=await generateDocumentVersion(d.draftId,owner,{db});let id;
+ await t.test('migration upgrades legacy draft status constraints while retaining archived records',async()=>{
+ await sql.query(`SET search_path TO "${schema}"`);
+ await sql.query("ALTER TABLE drafts DROP CONSTRAINT drafts_status_check; ALTER TABLE drafts ADD CONSTRAINT drafts_status_check CHECK(status IN ('IN_PROGRESS','GENERATED','ARCHIVED'))");
+ await assert.rejects(db.draft.update({where:{draftId:d.draftId},data:{status:'REVIEW_PENDING'}}),error=>error.meta?.driverAdapterError?.cause?.originalCode==='23514');
+ assert.equal((await db.draft.findUnique({where:{draftId:d.draftId}})).status,'GENERATED');
+ const archived=await db.draft.create({data:{userId:owner,templateId:1,status:'ARCHIVED'}});
+ await sql.query(await readFile(new URL('../../prisma/migrations/202611190016_review_workflow_statuses/migration.sql',import.meta.url),'utf8'));
+ assert.equal((await db.draft.findUnique({where:{draftId:archived.draftId}})).status,'ARCHIVED');
+ for(const status of ['REVIEW_PENDING','UNDER_REVIEW','CHANGES_REQUESTED','REVIEWED','FINALIZED','GENERATED'])await db.draft.update({where:{draftId:d.draftId},data:{status}});
+ await assert.rejects(db.draft.update({where:{draftId:d.draftId},data:{status:'INVENTED'}}));
+ assert.equal((await db.documentVersion.findUnique({where:{versionId:v.id}})).contentHash,v.contentHash);
+ });
  await t.test('ownership, explicit saved-version selection and reviewer verification precede creation',async()=>{
  assert.equal((await request(app).get('/api/students')).status,401);const directory=await api('get','/students');assert.equal(directory.status,200);assert.ok(directory.body.every(s=>!Object.hasOwn(s,'email')));
  assert.equal((await api('post','/review-requests',{draftId:d.draftId,description:'Review this version'})).status,400);

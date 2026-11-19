@@ -23,7 +23,7 @@ export function createReviewRouter({db=prisma,authenticate=requireAuth}={}) {
   router.use(authenticate);
 
   router.use((_req,res,next)=>{res.setHeader('Cache-Control','private, no-store');next();});
-  const endpoint=(fn,status=200)=>async(req,res)=>{try{return res.status(status).json(await fn(req));}catch(e){return res.status(e.status|| (e.code==='P2002'?409:500)).json({error:e.status?e.message:e.code==='P2002'?'An active review already exists.':'Review operation failed.',code:e.status?e.code:'review_operation_failed'});}};
+  const endpoint=(fn,status=200)=>async(req,res)=>{try{return res.status(status).json(await fn(req));}catch(e){if(!e.status)log('error','review_operation_failed',{code:e.meta?.driverAdapterError?.cause?.originalCode||e.code||'request_failed'});return res.status(e.status|| (e.code==='P2002'?409:500)).json({error:e.status?e.message:e.code==='P2002'?'An active review already exists.':'Review operation failed.',code:e.status?e.code:'review_operation_failed'});}};
   router.get('/review-requests',endpoint(req=>listReviewRequests(req.user,{db})));
   router.post('/review-requests',productionReviewGate(),endpoint(req=>createReviewRequest(req.body,req.user,{db}),201));
   router.get('/review-requests/:id',endpoint(req=>getReview(req.params.id,req.user,{db})));
