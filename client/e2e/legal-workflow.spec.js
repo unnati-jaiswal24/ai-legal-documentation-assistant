@@ -566,6 +566,10 @@ test('consultation chat supports conversation search, message bubbles, draft ret
  await page.route('**/api/consultations/901/messages',async route=>{if(fail)return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Synthetic send failure. Your message is kept.'})});const message={id:503,senderId:user.id,senderName:user.fullName,text:route.request().postDataJSON().messageText,sentAt:'2026-11-19T10:02:00Z'};rows[0].messages.push(message);return route.fulfill({status:201,contentType:'application/json',body:JSON.stringify(message)});});
  await page.goto('/consultations');
  const log=page.getByRole('log',{name:'Conversation messages',exact:true});
+ const workspace=page.getByRole('region',{name:'Consultation chat workspace',exact:true});
+ const bounds=await workspace.boundingBox(),main=await page.getByRole('main').boundingBox();
+ const viewport=page.viewportSize();expect(Math.abs(bounds.x-main.x)).toBeLessThan(2);expect(Math.abs(bounds.y-main.y)).toBeLessThan(2);expect(Math.abs(bounds.x+bounds.width-viewport.width)).toBeLessThan(2);expect(Math.abs(bounds.y+bounds.height-viewport.height)).toBeLessThan(2);
+
  await expect(log.getByText('Please check the project scope.',{exact:true})).toBeVisible();await expect(log.getByText('Please confirm the deliverables.',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Send reply',exact:true})).toBeDisabled();
  await page.getByLabel('Your reply',{exact:true}).fill('Unsent scope question');
@@ -585,6 +589,7 @@ test('consultation chat supports conversation search, message bubbles, draft ret
  await page.getByRole('button',{name:/Open conversation with Meera Expert/}).click();
  await expect(page.getByLabel('Search conversations',{exact:true})).not.toBeVisible();await expect(page.getByLabel('Your reply',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ const mobileBounds=await workspace.boundingBox();expect(Math.abs(mobileBounds.x)).toBeLessThan(2);expect(Math.abs(mobileBounds.width-390)).toBeLessThan(2);expect(Math.abs(mobileBounds.y+mobileBounds.height-844)).toBeLessThan(2);
  await page.screenshot({path:'/tmp/saraldocs-consultation-chat-mobile.png',fullPage:true});
  await api(page,'PUT','/settings',{theme:'dark'});await page.reload();await page.getByRole('button',{name:/Open conversation with Meera Expert/}).click();
  await expect(page.locator('html')).toHaveClass(/dark/);await page.screenshot({path:'/tmp/saraldocs-consultation-chat-mobile-dark.png',fullPage:true});

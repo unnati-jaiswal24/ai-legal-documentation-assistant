@@ -4,7 +4,6 @@ import { ArrowLeft, FileText, LoaderCircle, MessageCircle, RefreshCw, Search, Se
 import { consultations, replyToConsultation } from '../api/consultations';
 import { useAuth } from '../auth/AuthContext';
 import useAsyncData from '../hooks/useAsyncData';
-import PageHeader from '../components/PageHeader';
 import { LoadingState, ErrorState, EmptyState } from '../components/StatePanel';
 
 function time(value) { const date=new Date(value);return Number.isNaN(date.getTime())?'':date.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}); }
@@ -30,12 +29,12 @@ export default function Consultations() {
     setSentMessages(current=>({...current,[item.id]:[...(current[item.id]||[]),message]}));
     setReplies(current=>current[item.id]===text?{...current,[item.id]:''}:current);reload();
   }
-  return <div><PageHeader title="Consultations" description="Chat with your assigned expert about your agreement."/>
-    {!data&&loading?<LoadingState label="Loading conversations…"/>:!data&&error?<ErrorState message={error} onRetry={reload}/>:!items.length?<EmptyState title="No consultations yet" description="Ask an expert a question from your draft to start a conversation."/>:<>
-      {error&&<div className="mb-3"><ErrorState message={error} onRetry={reload}/></div>}
-      <div className="flex h-[calc(100dvh-220px)] min-h-[480px] max-h-[820px] overflow-hidden rounded-2xl border border-[#dce2d8] bg-white shadow-sm dark:border-[#344037] dark:bg-[#17221c]">
+  return <section aria-label="Consultations" className="flex h-full min-h-0 w-full flex-col">
+    {!data&&loading?<div className="p-6"><LoadingState label="Loading conversations…"/></div>:!data&&error?<div className="p-6"><ErrorState message={error} onRetry={reload}/></div>:!items.length?<div className="flex h-full items-center justify-center p-6"><EmptyState title="No consultations yet" description="Ask an expert a question from your draft to start a conversation."/></div>:<>
+      {error&&<div className="shrink-0 p-3"><ErrorState message={error} onRetry={reload}/></div>}
+      <div aria-label="Consultation chat workspace" role="region" className="flex min-h-0 flex-1 overflow-hidden bg-white dark:bg-[#17221c]">
         <section aria-label="Conversation list" className={`${mobileChat&&selected?'hidden':'flex'} w-full shrink-0 flex-col border-r border-[#e2e7dd] md:flex md:w-[280px] xl:w-[320px] dark:border-[#344037]`}>
-          <div className="flex h-16 shrink-0 items-center justify-between bg-[#f1f4ed] px-4 dark:bg-[#202e26]"><div><h2 className="text-sm font-semibold">Messages</h2><p className="mt-0.5 text-[10px] opacity-60">{items.length} conversation{items.length===1?'':'s'}</p></div><button type="button" onClick={reload} aria-label="Refresh conversations" className="rounded-full p-2 hover:bg-black/5 dark:hover:bg-white/5"><RefreshCw size={16} className={loading?'animate-spin':''}/></button></div>
+          <div className="flex h-16 shrink-0 items-center justify-between bg-[#f1f4ed] px-4 dark:bg-[#202e26]"><div><h2 className="text-sm font-semibold">Consultations</h2><p className="mt-0.5 text-[10px] opacity-60">{items.length} conversation{items.length===1?'':'s'}</p></div><button type="button" onClick={reload} aria-label="Refresh conversations" className="rounded-full p-2 hover:bg-black/5 dark:hover:bg-white/5"><RefreshCw size={16} className={loading?'animate-spin':''}/></button></div>
           <label className="relative m-3 block"><Search size={15} className="absolute left-3 top-3 opacity-50"/><input aria-label="Search conversations" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search conversations" className="h-10 w-full rounded-xl bg-[#f1f4ed] pl-9 pr-3 text-xs outline-none focus:ring-2 focus:ring-[#88a780] dark:bg-[#223027]"/></label>
           <nav aria-label="Consultation conversations" className="min-h-0 flex-1 overflow-y-auto">{!visible.length&&<p className="p-5 text-sm opacity-65">No matching conversations.</p>}{visible.map(item=>{
             const person=peer(item,user.id),last=item.messages.at(-1),active=selected?.id===item.id;
@@ -45,7 +44,7 @@ export default function Consultations() {
         {selected?<Conversation key={selected.id} item={selected} user={user} reply={replies[selected.id]||''} onChange={value=>setReplies(current=>({...current,[selected.id]:value}))} onSent={sent} mobileChat={mobileChat} onBack={()=>setMobileChat(false)}/>:<div className="hidden flex-1 flex-col items-center justify-center gap-3 p-8 text-center md:flex"><MessageCircle size={34} className="opacity-40"/><p className="text-sm opacity-65">Choose a conversation to read and reply.</p></div>}
       </div>
     </>}
-  </div>;
+  </section>;
 }
 function Avatar({name}) { return <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#dce8d5] text-xs font-semibold text-[#42613d] dark:bg-[#40583f] dark:text-[#dcebd8]" aria-hidden="true">{initials(name)}</span>; }
 function Conversation({item,user,reply,onChange,onSent,mobileChat,onBack}) {
