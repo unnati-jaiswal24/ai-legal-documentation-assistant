@@ -24,6 +24,7 @@ export default function ClauseExplanationPanel({
   const [explanation, setExplanation] = useState(null);
   const [error, setError] = useState(null);
   const panelRef = useRef(null);
+  const pendingRequest = useRef(null);
 
   useEffect(() => {
     function handleKeyDown(e) {
@@ -43,6 +44,10 @@ export default function ClauseExplanationPanel({
 
   const loadExplanation = async () => {
     if (!clause) return;
+    pendingRequest.current?.abort();
+    const controller = new AbortController();
+    pendingRequest.current = controller;
+    setExplanation(null);
 
     if (!isAiEnabled()) {
       setError('AI clause explanations are currently not configured.');
@@ -62,12 +67,13 @@ export default function ClauseExplanationPanel({
         clauseId: clause.id,
         draftId,
         consent: true,
+        signal: controller.signal,
       });
-      setExplanation(result);
+      if (pendingRequest.current === controller && !controller.signal.aborted) setExplanation(result);
     } catch (err) {
-      setError(err.message || 'Unable to load clause explanation. Please retry.');
+      if (pendingRequest.current === controller && !controller.signal.aborted) setError(err.message || 'Unable to load clause explanation. Please retry.');
     } finally {
-      setLoading(false);
+      if (pendingRequest.current === controller && !controller.signal.aborted) setLoading(false);
     }
   };
 
@@ -77,9 +83,11 @@ export default function ClauseExplanationPanel({
     } else {
       setExplanation(null);
       setError(null);
+      setLoading(false);
     }
+    return () => { pendingRequest.current?.abort(); pendingRequest.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, clause?.id]);
+  }, [isOpen, clause?.id, draftId]);
 
   if (!isOpen || !clause) return null;
 
@@ -160,7 +168,7 @@ export default function ClauseExplanationPanel({
               <div className="flex items-center gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#e3ecdf] px-2 py-0.5 text-[10px] font-semibold text-[#30593b] dark:bg-[#273d2a] dark:text-[#bfe2c3]">
                   <Sparkles size={11} />
-                  AI-generated
+                  {explanation ? 'AI-generated' : loading ? 'Generating' : 'AI explanation'}
                 </span>
                 <span className="text-xs font-semibold text-[#2d372e] dark:text-[#e4e9e2]">
                   Plain-Language Meaning

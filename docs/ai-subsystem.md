@@ -14,7 +14,7 @@ semantic checks, PII output screening and required AiRun metadata writes.
 provider SDK or call provider endpoints directly. Existing aiService/reportService
 module paths remain compatibility facades.
 
-Prompts are defined only in promptRegistry.js: intake:v3, clause-explanation:v2,
+Prompts are defined only in promptRegistry.js: intake:v3, clause-explanation:v4,
 reviewed-explanations:v2, questionnaire-help:v2 and report-summary:v2. Each has a
 schema version recorded in AiRun. The browser cannot supply a system prompt,
 model, provider or output schema. History roles are user/assistant only.
@@ -153,3 +153,12 @@ The chat accepts up to 8,000 characters per message instead of 1,000. The textar
 A server-owned intake normalizer handles schema-valid proposals individually before the gateway's final strict schema and semantic checks. It normalizes explicit yes/no booleans and explicit calendar dates, and retains only values supported by a verbatim user quote and an allowed template field/type. It may recover a quote for a text value only if that exact whole value actually occurs in user text. Unsupported proposals are discarded; an entirely unsupported nonempty response still fails. Malformed root responses, personal identifiers and audit failures still fail closed. No cloud or canned-answer fallback was introduced. Proposals remain pending until individually confirmed.
 
 A live local Ollama `llama3.2:3b` route check processed the 1,075-character fictional cafe scenario in about 16 seconds, persisted ten validated suggestions covering every required field, and saved zero answers automatically. The optional NDA choice was not returned in that run; the user can supply a follow-up or set it manually. This is a functional smoke test, not an accuracy benchmark or model promotion. Follow-up prompts are generated from missing required template fields and saved answers rather than using model-invented workflow questions. Error messages preserve the server's failure code, explain model/budget/timeout failures, and wrap in the chat instead of being clipped.
+
+
+## Clause explanation citation update (2026-11-19)
+
+The explanation prompt is now `clause-explanation:v4`. Its generated JSON Schema constrains clause identity to the requested clause and citation IDs to the server-selected frozen sources. Responses must still cite the reviewed clause and, when available, at least one legal source; unknown and duplicate citations fail validation.
+
+A prose mention of a section or article is allowed only when its number and kind match an ACT_SECTION source actually included in the response's sourceIds. Unknown references, ranges implying uncited intervening provisions, mismatched article/section references, URLs, opaque source IDs in prose and definitive validity/enforceability claims remain blocked. This replaces an overly broad style check that rejected every section number, including the first template clause's supplied Section 10 citation. Reference matching is a grounding check, not proof of legal correctness.
+
+Live local `llama3.2:3b` checks returned source-grounded explanations for three reviewed template clauses in approximately 3–4 seconds each. These checks used unfilled reviewed wording, not the user's completed agreement. Failed inference still shows an error without a fabricated fallback. The browser preserves failure codes, explains model validation/availability/timeout failures, cancels requests on panel close or clause changes, and shows the AI-generated badge only after successful generation.

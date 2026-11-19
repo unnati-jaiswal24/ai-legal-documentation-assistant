@@ -22,3 +22,11 @@ export const questionnaireGuidanceSchema = z.object({
 }).strict();
 
 export const singleExplanationSchema = z.object({clauseId:z.string().min(1).max(100),summary:z.string().trim().min(1).max(1200),practicalEffect:z.string().trim().min(1).max(1200),thingsToCheck:z.array(z.string().trim().min(1).max(300)).max(5),sourceIds:z.array(z.string().min(1).max(100)).min(1).max(20)}).strict();
+
+export function groundedExplanationSchema(clauseId, sources) {
+  const ids = sources.map(source => source.sourceId);
+  return singleExplanationSchema.extend({
+    clauseId: z.literal(String(clauseId)),
+    sourceIds: z.array(z.enum(ids)).min(sources.some(source => source.sourceType === 'ACT_SECTION') ? 2 : 1).max(Math.min(ids.length, 20)),
+  });
+}

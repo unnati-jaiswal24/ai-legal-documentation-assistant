@@ -4,8 +4,9 @@ import { runStructured } from '../gateway/modelGateway.js';
 import { safeErrorCode } from '../gateway/errors.js';
 import { featureEnabled } from '../config/modelConfig.js';
 import { questionnaireFields } from '../config/questionnaireFields.js';
-import { clauseSchema, explanationsSchema, questionnaireGuidanceSchema, singleExplanationSchema } from '../schemas/explanationSchema.js';
+import { clauseSchema, explanationsSchema, questionnaireGuidanceSchema, groundedExplanationSchema } from '../schemas/explanationSchema.js';
 import { containsPersonalData } from '../guards/piiGuard.js';
+import { validExplanationProse } from '../guards/explanationCitations.js';
 const unavailable = (key,errorCode,status='unavailable') => ({status,[key]:[],errorCode});
 export async function explainReviewedClauses(inputClauses,options={}) {
   const {consent=false,enabled=featureEnabled('AI_GENERIC_EXPLANATIONS_ENABLED','GEMINI_GENERIC_EXPLANATIONS_ENABLED')}=options;
@@ -44,9 +45,9 @@ export async function explainSingleClause({clauseId,clauseVersionId,clauseTitle,
   try {
     const retrieved=retrieveClauseSources({clauseId,clauseVersionId,clauseTitle,legalText,sources});
     const basis=retrieved.some(s=>s.sourceType==='ACT_SECTION')?'reviewed_clause_and_sources':'clause_only';
-    const output=await runStructured({...options,context:{...options.context,retrievedSourceIds:retrieved.map(s=>s.sourceId)},provider:'ollama',feature:'clause-explanation',input:{clauseId:String(clauseId),title:clauseTitle,legalText,basis,sources:retrieved},schema:singleExplanationSchema,semantic:o=>{
+    const output=await runStructured({...options,context:{...options.context,retrievedSourceIds:retrieved.map(s=>s.sourceId)},provider:'ollama',feature:'clause-explanation',input:{clauseId:String(clauseId),title:clauseTitle,legalText,basis,sources:retrieved},schema:groundedExplanationSchema(clauseId,retrieved),semantic:o=>{
       const prose=[o.summary,o.practicalEffect,...o.thingsToCheck].join(' ');
-      return o.clauseId===String(clauseId)&&o.sourceIds.includes(retrieved[0].sourceId)&&(basis==='clause_only'||o.sourceIds.some(id=>retrieved.some(s=>s.sourceId===id&&s.sourceType==='ACT_SECTION')))&&validateCitations(o.sourceIds,retrieved)&&!/(https?:|\b(?:CV\d+(?::S\d+)?|K\d+)\b|www\.|\[[^\]]+\]\(|\b(?:section|article)\s+\d|\b(?:legally valid|legally binding|enforceable)\b)/i.test(prose);
+      return o.clauseId===String(clauseId)&&o.sourceIds.includes(retrieved[0].sourceId)&&(basis==='clause_only'||o.sourceIds.some(id=>retrieved.some(s=>s.sourceId===id&&s.sourceType==='ACT_SECTION')))&&validateCitations(o.sourceIds,retrieved)&&validExplanationProse(prose,retrieved.filter(source=>o.sourceIds.includes(source.sourceId)));
     }});
     return {status:'ready',...output,clauseId,basis,sources:output.sourceIds.map(id=>retrieved.find(s=>s.sourceId===id)),explanation:output.summary,keyTakeaways:output.thingsToCheck,disclaimer:'AI-generated explanation of reviewed template wording only; not legal advice or a determination of legal validity.'};
   } catch(e){return {status:'unavailable',errorCode:safeErrorCode(e)};}

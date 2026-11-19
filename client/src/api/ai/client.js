@@ -174,6 +174,7 @@ export async function explainClause(request) {
       method: 'POST',
       headers,
       credentials: 'include',
+      signal: request.signal,
       body: JSON.stringify({
         clauseId: request.clauseId,
         draftId: request.draftId,
@@ -187,7 +188,15 @@ export async function explainClause(request) {
 
     if (!res.ok) {
       const errJson = await res.json().catch(() => ({}));
-      throw new AiError(errJson.error || `HTTP ${res.status}`, 'HTTP_ERROR', res.status);
+      const code = errJson.code || errJson.errorCode || 'HTTP_ERROR';
+      const messages = {
+        invalid_provider_response: 'The model returned an explanation that could not be verified against this clause’s sources. Retry, or read the reviewed wording and sources.',
+        timeout: 'The local model took too long to explain this clause. Please retry.',
+        model_not_available: 'The configured explanation model is not installed in Ollama.',
+        provider_unavailable: 'The local explanation model is unavailable. Check that Ollama is running.',
+        ai_overloaded: 'The local model is busy. Wait a moment and retry.',
+      };
+      throw new AiError(messages[code] || errJson.error || `HTTP ${res.status}`, code, res.status);
     }
 
     const result = await res.json();

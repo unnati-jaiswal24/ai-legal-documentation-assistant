@@ -50,13 +50,14 @@ describe('Clause Explanation Panel & Adapter', () => {
     assert.ok(html.includes('The preview may include answers or custom edits'));
   });
 
-  it('displays the AI-generated plain-language badge and persistent disclaimer', () => {
+  it('labels the explanation request without claiming generation before a response', () => {
     const html = renderToString(React.createElement(ClauseExplanationPanel, {
       isOpen: true,
       clause: testClause,
       onClose: () => {},
     }));
-    assert.ok(html.includes('AI-generated'));
+    assert.ok(html.includes('AI explanation'));
+    assert.ok(!html.includes('AI-generated'));
     assert.ok(html.includes('Persistent Notice') || html.includes('AI explanations provide drafting assistance'));
   });
 

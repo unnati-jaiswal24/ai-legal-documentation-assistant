@@ -266,3 +266,36 @@ test('AI chat accepts a full scenario without truncation and retries without dup
   await page.getByRole('button', { name: 'Confirm and save value' }).click();
   await expect(page.locator('[name="fee_amount"]')).toHaveValue('80000');
 });
+
+test('preview clause explanations support cited sections, show retry errors and preserve draft answers', async ({ page }) => {
+  await login(page); const id = await preparedDraft(page);
+  const before = await api(page, 'GET', `/drafts/${id}`);
+  await page.goto(`/drafts/${id}/preview`);
+  await page.evaluate(() => localStorage.setItem('saraldocs_ai_consent_v3', 'granted'));
+  await page.reload();
+  const sent = [];
+  await page.route('**/api/ai/explain-clause', async route => {
+    sent.push(route.request().postDataJSON());
+    if (sent.length === 1) await route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ code: 'invalid_provider_response', error: 'Unavailable.' }) });
+    else await route.continue();
+  });
+  const buttons = page.getByRole('button', { name: /^Explain clause .* in plain language$/ });
+  await buttons.first().click();
+  const panel = page.getByRole('dialog', { name: 'Clause Breakdown' });
+  await expect(panel.getByText('Could not load explanation', { exact: true })).toBeVisible();
+  await expect(panel.getByText(/could not be verified against this clause’s sources/)).toBeVisible();
+  await expect(panel.getByText('AI-generated', { exact: true })).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(panel.getByRole('heading', { name: 'Sources cited for this explanation' })).toBeVisible();
+  await expect(panel.getByText(/supplied Section 10 source/)).toBeVisible();
+  await expect(panel.getByText('AI-generated', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Close', exact: true }).click();
+  await buttons.nth(1).click();
+  await expect(panel.getByRole('heading', { name: 'Practical effect' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Close', exact: true }).click();
+  const after = await api(page, 'GET', `/drafts/${id}`);
+  expect(after.values).toEqual(before.values); expect(after.status).toBe(before.status);
+  expect(sent).toHaveLength(3);
+  expect(sent[0]).toEqual({ clauseId: sent[0].clauseId, draftId: id, consent: true });
+  expect(sent[1].clauseId).toBe(sent[0].clauseId); expect(sent[2].clauseId).not.toBe(sent[0].clauseId);
+});
