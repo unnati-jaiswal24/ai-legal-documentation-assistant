@@ -62,11 +62,11 @@ export default function AppRoutes() {
 
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
-  }, []);
+  }, [location.pathname]);
 
   return (
     <>
-      {(!import.meta.env.PROD||location.pathname==='/')&&!location.pathname.startsWith('/dashboard/') && !location.pathname.startsWith('/admin') && !location.pathname.startsWith('/legal-review/studio') && <SaralDocsHero />}
+      {location.pathname === '/' && <SaralDocsHero />}
       <Suspense fallback={<PageFallback />}>
         <Routes>
           <Route element={<PublicLayout />}>
