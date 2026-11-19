@@ -43,7 +43,7 @@ function reportFields(draft) {
 
 export default function Preview() {
   const { id } = useParams();
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
   const navigate = useNavigate();
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState('');
@@ -105,8 +105,8 @@ export default function Preview() {
 
   if (loading) return <LoadingState label="Loading agreement clauses…" />;
   if (error && errorStatus === 404) return <EmptyState
-    title="Draft unavailable for this account"
-    description={`You are signed in as ${user?.email || user?.fullName || 'the current account'}. This draft may belong to another account or may have been deleted. Sign in with the account that created it. Experts can open assigned document reviews from Review Requests.`}
+    title="draft unavailable"
+    description="you are not yet authorised to view this"
     action={<div className="flex flex-wrap justify-center gap-4"><Link className="app-link" to="/dashboard">Back to my dashboard</Link><Link className="app-link" to="/reviews">Review Requests</Link><button type="button" className="app-link" onClick={async () => { await logout(); navigate('/login'); }}>Sign in with another account</button></div>}
   />;
   if (error) return <ErrorState message={error} onRetry={reload} />;
