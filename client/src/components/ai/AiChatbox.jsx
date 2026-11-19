@@ -61,7 +61,7 @@ export default function AiChatbox({
   }, [isOpen]);
 
   const handleSend = () => {
-    if (!inputText.trim() || loading) return;
+    if (!inputText.trim() || loading || inputText.trim().length > MAX_MESSAGE_LENGTH) return;
     if (!hasConsent) { setShowConsentModal(true); return; }
     const textToSend = inputText;
     setInputText('');
@@ -324,7 +324,7 @@ export default function AiChatbox({
                 {error && (
                   <div className="border-t border-[#f0c3be] bg-[#fff5f4] px-4 py-2.5 text-xs text-[#8c2b22] dark:border-[#532b27] dark:bg-[#2d1715] dark:text-[#f29f98]">
                     <div className="flex items-center justify-between">
-                      <span className="truncate pr-2">{error}</span>
+                      <span role="alert" className="min-w-0 whitespace-normal break-words pr-2 leading-5">{error}</span>
                       <Button size="sm" variant="outline" onClick={retryLastMessage} className="shrink-0">
                         <RotateCcw size={12} /> Retry
                       </Button>
@@ -360,7 +360,6 @@ export default function AiChatbox({
                       value={inputText}
                       onChange={(e) => setInputText(e.target.value)}
                       onKeyDown={handleKeyDown}
-                      maxLength={MAX_MESSAGE_LENGTH}
                       rows={2}
                       placeholder="Ask about terms or describe your agreement details..."
                       aria-label="Type your drafting question or agreement details"
@@ -369,7 +368,7 @@ export default function AiChatbox({
                     <button
                       type="button"
                       onClick={handleSend}
-                      disabled={!inputText.trim() || loading}
+                      disabled={!inputText.trim() || loading || inputText.trim().length > MAX_MESSAGE_LENGTH}
                       className="absolute bottom-2.5 right-2.5 flex h-7 w-7 items-center justify-center rounded-lg bg-[#31583b] text-white transition-opacity hover:bg-[#26472e] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#779779] dark:text-[#101a12]"
                       aria-label="Send message"
                     >
@@ -379,10 +378,11 @@ export default function AiChatbox({
 
                   <div className="mt-1.5 flex items-center justify-between text-[10px] text-[#868f84] dark:text-[#8d968b]">
                     <span>Enter to send · Shift+Enter for newline</span>
-                    <span className={inputText.length > MAX_MESSAGE_LENGTH * 0.9 ? 'text-[#a3382c] font-semibold' : ''}>
-                      {inputText.length} / {MAX_MESSAGE_LENGTH}
+                    <span className={inputText.trim().length > MAX_MESSAGE_LENGTH * 0.9 ? 'text-[#a3382c] font-semibold' : ''}>
+                      {inputText.trim().length} / {MAX_MESSAGE_LENGTH}
                     </span>
                   </div>
+                  {inputText.trim().length > MAX_MESSAGE_LENGTH && <p role="alert" className="mt-2 text-xs text-red-700 dark:text-red-300">Your text has been kept in full. Send it in sections of up to {MAX_MESSAGE_LENGTH.toLocaleString()} characters so the local model has room to process it.</p>}
                 </footer>
               </>
             )}

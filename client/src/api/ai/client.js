@@ -126,7 +126,15 @@ export async function sendIntakeChat(request) {
 
     if (!res.ok) {
       const errJson = await res.json().catch(() => ({}));
-      throw new AiError(errJson.error || `AI service returned error HTTP ${res.status}`, 'HTTP_ERROR', res.status);
+      const code = errJson.code || errJson.errorCode || 'HTTP_ERROR';
+      const messages = {
+        invalid_provider_response: 'The model could not produce supported suggestions. Try sending the details in smaller sections.',
+        input_too_large: 'This message and its template exceed the model’s input budget. Send a shorter section of your details.',
+        timeout: 'The local model took too long to respond. Try a shorter message or retry after it has warmed up.',
+        provider_unavailable: 'The local AI model is unavailable. Check that Ollama is running.',
+        ai_overloaded: 'The local model is busy. Wait a moment and retry.',
+      };
+      throw new AiError(messages[code] || errJson.error || `AI service returned error HTTP ${res.status}`, code, res.status);
     }
 
     const result = await res.json();

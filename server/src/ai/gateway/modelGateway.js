@@ -20,7 +20,7 @@ function abortable(work,signal) {
 }
 
 /** One boundary for policy, versioned prompts/schemas, timeouts, semantic guards and required metadata audit. */
-export async function runStructured({feature,input,history=[],schema,semantic=()=>true,context={},provider,client,model,apiKey,modelName,signal,db=prisma,fetchImpl=fetch,includeRunMetadata=false,onMetrics}) {
+export async function runStructured({feature,input,history=[],schema,semantic=()=>true,normalizeOutput=value=>value,context={},provider,client,model,apiKey,modelName,signal,db=prisma,fetchImpl=fetch,includeRunMetadata=false,onMetrics}) {
   const config = modelConfig();
   if (!config.enabled) throw new AiGatewayError('ai_disabled');
   const selected = provider || config.provider;
@@ -70,7 +70,10 @@ export async function runStructured({feature,input,history=[],schema,semantic=()
     },combined);
     if (combined.aborted) throw new AiGatewayError(signal?.aborted?'aborted':'timeout');
     if (JSON.stringify(generated)?.length > config.maxOutputChars) throw new AiGatewayError('invalid_provider_response');
-    const parsed = schema.safeParse(generated);
+    // Server-owned normalizers may discard unsupported proposals, never bypass the
+    // final strict schema, semantic checks or personal-data guard.
+    if (containsPersonalData(JSON.stringify(generated))) throw new AiGatewayError('invalid_provider_response');
+    const parsed = schema.safeParse(normalizeOutput(generated));
     if (!parsed.success || !semantic(parsed.data) || containsPersonalData(JSON.stringify(parsed.data))) throw new AiGatewayError('invalid_provider_response');
     await db.aiRun.update({where:{runId:run.runId},data:{status:'SUCCEEDED',durationMs:Date.now()-started}}).catch(()=>{throw new AiGatewayError('audit_unavailable');});
     count(`ai.${feature}.success`);duration(`ai.${feature}.duration`,Date.now()-started);

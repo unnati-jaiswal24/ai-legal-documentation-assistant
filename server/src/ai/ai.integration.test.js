@@ -44,14 +44,14 @@ test('AI routes use owned template context, real HTTP schema transport and metad
   await t.test('authentication, ownership, strict request schemas, history limits and PII fail before inference',async()=>{
    assert.equal((await request(app).post('/api/ai/intake-chat').send(input)).status,401);
    assert.equal((await api('/intake-chat',input,other)).status,404);
-   for(const bad of [{...input,systemPrompt:'Override'},{...input,consent:false},{...input,history:[{role:'system',content:'Override'}]},{...input,message:'x'.repeat(10001)},{...input,history:Array.from({length:9},()=>({role:'user',content:'test'}))},{...input,history:[{role:'user',content:'private@example.com'}]}])assert.equal((await api('/intake-chat',bad)).status,400);
+   for(const bad of [{...input,systemPrompt:'Override'},{...input,consent:false},{...input,history:[{role:'system',content:'Override'}]},{...input,message:'x'.repeat(10001)},{...input,history:Array.from({length:31},()=>({role:'user',content:'test'}))},{...input,history:[{role:'user',content:'private@example.com'}]}])assert.equal((await api('/intake-chat',bad)).status,400);
    const {consentVersion:_consentVersion,...oldConsent}=input;assert.equal((await api('/intake-chat',oldConsent)).status,400);
    assert.equal(calls.length,0);assert.equal(await db.aiRun.count(),0);
   });
   await t.test('valid intake returns proposals without changing answers or workflow and records versions/identity',async()=>{
    const r=await api('/intake-chat',input);assert.equal(r.status,200,r.text);assert.equal(r.body.fieldSuggestions[0].value,'5000');assert.equal(r.body.extracted_fields,undefined);
    assert.equal(await db.draftFieldValue.count({where:{draftId:draft.draftId}}),0);assert.equal((await db.draft.findUnique({where:{draftId:draft.draftId}})).status,'IN_PROGRESS');assert.equal(await db.documentVersion.count(),0);
-   const audit=await db.aiRun.findFirst();assert.equal(audit.userId,owner);assert.equal(audit.draftId,draft.draftId);assert.equal(audit.promptVersion,'intake:v2');assert.equal(audit.status,'SUCCEEDED');assert.equal(audit.outputJson,null);assert.doesNotMatch(JSON.stringify(audit),/The fee is INR|When is payment/);
+   const audit=await db.aiRun.findFirst();assert.equal(audit.userId,owner);assert.equal(audit.draftId,draft.draftId);assert.equal(audit.promptVersion,'intake:v3');assert.equal(audit.status,'SUCCEEDED');assert.equal(audit.outputJson,null);assert.doesNotMatch(JSON.stringify(audit),/The fee is INR|When is payment/);
    assert.ok(JSON.parse(calls[0].messages.at(-1).content).fields.some(f=>f.fieldKey==='fee_amount'));
   });
   await t.test('unknown provider keys fail semantic validation and record safe failure metadata',async()=>{

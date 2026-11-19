@@ -229,3 +229,40 @@ test('settings persist across sessions and devices, apply preferences and secure
     await expect(page.getByLabel('Theme', { exact: true })).toHaveValue('dark');
   } finally { await context.close(); await second.close(); }
 });
+
+test('AI chat accepts a full scenario without truncation and retries without duplicating history', async ({ page }) => {
+  await login(page); const id = await preparedDraft(page);
+  const before = await api(page, 'GET', `/drafts/${id}`);
+  const feeField = before.template.fields.find(field => field.fieldKey === 'fee_amount');
+  await api(page, 'PUT', `/drafts/${id}/values`, { values: [{ fieldId: feeField.id, value: '60000' }] });
+  await page.goto(`/drafts/${id}/fill`);
+  await page.evaluate(() => localStorage.setItem('saraldocs_ai_consent_v3', 'granted'));
+  await page.reload();
+  await page.getByRole('button', { name: 'Open AI intake assistant' }).click();
+  await page.getByRole('button', { name: 'Expand chatbox', exact: true }).click();
+  const input = page.getByRole('textbox', { name: 'Type your drafting question or agreement details' });
+  const oversized = 'x'.repeat(8001);
+  await input.fill(oversized); await expect(input).toHaveValue(oversized);
+  await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled();
+  await expect(page.getByText(/Your text has been kept in full/)).toBeVisible();
+  const message = ('The fee is INR 80000. ' + 'The project includes a responsive website and two revision rounds. '.repeat(25)).trim();
+  await input.fill(message); await expect(input).toHaveValue(message);
+  const requests = [];
+  await page.route('**/api/ai/intake-chat', async route => {
+    requests.push(route.request().postDataJSON());
+    if (requests.length === 1) await route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ code: 'invalid_provider_response', error: 'Intake unavailable.' }) });
+    else await route.continue();
+  });
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('The model could not produce supported suggestions.');
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Confirm and save value' })).toBeVisible();
+  expect(requests).toHaveLength(2);
+  expect(requests[0].message).toBe(message); expect(requests[1].message).toBe(message);
+  expect(requests[0].history).toEqual([]); expect(requests[1].history).toEqual([]);
+  await expect(page.getByText(message, { exact: true })).toHaveCount(1);
+  await expect(page.locator('[name="fee_amount"]')).toHaveValue('60000');
+  // Existing answers remain unchanged until explicit confirmation.
+  await page.getByRole('button', { name: 'Confirm and save value' }).click();
+  await expect(page.locator('[name="fee_amount"]')).toHaveValue('80000');
+});

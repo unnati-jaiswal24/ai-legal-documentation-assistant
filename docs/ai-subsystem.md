@@ -14,7 +14,7 @@ semantic checks, PII output screening and required AiRun metadata writes.
 provider SDK or call provider endpoints directly. Existing aiService/reportService
 module paths remain compatibility facades.
 
-Prompts are defined only in promptRegistry.js: intake:v2, clause-explanation:v2,
+Prompts are defined only in promptRegistry.js: intake:v3, clause-explanation:v2,
 reviewed-explanations:v2, questionnaire-help:v2 and report-summary:v2. Each has a
 schema version recorded in AiRun. The browser cannot supply a system prompt,
 model, provider or output schema. History roles are user/assistant only.
@@ -144,3 +144,12 @@ PostgreSQL schemas. The browser check used real application/authentication and t
 same isolated model transport. A live local Ollama check could not run because
 nothing was listening on 127.0.0.1:11434. No provider/model-quality evaluation,
 cloud inference or production deployment is claimed by those tests.
+
+
+## Intake reliability update (2026-11-19)
+
+The chat accepts up to 8,000 characters per message instead of 1,000. The textarea does not silently truncate oversized pastes: it keeps the text, explains the processing limit, and disables sending until the user splits or shortens it. The server retains its 10,000-character request-message validation and 12,000-character prepared-input budget, including template metadata and selected user history. Oldest complete user turns are trimmed to fit; assistant text is not used as factual intake history. Every supplied history turn is still scanned for personal identifiers before trimming. Explicit retries reuse the failed message without adding another bubble or re-sending it as history.
+
+A server-owned intake normalizer handles schema-valid proposals individually before the gateway's final strict schema and semantic checks. It normalizes explicit yes/no booleans and explicit calendar dates, and retains only values supported by a verbatim user quote and an allowed template field/type. It may recover a quote for a text value only if that exact whole value actually occurs in user text. Unsupported proposals are discarded; an entirely unsupported nonempty response still fails. Malformed root responses, personal identifiers and audit failures still fail closed. No cloud or canned-answer fallback was introduced. Proposals remain pending until individually confirmed.
+
+A live local Ollama `llama3.2:3b` route check processed the 1,075-character fictional cafe scenario in about 16 seconds, persisted ten validated suggestions covering every required field, and saved zero answers automatically. The optional NDA choice was not returned in that run; the user can supply a follow-up or set it manually. This is a functional smoke test, not an accuracy benchmark or model promotion. Follow-up prompts are generated from missing required template fields and saved answers rather than using model-invented workflow questions. Error messages preserve the server's failure code, explain model/budget/timeout failures, and wrap in the chat instead of being clipped.
