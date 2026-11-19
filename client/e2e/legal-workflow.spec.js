@@ -316,6 +316,15 @@ test('unified expert dashboard handles consultations, specifically assigned revi
   try {
     await login(reviewer,'student@synthetic.invalid','Synthetic-password-123');
     await expect(reviewer).toHaveURL(/dashboard\/expert$/);
+    await reviewer.goto(`/drafts/${id}/preview`);
+    await expect(reviewer.getByRole('heading',{name:'Draft unavailable for this account',exact:true})).toBeVisible();
+    await expect(reviewer.getByText(/You are signed in as student@synthetic.invalid/)).toBeVisible();
+    await expect(reviewer.getByRole('button',{name:'Try again',exact:true})).toHaveCount(0);
+    await expect(reviewer.getByRole('link',{name:'Dashboard',exact:true})).toHaveAttribute('href','/dashboard/expert');
+    await expect(reviewer.getByRole('link',{name:'My Profile',exact:true})).toHaveAttribute('href','/dashboard/expert/profile');
+    expect((await reviewer.request.get(`/api/drafts/${id}`)).status()).toBe(404);
+    await reviewer.getByRole('link',{name:'Back to my dashboard',exact:true}).click();
+    await expect(reviewer).toHaveURL(/dashboard\/expert$/);
     await reviewer.goto('/dashboard/student/settings');
     await expect(reviewer).toHaveURL(/dashboard\/expert\/settings$/);
     await reviewer.getByRole('link',{name:'Consultations',exact:true}).click();

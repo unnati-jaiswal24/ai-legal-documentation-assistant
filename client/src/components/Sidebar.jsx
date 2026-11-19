@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { useSettings } from '../settings/SettingsContext';
+import { dashboardNavigation } from './dashboard/dashboardNavigation';
 
 const navigation = [
   { to: '/dashboard/client', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -34,7 +35,9 @@ const navigation = [
 export default function Sidebar() {
   const { logout, user } = useAuth();
   const { pathname } = useLocation();
-  const items=import.meta.env.PROD?[
+  const role = user?.role === 'ADMIN' ? 'admin' : user?.role === 'EXPERT' ? 'expert' : 'client';
+  const dashboardHome = `/dashboard/${role}`;
+  const items=role !== 'client' ? dashboardNavigation[role].map(item => ({...item, to: item.path.startsWith('/') ? item.path : `${dashboardHome}${item.path ? `/${item.path}` : ''}`, end: !item.path})) : import.meta.env.PROD?[
     {to:'/workspace',label:'Workspace',icon:LayoutDashboard},
     {to:'/drafts',label:'My Documents',icon:Files},
     {to:'/documents/new',label:'Create Document',icon:FilePlus2},
@@ -61,7 +64,7 @@ export default function Sidebar() {
   return (
     <>
       <header className="sticky top-0 z-40 flex h-[68px] items-center justify-between border-b border-[#e6e7df] bg-[#fbfaf7]/95 px-5 backdrop-blur md:hidden dark:border-[#303a31] dark:bg-[#171e18]/95">
-        <Link to="/dashboard/client" onClick={closeMenu} className="inline-flex items-center gap-2 text-sm font-semibold text-[#29332a] dark:text-[#e8ece6]">
+        <Link to={dashboardHome} onClick={closeMenu} className="inline-flex items-center gap-2 text-sm font-semibold text-[#29332a] dark:text-[#e8ece6]">
           <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#31583b] text-white dark:bg-[#779779] dark:text-[#101a12]"><Scale size={16} /></span>
           SaralDocs
         </Link>
@@ -81,14 +84,14 @@ export default function Sidebar() {
         id="dashboard-sidebar"
         className={`${mobileOpen ? 'block' : 'hidden'} fixed inset-x-0 top-[68px] z-40 max-h-[calc(100vh-68px)] overflow-y-auto border-b border-[#e6e7df] bg-[#fbfaf7] p-4 shadow-xl md:sticky md:top-0 md:block md:h-screen md:w-[248px] md:shrink-0 md:border-b-0 md:border-r md:p-5 md:shadow-none dark:border-[#303a31] dark:bg-[#171e18]`}
       >
-        <Link to="/dashboard/client" onClick={closeMenu} className="mb-9 hidden items-center gap-2.5 px-2 text-sm font-semibold text-[#29332a] dark:text-[#e8ece6] md:inline-flex">
+        <Link to={dashboardHome} onClick={closeMenu} className="mb-9 hidden items-center gap-2.5 px-2 text-sm font-semibold text-[#29332a] dark:text-[#e8ece6] md:inline-flex">
           <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#31583b] text-white dark:bg-[#779779] dark:text-[#101a12]"><Scale size={16} /></span>
           SaralDocs
         </Link>
 
         <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.15em] text-[#949b91] dark:text-[#879287]">Workspace</p>
         <nav aria-label="Dashboard navigation" className="flex flex-col gap-1">
-          {[...items, ...(user?.roles?.includes('ADMIN') ? [{to:'/admin/templates',label:'Template Studio',icon:FileStack}] : []), ...(user?.roles?.includes('EXPERT') ? [{to:'/legal-review/studio',label:'Legal Review Studio',icon:Scale}] : [])].map(({ to, label, icon: Icon, end }) => (
+          {[...items, ...(role === 'client' && user?.roles?.includes('ADMIN') ? [{to:'/admin/templates',label:'Template Studio',icon:FileStack}] : []), ...(role === 'client' && user?.roles?.includes('EXPERT') ? [{to:'/legal-review/studio',label:'Legal Review Studio',icon:Scale}] : [])].map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
