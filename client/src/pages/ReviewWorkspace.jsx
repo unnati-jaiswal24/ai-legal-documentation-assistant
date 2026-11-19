@@ -8,7 +8,17 @@ import {LoadingState,ErrorState} from '../components/StatePanel';
 import {PreReviewFindings} from '../components/ai/PreReviewPanel';
 import {useShareChecklist} from '../components/ShareChecklist';
 const input='block my-2 w-full rounded-lg border border-[#dfe3da] bg-transparent p-2 text-sm';
-export function ReviewHistory({statuses=null}={}){const [params]=useSearchParams();const visibleStatuses=statuses||({'review-history':['completed','rejected','cancelled'],'active-reviews':['accepted'],'completed-reviews':['completed']}[params.get('view')])||null;const load=useCallback(()=>api.reviewRequests(),[]),{data,loading,error,reload}=useAsyncData(load);return <div><PageHeader title="Human reviews" description="Reviews reference a specific saved version. Expert feedback is educational and is not legal approval."/>{loading?<LoadingState/>:error?<ErrorState message={error} onRetry={reload}/>:<ul className="space-y-3">{data?.filter(r=>!visibleStatuses||visibleStatuses.includes(r.status)).length===0&&<li>No review requests yet. Select a saved version to request one.</li>}{data?.filter(r=>!visibleStatuses||visibleStatuses.includes(r.status)).map(r=><li key={r.id} className="rounded-xl border p-4"><p>{r.documentTitle} · Version {r.versionNo??'unavailable'} · {r.status}</p>{r.available?<ClaimReview request={r} reload={reload}/>:<Link className="app-link" to={`/reviews/${r.id}`}>Open review</Link>}</li>)}</ul>}</div>;}
+export function ReviewHistory({statuses=null}={}) {
+ const [params,setParams]=useSearchParams();
+ const rawView=params.get('view'),view=rawView==='review-history'?'past':['all','active','past'].includes(rawView)?rawView:'all';
+ const visibleStatuses=statuses||({active:['pending','accepted'],past:['completed','rejected','cancelled'],'review-history':['completed','rejected','cancelled'],'active-reviews':['accepted'],'completed-reviews':['completed']}[rawView])||null;
+ const load=useCallback(()=>api.reviewRequests(),[]),{data,loading,error,reload}=useAsyncData(load);
+ const rows=(data||[]).filter(request=>!visibleStatuses||visibleStatuses.includes(request.status));
+ return <div><PageHeader title="Reviews" description="Track current requests and past expert feedback in one place. Each review refers to a specific saved agreement version."/>
+ {!statuses&&<nav aria-label="Review filters" className="mb-5 flex flex-wrap gap-2">{[['all','All reviews'],['active','Active'],['past','Past reviews']].map(([value,label])=><Button key={value} size="sm" variant={view===value?'primary':'outline'} aria-pressed={view===value} onClick={()=>{const next=new URLSearchParams(params);next.set('view',value);setParams(next);}}>{label}</Button>)}</nav>}
+ {loading?<LoadingState/>:error?<ErrorState message={error} onRetry={reload}/>:!rows.length?<p className="surface-card p-5 text-sm">{visibleStatuses? 'No reviews in this category yet.' : 'No review requests yet. Select a saved version to request one.'}</p>:<ul className="space-y-3">{rows.map(request=><li key={request.id} className="rounded-xl border p-4"><p>{request.documentTitle} · Version {request.versionNo??'unavailable'} · {request.status}</p>{request.available?<ClaimReview request={request} reload={reload}/>:<Link className="app-link" to={`/reviews/${request.id}`}>Open review</Link>}</li>)}</ul>}</div>;
+}
+
 function ClaimReview({request,reload}){const [error,setError]=useState(''),[busy,setBusy]=useState(false);return <><Button disabled={busy} onClick={async()=>{setBusy(true);try{await api.updateReviewRequest(request.id,{status:'accepted'});await reload();}catch(e){setError(e.message);}finally{setBusy(false);}}}>Accept assignment</Button>{error&&<p role="alert">{error}</p>}</>;}
 export function RequestReview() {
  const {confirmShare,checklistDialog}=useShareChecklist();

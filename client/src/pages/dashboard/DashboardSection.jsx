@@ -377,6 +377,7 @@ export default function DashboardSection() {
   const [creatingRequest, setCreatingRequest] = useState(false);
   const title = sectionTitle[role]?.[section] || 'Workspace';
 
+  if (role === 'client' && section === 'review-history') return <Navigate replace to="/dashboard/client/review-requests?view=past" />;
   if (['review-requests','review-history','active-reviews','completed-reviews'].includes(section)) return <ReviewHistory statuses={section === 'active-reviews' ? ['accepted'] : section === 'completed-reviews' ? ['completed'] : section === 'review-history' ? ['completed', 'rejected', 'cancelled'] : null}/>;
   if (section === 'experts' && role === 'client') return <Experts />;
   if (['client','expert'].includes(role) && section === 'consultations') return <Consultations />;

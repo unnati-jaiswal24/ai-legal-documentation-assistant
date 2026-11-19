@@ -511,15 +511,15 @@ test('dashboard and document workflows keep the same role sidebar, header and co
     await expect(page.getByRole('complementary')).toHaveCount(1);
   }
   await page.goto('/dashboard/client/review-history');expect(await menu(page)).toEqual(original);
-  await expect(page.getByRole('navigation',{name:'Client dashboard navigation'}).getByRole('link',{name:'Review History',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Client dashboard navigation'}).getByRole('link',{name:'Reviews',exact:true})).toHaveAttribute('aria-current','page');
   await page.goto(`/drafts/${id}/documents`);
   await expect(page.getByRole('navigation',{name:'Client dashboard navigation'}).getByRole('link',{name:'My Documents',exact:true})).toHaveAttribute('aria-current','page');
   await page.getByRole('button',{name:'Collapse sidebar',exact:true}).click();
-  await page.getByRole('link',{name:'Review Requests',exact:true}).click();
+  await page.getByRole('link',{name:'Reviews',exact:true}).click();
   await expect(page.getByRole('button',{name:'Expand sidebar',exact:true})).toBeVisible();
   await page.goto(`/reviews`);await expect(page.getByRole('button',{name:'Expand sidebar',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Expand sidebar',exact:true}).click();
-  await expect(page.getByRole('navigation',{name:'Client dashboard navigation'}).getByRole('link',{name:'Review Requests',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Client dashboard navigation'}).getByRole('link',{name:'Reviews',exact:true})).toHaveAttribute('aria-current','page');
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('button',{name:'Open dashboard navigation',exact:true}).click();
   await expect(page.getByRole('navigation',{name:'Client dashboard navigation'})).toBeVisible();
@@ -536,4 +536,24 @@ test('dashboard and document workflows keep the same role sidebar, header and co
     await expert.goto('/dashboard/expert');expect(await menu(expert)).toEqual(expertMenu);
     await expert.screenshot({path:'/tmp/saraldocs-unified-sidebar-expert.png',fullPage:true});
   } finally {await context.close();}
+});
+
+test('client Reviews combines current requests and history with persistent filters and legacy links',async({page})=>{
+ await login(page);
+ await page.route('**/api/review-requests',route=>route.request().method()==='GET'?route.fulfill({contentType:'application/json',body:JSON.stringify([{id:'active-test',documentTitle:'Active synthetic agreement',versionNo:1,status:'pending'},{id:'past-test',documentTitle:'Past synthetic agreement',versionNo:2,status:'completed'}])}):route.continue());
+ await page.goto('/dashboard/client/review-requests');
+ const nav=page.getByRole('navigation',{name:'Client dashboard navigation'});
+ await expect(nav.getByRole('link',{name:'Reviews',exact:true})).toHaveCount(1);
+ await expect(nav.getByRole('link',{name:/^Review (Requests|History)$/})).toHaveCount(0);
+ await expect(page.getByText(/Active synthetic agreement/)).toBeVisible();await expect(page.getByText(/Past synthetic agreement/)).toBeVisible();
+ await page.getByRole('button',{name:'Active',exact:true}).click();
+ await expect(page.getByText(/Active synthetic agreement/)).toBeVisible();await expect(page.getByText(/Past synthetic agreement/)).toHaveCount(0);
+ await page.getByRole('button',{name:'Past reviews',exact:true}).click();
+ await expect(page.getByText(/Past synthetic agreement/)).toBeVisible();await expect(page.getByText(/Active synthetic agreement/)).toHaveCount(0);
+ await page.reload();await expect(page.getByRole('button',{name:'Past reviews',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.goto('/dashboard/client/review-history');
+ await expect(page.getByRole('button',{name:'Past reviews',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(nav.getByRole('link',{name:'Reviews',exact:true})).toHaveAttribute('aria-current','page');
+ await page.getByRole('button',{name:'All reviews',exact:true}).click();
+ await expect(page.getByText(/Active synthetic agreement/)).toBeVisible();await expect(page.getByText(/Past synthetic agreement/)).toBeVisible();
 });
