@@ -206,8 +206,7 @@ export default function Documents() {
                   <button type="button" onClick={() => setSavedVersion(null)} className="app-link text-xs">Close saved version</button>
                 </div>
                 <p className="mb-4 text-xs">This is the agreement as generated on {formatDateTime(savedVersion.generatedAt)}.</p>
-                <Link className="app-link text-sm" to={`/drafts/${id}/request-review?version=${savedVersion.versionNo}`}>Request human review of this version</Link>
-                <SavedVersionWorkspace key={`${id}:${savedVersion.contentHash}`} draftId={id} version={savedVersion} onCreated={async versionNo => { const version = await api.version(id, versionNo); setSavedVersion(version); reload(); setVersionNotice(`Version ${versionNo} created. Your earlier versions are still available above.`); }}/>
+                <SavedVersionWorkspace key={`${id}:${savedVersion.contentHash}`} draftId={id} version={savedVersion} latestVersionNo={items[0]?.versionNo ?? savedVersion.versionNo} onViewLatest={() => viewVersion(items[0].versionNo)} onCreated={async versionNo => { const version = await api.version(id, versionNo); setSavedVersion(version); reload(); setVersionNotice(`Version ${versionNo} created. Your earlier versions are still available above.`); }}/>
 
               </section>
             )}

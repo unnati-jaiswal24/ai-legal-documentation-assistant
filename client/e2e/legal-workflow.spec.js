@@ -15,7 +15,7 @@ test('signup, manual answers, explicit AI confirmation, generation and immutable
 });
 test('saved pre-review, student annotations and feedback, completion and owner result',async({page,browser})=>{
  await login(page);const id=await preparedDraft(page);await api(page,'POST',`/drafts/${id}/generate`,{});await page.goto(`/drafts/${id}/documents`);await page.getByRole('button',{name:'View saved version'}).click();await page.getByLabel(/I agree to send a redacted copy/).check();await page.getByRole('button',{name:'Check my agreement',exact:true}).click();await page.getByText('Work and deliverables',{exact:true}).click();await expect(page.getByText('Review the saved project scope.',{exact:true})).toBeVisible();
- await page.getByRole('link',{name:'Request human review of this version'}).click();await page.getByLabel('What should the reviewer examine?').fill('Please review the saved scope and payment.');await page.getByRole('button',{name:'Submit review request'}).click();await expect(page).toHaveURL(/reviews\//);const reviewUrl=page.url();
+ await page.getByRole('link',{name:'Request expert review',exact:true}).click();await page.getByLabel('What should the reviewer examine?').fill('Please review the saved scope and payment.');await page.getByRole('button',{name:'Submit review request'}).click();await expect(page).toHaveURL(/reviews\//);const reviewUrl=page.url();
  const context=await browser.newContext();const student=await context.newPage();await login(student,'student@synthetic.invalid','Synthetic-password-123');await student.goto('/reviews');await student.getByRole('button',{name:'Accept assignment'}).click();await student.getByRole('link',{name:'Open review'}).first().click();await expect(student.getByRole('heading',{name:/Saved AI observations/})).toBeVisible();
  await student.getByLabel('Comment',{exact:true}).first().fill('Check this scope detail with the client.');await student.getByRole('button',{name:'Save annotation'}).first().click();await expect(student.getByText('COMMENT: Check this scope detail with the client.')).toBeVisible();await student.getByRole('button',{name:'Save AI feedback'}).click();await expect(student.getByText('Feedback on scope-note: ACCEPTED')).toBeVisible();
  await student.getByLabel('Summary',{exact:true}).fill('Educational review complete; verify the scope with counsel.');await student.getByLabel('Review outcome',{exact:true}).selectOption('REVIEWED');await student.getByRole('button',{name:'Complete review',exact:true}).click();await expect(student.getByRole('heading',{name:/Review summary/})).toBeVisible();await student.screenshot({path:'/tmp/saraldocs-human-review.png',fullPage:true});await page.goto(reviewUrl);await expect(page.getByText('Educational review complete; verify the scope with counsel.')).toBeVisible();await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:'/tmp/saraldocs-review-mobile.png',fullPage:true});await context.close();
@@ -412,7 +412,22 @@ test('saved agreement checks support inline edits, new immutable versions and a 
   await page.screenshot({path:'/tmp/saraldocs-review-redesign-mobile-dark.png',fullPage:true});
   await page.setViewportSize({width:1280,height:900});
   await page.screenshot({path:'/tmp/saraldocs-review-redesign-desktop-dark.png',fullPage:true});
-  await api(page,'POST','/review-requests',{draftId:id,versionNo:3,description:'Synthetic request to check editing locks.'});
+  await page.getByRole('button',{name:'View saved version',exact:true}).last().click();
+  await expect(page.getByRole('button',{name:'Open latest version',exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Request expert review',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Open latest version',exact:true}).click();
+  const nextSteps=page.getByRole('region',{name:'Next steps for this agreement',exact:true});
+  await expect(nextSteps.getByRole('link',{name:'Request expert review',exact:true})).toHaveAttribute('href',`/drafts/${id}/request-review?version=3`);
+  await expect(nextSteps.getByRole('link',{name:'Download version 3 (PDF)',exact:true})).not.toBeVisible();
+  await nextSteps.getByText('Prefer to download without expert review?',{exact:true}).click();
+  await expect(nextSteps.getByRole('link',{name:'Download version 3 (PDF)',exact:true})).toHaveAttribute('href',/\/download\/3\/pdf$/);
+  await nextSteps.getByRole('link',{name:'Request expert review',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Request expert review',exact:true})).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/drafts/${id}/request-review\\?version=3$`));
+  await page.getByLabel('What should the reviewer examine?').fill('Synthetic request to check editing locks.');
+  await page.getByRole('button',{name:'Submit review request',exact:true}).click();
+  await expect(page).toHaveURL(/reviews\//);
+  await page.goto(`/drafts/${id}/documents`);
   await page.reload(); await page.getByRole('button',{name:'View saved version',exact:true}).first().click();
   await page.getByRole('button',{name:'Edit agreement',exact:true}).click();
   await expect(page.getByText(/This draft is locked while under review/)).toBeVisible();
