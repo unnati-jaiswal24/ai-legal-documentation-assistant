@@ -343,6 +343,7 @@ test('unified expert dashboard handles consultations, specifically assigned revi
     await expect(page).toHaveURL(/reviews\//);
     const requestId=page.url().split('/').at(-1);
     await reviewer.goto(`/reviews/${requestId}`);
+    await expect(reviewer.getByText('Aarav Mehta',{exact:true})).toBeVisible();
     await reviewer.getByRole('button',{name:'Accept assignment',exact:true}).click();
     await expect(reviewer.getByRole('heading',{name:/Saved AI observations/})).toBeVisible();
     await login(admin,'admin@saraldocs.in');
@@ -654,4 +655,23 @@ test('development sidebar notifications and navbar inbox open the same canonical
   await expect(page.getByRole('button',{name:'All',exact:true})).toBeVisible();
   await page.screenshot({path:'/tmp/saraldocs-unified-notifications-dev.png',fullPage:true});
  }finally{await dev.close();}
+});
+
+test('experts can distinguish and search requests from different clients for the same agreement',async({page})=>{
+ await login(page,'student@synthetic.invalid','Synthetic-password-123');
+ await page.route('**/api/review-requests',route=>route.fulfill({contentType:'application/json',body:JSON.stringify([
+  {id:'client-a-review',clientId:'client-a',clientName:'Ananya Client',documentTitle:'Freelance Service Agreement',versionNo:1,status:'pending',description:'Check the website project scope.',requestedAt:'2026-11-20T08:00:00Z',requestedCompletionAt:'2026-11-23T08:00:00Z'},
+  {id:'client-b-review',clientId:'client-b',clientName:'Bruno Client',documentTitle:'Freelance Service Agreement',versionNo:1,status:'completed',outcome:'CHANGES_REQUESTED',description:'Check the payment terms.',requestedAt:'2026-11-19T08:00:00Z'},
+  {id:'pool-review',documentTitle:'Freelance Service Agreement',versionNo:2,status:'pending',available:true,requestedAt:'2026-11-20T08:00:00Z'}
+ ])}));
+ await page.goto('/dashboard/expert/review-requests');
+ await expect(page.getByRole('heading',{name:'Ananya Client',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Bruno Client',exact:true})).toBeVisible();
+ const ananya=page.getByRole('listitem').filter({has:page.getByRole('heading',{name:'Ananya Client',exact:true})});
+ await expect(ananya).toContainText('Client');await expect(ananya).toContainText('Version 1');await expect(ananya).toContainText('Requested');await expect(ananya).toContainText('Due');
+ await expect(ananya.getByRole('link',{name:'Open review',exact:true})).toHaveAttribute('href','/reviews/client-a-review');
+ await expect(page.getByText('Client details appear after you accept the assignment.',{exact:true})).toBeVisible();
+ await page.getByRole('textbox',{name:'Search reviews',exact:true}).fill('Ananya');await expect(page.getByRole('heading',{name:'Ananya Client',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Bruno Client',exact:true})).toHaveCount(0);
+ await page.getByRole('textbox',{name:'Search reviews',exact:true}).fill('');await page.getByRole('button',{name:'Past reviews',exact:true}).click();await expect(page.getByRole('heading',{name:'Bruno Client',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Ananya Client',exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'All reviews',exact:true}).click();await page.screenshot({path:'/tmp/saraldocs-expert-client-review-cards.png',fullPage:true});
+ await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

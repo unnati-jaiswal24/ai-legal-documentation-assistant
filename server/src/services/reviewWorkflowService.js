@@ -19,7 +19,7 @@ async function student(tx,user){
 async function audit(tx,user,action,id){await tx.auditLog.create({data:{userId:user.id,action,entityType:'ReviewRequest',entityId:id}});}
 function serialize(r){return {id:r.requestId,clientId:r.clientId,studentId:r.studentId,reviewerId:r.studentId,documentId:r.draftId,documentTitle:r.documentTitle,clientName:r.client?.fullName,studentName:r.student?.user?.fullName,expertName:r.student?.user?.fullName,status:r.status,description:r.description,documentVersionId:r.documentVersionId,versionNo:r.documentVersion?.versionNo??null,contentHash:r.contentHash,outcome:r.outcome,requestedAt:r.requestedAt,requestedCompletionAt:r.requestedCompletionAt,review:r.review||null};}
 async function ownedReview(tx,id,user,{write=false}={}){
- const r=await tx.reviewRequest.findUnique({where:{requestId:id},include:{documentVersion:true,review:true}});
+ const r=await tx.reviewRequest.findUnique({where:{requestId:id},include:{documentVersion:true,review:true,client:{select:{fullName:true}},student:{select:{user:{select:{fullName:true}}}}}});
  if(!r)fail('Review request not found.',404,'review_not_found');
  const sp=await student(tx,user),assigned=sp&&r.studentId===sp.studentId;
  if(write?!assigned:r.clientId!==user.id&&!assigned)fail('Review request not found.',404,'review_not_found');
