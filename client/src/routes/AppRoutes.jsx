@@ -136,6 +136,7 @@ export default function AppRoutes() {
 
           <Route path="dashboard/:role" element={<RoleDashboardEntry />}>
             <Route index element={<RoleDashboardHome />} />
+            <Route path="notifications" element={<Navigate replace to="/notifications" />} />
             <Route path=":section" element={<DashboardSection />} />
           </Route>
 

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import Notifications from '../Notifications';
 import { Link, useOutletContext, useParams, Navigate } from 'react-router-dom';
-import { ArrowRight, Bell, Check, CheckCircle2, FilePlus2, FileSearch, GraduationCap, ShieldCheck, Star, Trash2, X } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, FilePlus2, FileSearch, GraduationCap, ShieldCheck, Star, Trash2, X } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import UserAccountActions from '../../components/dashboard/UserAccountActions';
@@ -290,9 +289,7 @@ function ClientSection({ section, person, data, reload, creatingRequest, setCrea
       description="There are currently no verified experts available. Expert reviewers onboarded by the administrator will appear here."
     />
   );
-  if (section === 'notifications') return <NotificationList userId={person.id} data={data} />;
   if (section === 'profile') return <ProfileEditor role="client" person={person} user={profileUser} reload={reload} />;
-  if (section === 'notifications') return <Notifications />;
   if (section === 'settings') return <Settings profilePath="/dashboard/client/profile" />;
   if (section === 'documents') return <DataTable columns={clientDocumentColumns} rows={documents} searchPlaceholder="Search your documents" pageSize={8} filterOptions={documentFilters} emptyMessage="No documents found in your workspace." />;
   return <ReviewRequestForm person={person} data={data} reload={reload} />;
@@ -321,7 +318,6 @@ function ExpertSection({ section, person, data, reload }) {
   if (section === 'active-reviews') return <DataTable columns={expertRequestColumns} rows={assigned.filter((request) => request.status === 'accepted')} searchPlaceholder="Search active reviews" pageSize={8} emptyMessage="No active reviews found." />;
   if (section === 'completed-reviews' || section === 'portfolio') return <DataTable columns={expertRequestColumns} rows={completed} searchPlaceholder="Search completed reviews" pageSize={8} emptyMessage="No completed reviews found." />;
   if (section === 'profile' || section === 'expertise') return <ProfileEditor role="expert" person={person} expert={expert} user={user} data={data} reload={reload} expertiseOnly={section === 'expertise'} />;
-  if (section === 'notifications') return <NotificationList userId={person.id} data={data} />;
   if (section === 'settings') return <Settings />;
   return <div className="rounded-2xl border border-[#e6e7df] bg-white p-5 text-xs text-[#687267] dark:border-[#303a31] dark:bg-[#1b231c]">Choose a review request or update your expert profile to get started.</div>;
 }
@@ -353,7 +349,7 @@ function ExpertRequestsTable({ rows, verified, reload }) {
   );
 }
 
-function AdminSection({ section, person, data, reload }) {
+function AdminSection({ section, data, reload }) {
   const users = data.users.map((user) => ({ ...user, roleLabel: user.roles.map(titleCase).join(', ') }));
   const pendingExperts = data.expertRows.filter((expert) => expert.verificationStatus === 'pending');
   if (section === 'users') return <DataTable columns={[...adminUserColumns, { key: 'actions', label: 'Actions', sortable: false, render: row => <UserAccountActions account={row} onChanged={reload} /> }]} rows={users} searchPlaceholder="Search all users" pageSize={10}  />;
@@ -366,7 +362,6 @@ function AdminSection({ section, person, data, reload }) {
   if (section === 'documents') return <DataTable columns={documentColumns.filter(column => column.key !== 'actions').map(column => column.key === 'title' ? { key: 'title', label: 'Document' } : column)} rows={data.documentsWithTypes} searchPlaceholder="Search platform documents" pageSize={8} filterOptions={documentFilters} />;
   if (section === 'reviews') return <DataTable columns={adminRequestColumns} rows={data.requestRows} searchPlaceholder="Search platform review requests" pageSize={8} filterOptions={reviewFilters} />;
   if (section === 'analytics') return <div className="rounded-2xl border border-[#e6e7df] bg-white p-5 text-xs text-[#687267] dark:border-[#303a31] dark:bg-[#1b231c]">Open the administrator dashboard for live analytics.</div>;
-  if (section === 'notifications') return <NotificationList userId={person.id} data={data} />;
   if (section === 'settings') return <Settings />;
   if (section === 'profile') return <Profile />;
   return null;
@@ -477,14 +472,6 @@ function ProfileEditor({ role, person, user, expert, data, reload, expertiseOnly
   );
 }
 
-function NotificationList({ userId, data }) {
-  const items = data.notifications?.filter((item) => item.userId === userId) || [];
-  return (
-    <SectionCard>
-      {items.length ? <ul className="divide-y divide-[#eff0eb] dark:divide-[#303a31]">{items.map((item) => <li key={item.id} className="flex gap-3 px-4 py-4"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#edf3ec] text-[#58765b]"><Bell size={14} /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[11px] font-semibold text-[#465147] dark:text-[#d4dbd2]">{item.title}</p><StatusBadge status={item.read ? 'completed' : 'pending'} /></div><p className="mt-1 text-[10px] leading-4 text-[#7b857a]">{item.message}</p><p className="mt-1 text-[9px] text-[#9aa197]">{formatDashboardDate(item.createdAt)}</p></div></li>)}</ul> : <EmptyState title="No notifications" description="You’re up to date." />}
-    </SectionCard>
-  );
-}
 
 
 const reviewFilters = [

@@ -633,3 +633,25 @@ test('notifications connect expert feedback, client change responses and consult
   await page.reload();await expect(page.getByRole('button',{name:'Unread (0)',exact:true})).toBeVisible();
  }finally{await context.close();}
 });
+
+test('development sidebar notifications and navbar inbox open the same canonical page',async({page})=>{
+ test.setTimeout(90000);await login(page);
+ const {createServer}=await import('vite');
+ const dev=await createServer({cacheDir:`/tmp/saraldocs-dev-notifications-${process.pid}`,define:{'import.meta.env.VITE_API_BASE_URL':JSON.stringify('/api')},server:{host:'127.0.0.1',port:4183,strictPort:true,proxy:{'/api':{target:origin,changeOrigin:true,configure(proxy){proxy.on('proxyReq',request=>request.setHeader('Origin',origin));}}}}});
+ try {
+  await dev.listen();const devOrigin='http://127.0.0.1:4183';
+  for(const path of ['/dashboard/client/notifications','/notifications']) {
+   await page.goto(`${devOrigin}${path}`);await expect(page).toHaveURL(`${devOrigin}/notifications`);
+   await expect(page.getByRole('heading',{name:'Notifications',exact:true})).toBeVisible();
+   await expect(page.getByRole('button',{name:'Refresh',exact:true})).toBeVisible();
+   await expect(page.getByRole('button',{name:'Mark all as read',exact:true})).toBeVisible();
+   await expect(page.getByRole('button',{name:'All',exact:true})).toBeVisible();
+   await expect(page.getByRole('button',{name:/^Unread \(\d+\)$/})).toBeVisible();
+  }
+  await page.getByRole('link',{name:'Notifications',exact:true}).click();await expect(page).toHaveURL(`${devOrigin}/notifications`);
+  await page.getByRole('button',{name:'Notifications',exact:true}).click();
+  await page.getByRole('link',{name:'View all notifications',exact:true}).click();await expect(page).toHaveURL(`${devOrigin}/notifications`);
+  await expect(page.getByRole('button',{name:'All',exact:true})).toBeVisible();
+  await page.screenshot({path:'/tmp/saraldocs-unified-notifications-dev.png',fullPage:true});
+ }finally{await dev.close();}
+});
