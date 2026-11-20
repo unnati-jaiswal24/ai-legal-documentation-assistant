@@ -1,3 +1,4 @@
+import CollaborationPanel from '../components/CollaborationPanel';
 import SavedVersionWorkspace from '../components/SavedVersionWorkspace';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
@@ -74,6 +75,7 @@ export default function Documents() {
         }
       />
       <LimitationsNotice />
+      <CollaborationPanel draftId={id}/>
 
       {report && (
         <Card className="mt-5 p-5 sm:p-7">

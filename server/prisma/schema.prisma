@@ -47,6 +47,7 @@ model User {
   drafts               Draft[]
   consultationMessages ConsultationMessage[]
   reviewRequestsAsClient ReviewRequest[]       @relation("ClientReviewRequests")
+  collaborations DocumentCollaboration[] @relation("CollaborationClient")
   reviewMessages       ReviewMessage[]
   notifications        Notification[]
   aiRuns               AiRun[]
@@ -86,6 +87,8 @@ model Expert {
   templateReviews      TemplateReview[]
   clauseReviews        ClauseVersionReview[]
   consultations        Consultation[]
+
+  collaborations DocumentCollaboration[]
 
   @@map("experts")
 }
@@ -409,6 +412,7 @@ model Draft {
   fieldSuggestions AiFieldSuggestion[]
   draftClauses DraftClause[]
   versions     DocumentVersion[]
+  collaborations DocumentCollaboration[]
   consultations Consultation[]
   reviewRequests ReviewRequest[]
 
@@ -479,7 +483,43 @@ model DocumentFile {
   @@map("document_files")
 }
 
+model DocumentCollaboration {
+  collaborationId String @id @default(dbgenerated("gen_random_uuid()")) @map("collaboration_id") @db.Uuid
+  draftId String @map("draft_id") @db.Uuid
+  clientId String @map("client_id") @db.Uuid
+  expertId Int @map("expert_id")
+  sequenceNo Int @map("sequence_no")
+  status String @default("PENDING")
+  revision Int @default(0)
+  expertName String @map("expert_name")
+  pausedByUserId String? @map("paused_by_user_id") @db.Uuid
+  pauseReason String? @map("pause_reason")
+  endReason String? @map("end_reason")
+  endedAt DateTime? @map("ended_at") @db.Timestamptz(6)
+  handoverNote String? @map("handover_note")
+  handoverSummary String? @map("handover_summary")
+  handoverFeedback Json? @map("handover_feedback")
+  previousCollaborationId String? @map("previous_collaboration_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  draft Draft @relation(fields:[draftId],references:[draftId],onDelete:Cascade,onUpdate:NoAction)
+  client User @relation("CollaborationClient",fields:[clientId],references:[userId],onDelete:Cascade,onUpdate:NoAction)
+  expert Expert @relation(fields:[expertId],references:[expertId],onDelete:Restrict,onUpdate:NoAction)
+  previous DocumentCollaboration? @relation("CollaborationHandover",fields:[previousCollaborationId],references:[collaborationId],onDelete:Restrict,onUpdate:NoAction)
+  replacements DocumentCollaboration[] @relation("CollaborationHandover")
+  consultation Consultation?
+  reviews ReviewRequest[]
+  @@unique([draftId,sequenceNo])
+  @@index([expertId,status])
+  @@map("document_collaborations")
+}
+
 model Consultation {
+  collaborationId String? @unique @map("collaboration_id") @db.Uuid
+  collaboration DocumentCollaboration? @relation(fields:[collaborationId],references:[collaborationId],onDelete:Restrict,onUpdate:NoAction)
+  mergedIntoId Int? @map("merged_into_id")
+  mergedInto Consultation? @relation("MergedConsultation",fields:[mergedIntoId],references:[consultationId],onDelete:Restrict,onUpdate:NoAction)
+  aliases Consultation[] @relation("MergedConsultation")
   consultationId Int                   @id @default(autoincrement()) @map("consultation_id")
   draftId        String                @map("draft_id") @db.Uuid
   expertId       Int?                  @map("expert_id")
@@ -502,6 +542,14 @@ model ConsultationMessage {
   sender         User         @relation(fields: [senderUserId], references: [userId], onDelete: NoAction)
 
   @@map("consultation_messages")
+  clientMessageId String? @map("client_message_id") @db.Uuid
+  reviewRequestId String? @map("review_request_id") @db.Uuid
+  reviewRequest ReviewRequest? @relation(fields:[reviewRequestId],references:[requestId],onDelete:Restrict,onUpdate:NoAction)
+  documentVersionNo Int? @map("document_version_no")
+  sourceReviewMessageId String? @unique @map("source_review_message_id") @db.Uuid
+  sourceReviewMessage ReviewMessage? @relation(fields:[sourceReviewMessageId],references:[messageId],onDelete:Restrict,onUpdate:NoAction)
+  @@unique([consultationId,senderUserId,clientMessageId],map:"consultation_messages_consultation_id_sender_user_id_client_me_")
+
 }
 
 model AuditLog {
@@ -552,7 +600,12 @@ model ReviewRequest {
   documentVersion DocumentVersion? @relation(fields:[documentVersionId],references:[versionId],onDelete:Restrict)
   contentHash String? @map("content_hash")
   outcome String?
+  collaborationId String? @map("collaboration_id") @db.Uuid
+  roundNo Int? @map("round_no")
+  collaboration DocumentCollaboration? @relation(fields:[collaborationId],references:[collaborationId],onDelete:Restrict,onUpdate:NoAction)
+  @@unique([collaborationId,roundNo])
   messages ReviewMessage[]
+  consultationMessages ConsultationMessage[]
   annotations ReviewAnnotation[]
   feedback AiFeedback[]
 
@@ -585,6 +638,7 @@ model ReviewMessage {
   @@unique([requestId,senderUserId,clientMessageId])
   @@index([requestId,createdAt])
   @@map("review_messages")
+  consultationMessage ConsultationMessage?
 }
 
 model Notification {

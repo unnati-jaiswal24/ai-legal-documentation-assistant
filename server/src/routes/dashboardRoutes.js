@@ -1,3 +1,5 @@
+import {serializable} from '../services/draftStateService.js';
+import {endCollaborationsForUser} from '../services/collaborationService.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
@@ -39,7 +41,7 @@ export function createDashboardRouter({ db = prisma, authenticate = requireAuth 
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
     const { fullName, email, password, ...profile } = parsed.data;
     const passwordHash = await bcrypt.hash(password, 12);
-    const result = await db.$transaction(async tx => {
+    const result = await serializable(db,async tx => {
       const role = await tx.role.upsert({ where: { roleName: 'EXPERT' }, update: {}, create: { roleName: 'EXPERT' } });
       const user = await tx.user.create({ data: { fullName, email, passwordHash, userRoles: { create: { roleId: role.roleId } }, expert: { create: { verificationStatus: profile.verificationStatus } }, studentProfile: { create: { ...profile, rating: null } } }, select: { userId: true, studentProfile: { select: { studentId: true } } } });
       await tx.auditLog.create({ data: { userId: req.user.id, action: 'EXPERT_ONBOARDED', entityType: 'User', entityId: user.userId } });
@@ -54,9 +56,10 @@ export function createDashboardRouter({ db = prisma, authenticate = requireAuth 
     const admin = req.user.roles.includes('ADMIN');
     if (!admin && !req.user.roles.includes('EXPERT')) return res.status(403).json({ error: 'Expert access is required.' });
     if (!admin && parsed.data.verificationStatus !== undefined) return res.status(403).json({ error: 'Only administrators can change verification.' });
-    const result = await db.$transaction(async tx => {
+    const result = await serializable(db,async tx => {
       const existing = await tx.studentProfile.findFirst({ where: { studentId: req.params.id, user: { deletedAt: null }, ...(!admin ? { userId: req.user.id } : {}) } });
       if (!existing) return null;
+      if (parsed.data.verificationStatus && parsed.data.verificationStatus !== 'VERIFIED') await endCollaborationsForUser(tx,existing.userId,{actorId:req.user.id,reason:'EXPERT_UNAVAILABLE'});
       if (parsed.data.verificationStatus !== undefined) await tx.expert.update({ where: { userId: existing.userId }, data: { verificationStatus: parsed.data.verificationStatus } });
       const profile = await tx.studentProfile.update({ where: { studentId: existing.studentId }, data: parsed.data });
       await tx.auditLog.create({ data: { userId: req.user.id, action: parsed.data.verificationStatus ? 'EXPERT_VERIFICATION_UPDATED' : 'EXPERT_PROFILE_UPDATED', entityType: 'StudentProfile', entityId: profile.studentId } });

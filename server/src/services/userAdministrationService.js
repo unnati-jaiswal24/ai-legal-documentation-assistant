@@ -1,3 +1,4 @@
+import {endCollaborationsForUser} from './collaborationService.js';
 import { z } from 'zod';
 import { prisma } from '../lib/db.js';
 import { serializable, transitionDraft } from './draftStateService.js';
@@ -48,6 +49,7 @@ export async function deleteUserAccount(actorId, targetId, body, { db = prisma }
   if (actorId === targetId) fail('You cannot delete your own signed-in administrator account.');
   return serializable(db, async tx => {
     await participants(tx, actorId, targetId, input.confirmEmail);
+    await endCollaborationsForUser(tx,targetId,{actorId,reason:'ACCOUNT_DELETED',clientDeleted:true});
     const active = await tx.reviewRequest.findMany({ where: { status: { in: ['pending', 'accepted'] }, OR: [{ clientId: targetId }, { student: { userId: targetId } }] } });
     for (const review of active) {
       if (review.draftId) {

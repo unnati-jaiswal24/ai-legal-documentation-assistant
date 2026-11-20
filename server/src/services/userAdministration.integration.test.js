@@ -83,7 +83,7 @@ test('user promotion and account deletion enforce confirmation, authorization, s
       const deleted = await db.user.findUnique({ where: { userId: candidate.userId } });
       assert.ok(deleted.deletedAt); assert.equal(deleted.fullName, 'Deleted user'); assert.notEqual(deleted.email, candidate.email);
       assert.equal(await db.userRole.count({ where: { userId: candidate.userId } }), 0);
-      assert.equal((await db.reviewRequest.findUnique({ where: { requestId: review.id } })).status, 'cancelled');
+      assert.equal((await db.reviewRequest.findUnique({ where: { requestId: review.id } })).status, 'interrupted');
       assert.equal((await db.draft.findUnique({ where: { draftId: draft.draftId } })).status, 'GENERATED');
       assert.equal((await db.documentVersion.findFirst({ where: { draftId: draft.draftId } })).contentHash, snapshot.contentHash);
       assert.equal((await request(app).post('/auth/login').send({ email: candidate.email, password: 'password123' })).status, 401);

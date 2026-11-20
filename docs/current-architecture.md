@@ -102,3 +102,12 @@ revision and applied proposal reference. Owned transactional confirmation saves 
 exact proposal; stale revisions, provenance injection and unconfirmed generation
 are rejected. New document snapshots retain accepted field provenance, while old
 JSON/hashes remain unchanged. See [field provenance](field-provenance.md).
+
+## Document–expert relationships (20 November 2026)
+
+Saved-version reviews now belong to a persistent document expert connection. One
+continuous chat covers its review rounds; later submissions default to the same
+expert. Confirmed handovers interrupt unfinished rounds and revoke the former
+expert’s access while preserving versions, formal feedback and client chat history.
+Replacements receive a new invitation/chat and only explicitly shared completed
+formal feedback. See [document collaborations](document-collaborations.md).

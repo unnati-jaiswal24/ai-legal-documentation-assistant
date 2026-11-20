@@ -56,12 +56,12 @@ test('role consolidation preserves history and unifies directories, reviews, con
    const list=await expertDirectory({db});assert.ok(list.some(e=>e.userId===original.userId));const merged=list.find(e=>e.userId===accounts[0].userId);assert.ok(merged);assert.ok(merged.reviewerId);assert.equal(merged.barCouncilId,null);
    assert.ok(!list.some(e=>e.userId===accounts[1].userId));assert.deepEqual((await api('get','/experts')).body.map(e=>e.id),list.map(e=>e.id));
    const pending=await db.expert.findUnique({where:{userId:accounts[1].userId}});
-   assert.equal((await api('post','/consultations',{draftId:draft.draftId,expertId:pending.expertId,query:'Synthetic question about payment.'})).status,400);
+   assert.equal((await api('post','/consultations',{draftId:draft.draftId,expertId:pending.expertId,query:'Synthetic question about payment.'})).status,409);
    const created=await api('post','/consultations',{draftId:draft.draftId,expertId:merged.id,query:'Synthetic question about payment.'});assert.equal(created.status,201,created.text);
    const inbox=await api('get','/consultations',null,'expert');assert.equal(inbox.body.length,1);assert.equal(inbox.body[0].canReply,true);
-   assert.equal((await api('post',`/consultations/${created.body.id}/messages`,{messageText:'Unauthorized reply.'},'admin')).status,403);
+   assert.equal((await api('post',`/consultations/${created.body.id}/messages`,{messageText:'Unauthorized reply.'},'admin')).status,404);
    assert.equal((await api('post',`/consultations/${created.body.id}/messages`,{messageText:'Synthetic expert answer.'},'expert')).status,201);
-   const thread=(await api('get','/consultations')).body[0];assert.equal(thread.status,'answered');assert.equal(thread.messages.at(-1).text,'Synthetic expert answer.');
+   const thread=(await api('get','/consultations')).body[0];assert.equal(thread.collaboration.status,'ACTIVE');assert.equal(thread.messages.at(-1).text,'Synthetic expert answer.');
   });
   await t.test('a verified former student can approve templates while unverified experts cannot',async()=>{
    const template=await cloneTemplate(1,null,admin.userId,db);await submitTemplate(template.templateId,admin.userId,db);
