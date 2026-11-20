@@ -16,7 +16,6 @@ import { updateExpertProfile } from '../../services/expertService';
 import { updateUserProfile } from '../../services/userService';
 import Settings from '../Settings';
 import AdminDashboard from './AdminDashboard';
-import AiSystemStatus from '../../components/ai/AiSystemStatus';
 import Profile from '../Profile';
 import Consultations from '../Consultations';
 import Experts from '../Experts';
@@ -269,7 +268,11 @@ function ClientSection({ section, person, data, reload, creatingRequest, setCrea
       </div>
     </SectionCard>
   );
-  if (section === 'ai-review') return <div><AiSystemStatus admin /><SectionCard title="Saved-version AI pre-review" description="Choose a draft, open a saved version, and request advisory pre-review with your consent.">{data.documents.length ? <ul className="space-y-3 p-4">{data.documents.map(doc => <li key={doc.id}><Link className="app-link" to={`/drafts/${doc.id}/documents`}>{doc.title} · Open saved versions</Link></li>)}</ul> : <EmptyState title="No drafts yet" description="Create an agreement and generate a saved version to request AI pre-review." action={<Link className="app-link" to="/drafts/new">Create agreement</Link>} />}</SectionCard></div>;
+  if (section === 'ai-review') return <SectionCard title="Choose an agreement" description="Get AI suggestions on terms worth checking before you share.">
+    {data.documents.length ? <ul className="divide-y divide-[#e6e9df] dark:divide-[#303a31]">{data.documents.map(doc => <li key={doc.id}><Link className="flex items-center justify-between gap-4 p-4 text-sm hover:bg-[#f5f7f1] dark:hover:bg-[#243026]" to={`/drafts/${doc.id}/documents`}><span>{doc.title}</span><span className="app-link inline-flex shrink-0 items-center gap-1 text-xs font-semibold">Open agreement <ArrowRight size={13}/></span></Link></li>)}</ul> : <EmptyState title="No agreements yet" description="Create an agreement to use AI review." action={<Link className="app-link" to="/documents/new">Create agreement</Link>} />}
+    <p className="border-t border-[#e6e9df] px-4 py-3 text-xs opacity-65 dark:border-[#303a31]">AI feedback is guidance and does not replace expert review.</p>
+  </SectionCard>;
+
   if (section === 'review-requests') return <ClientReviewRequests person={person} data={data} requests={requests} reload={reload} creating={creatingRequest} setCreating={setCreatingRequest} />;
   if (section === 'review-history') return <DataTable columns={requestColumns} rows={requests.filter((request) => ['completed', 'rejected'].includes(request.status))} searchPlaceholder="Search review history" pageSize={8} emptyMessage="No review history found." />;
   if (section === 'experts') return experts.length ? (
@@ -580,7 +583,7 @@ const sectionTitle = {
   admin: { users: 'User management', clients: 'Client management', experts: 'Expert management', verification: 'Expert verification', documents: 'Document management', reviews: 'Review management', analytics: 'Analytics & reports', notifications: 'Notifications', settings: 'Settings' },
 };
 const sectionDescription = {
-  client: { documents: 'Review the documents and drafts in your workspace.', 'create-document': 'Start a document from a reviewed template.', 'ai-review': 'Run advisory AI checks against a saved agreement version.', 'experts': 'Browse verified experts who may be available to review a document.', 'review-requests': 'Follow review requests and expected completion dates.', 'review-history': 'Look back at completed or declined requests.', notifications: 'Updates about your documents and requests.', profile: 'Manage the account details shown in your workspace.', settings: 'View available account settings.' },
+  client: { documents: 'Review the documents and drafts in your workspace.', 'create-document': 'Start a document from a reviewed template.', 'ai-review': 'A second look at your agreement, with AI assistance.', 'experts': 'Browse verified experts who may be available to review a document.', 'review-requests': 'Follow review requests and expected completion dates.', 'review-history': 'Look back at completed or declined requests.', notifications: 'Updates about your documents and requests.', profile: 'Manage the account details shown in your workspace.', settings: 'View available account settings.' },
   expert: { profile: 'Manage your profile information and reviewer profile.', 'review-requests': 'Review invitations assigned to you.', 'active-reviews': 'Track work you have accepted.', 'completed-reviews': 'Your previously completed review requests.', expertise: 'Choose the subjects shown on your profile.', portfolio: 'A record of completed review work.', notifications: 'Updates about review requests and deadlines.', settings: 'View available account settings.' },
   admin: { users: 'Search and filter member accounts across the platform.', clients: 'Review client accounts and their organization profiles.', experts: 'Review expert profiles, activity, and eligibility.', verification: 'Review pending expert verification records.', documents: 'Search documents and their current workflow statuses.', reviews: 'Monitor submitted review requests and outcomes.', analytics: 'Platform-level trends and service health.', notifications: 'Platform administration updates.', settings: 'View available account settings.' },
 };
