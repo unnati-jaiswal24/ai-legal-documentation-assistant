@@ -9,7 +9,6 @@ import Card from '../components/Card';
 import LimitationsNotice from '../components/LimitationsNotice';
 import PageHeader from '../components/PageHeader';
 import StatusBadge from '../components/StatusBadge';
-import StepBar from '../components/StepBar';
 import { EmptyState, ErrorState, LoadingState } from '../components/StatePanel';
 import useAsyncData from '../hooks/useAsyncData';
 import { ChecklistDownload } from '../components/ShareChecklist';
@@ -63,7 +62,6 @@ export default function Documents() {
 
   return (
     <div>
-      <StepBar id={id} active="documents" />
       <PageHeader
         title="Generated versions"
         description="Review saved agreements, create updated versions, or request expert feedback."

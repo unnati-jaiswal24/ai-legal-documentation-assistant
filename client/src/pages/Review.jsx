@@ -7,7 +7,6 @@ import { draft as fetchDraft, validateDraft } from '../api/drafts';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import PageHeader from '../components/PageHeader';
-import StepBar from '../components/StepBar';
 import { ErrorState, LoadingState } from '../components/StatePanel';
 import useAsyncData from '../hooks/useAsyncData';
 
@@ -57,7 +56,6 @@ export default function Review() {
 
   return (
     <div>
-      <StepBar id={id} active="review" />
       <PageHeader
         title="Review your details."
         description="Check your answers and clause choices, then validate before generating the agreement."

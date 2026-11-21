@@ -9,7 +9,6 @@ import Button from '../components/Button';
 import Card from '../components/Card';
 import FieldInput from '../components/FieldInput';
 import PageHeader from '../components/PageHeader';
-import StepBar from '../components/StepBar';
 import LimitationsNotice from '../components/LimitationsNotice';
 import { ErrorState, LoadingState } from '../components/StatePanel';
 import AiChatbox from '../components/ai/AiChatbox';
@@ -244,7 +243,6 @@ function DraftQuestions({id}) {
 
   return (
     <div>
-      <StepBar id={id} active="fill" />
       <PageHeader
         title="Tell us about the work."
         description="Your answers fill the fields connected to this template. You can come back and edit them later."

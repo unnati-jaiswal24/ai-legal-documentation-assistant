@@ -9,7 +9,6 @@ import Card from '../components/Card';
 import ClauseCard from '../components/ClauseCard';
 import LimitationsNotice from '../components/LimitationsNotice';
 import PageHeader from '../components/PageHeader';
-import StepBar from '../components/StepBar';
 import { EmptyState, ErrorState, LoadingState } from '../components/StatePanel';
 import ClauseExplanationPanel from '../components/ai/ClauseExplanationPanel';
 import AiConsentDialog from '../components/ai/AiConsentDialog';
@@ -132,7 +131,6 @@ export default function Preview() {
         onRequestConsent={() => setConsentOpen(true)}
       />
 
-      <StepBar id={id} active="preview" />
       <PageHeader
         title="Read through the clauses."
         description="Review the wording and available source details returned for this draft’s template."
