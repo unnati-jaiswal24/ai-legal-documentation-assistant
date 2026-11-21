@@ -1,3 +1,4 @@
+import {documentWorkflowPath} from '../../utils/documentWorkflow';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Bot, FilePlus2, FileSearch, Files, FileStack, GraduationCap, MessageSquareText, Sparkles, Trash2 } from 'lucide-react';
@@ -137,7 +138,7 @@ export default function ClientDashboard() {
       label: 'Document',
       render: (row) => (
         <Link
-          to={`/documents/${row.id}`}
+          to={documentWorkflowPath(row)}
           className="font-semibold text-[#354136] hover:text-[#31583b] hover:underline dark:text-[#e0e6df] dark:hover:text-[#a9c5a9]"
         >
           {row.title}
@@ -154,7 +155,7 @@ export default function ClientDashboard() {
       render: (row) => (
         <div className="flex items-center gap-2">
           <Link
-            to={`/documents/${row.id}`}
+            to={documentWorkflowPath(row)}
             className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#55775d] hover:underline dark:text-[#a9c5a9]"
           >
             Open <ArrowRight size={12} />

@@ -251,10 +251,10 @@ function DraftQuestions({id}) {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link
-              to="/drafts"
+              to="/documents"
               className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#dfe2d9] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#465147] hover:bg-[#f8f9f6] dark:border-[#39443a] dark:bg-[#1b231c] dark:text-[#d4dbd2]"
             >
-              <ArrowLeft size={13} /> Back to drafts
+              <ArrowLeft size={13} /> My documents
             </Link>
             <AiStatusIndicator />
             <Button

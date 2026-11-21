@@ -521,7 +521,7 @@ test('dashboard and document workflows keep the same role sidebar, header and co
     await login(expert,'student@synthetic.invalid','Synthetic-password-123');const expertMenu=await menu(expert);
     await expert.getByRole('link',{name:'Review Requests',exact:true}).click();
     await expert.goto('/reviews');expect(await menu(expert)).toEqual(expertMenu);
-    await expert.getByRole('link',{name:'Legal Approvals',exact:true}).click();
+    await expert.getByRole('link',{name:'Template & Clause Approvals',exact:true}).click();
     await expect(expert).toHaveURL(/legal-review\/studio$/);expect(await menu(expert)).toEqual(expertMenu);
     await expert.goto('/dashboard/expert');expect(await menu(expert)).toEqual(expertMenu);
     await expert.screenshot({path:'/tmp/saraldocs-unified-sidebar-expert.png',fullPage:true});
@@ -690,4 +690,16 @@ test('document expert continuity and confirmed handover keep private chat and sa
   await page.goto(`/drafts/${id}/request-review?version=2`);await expect(page.getByText('Synthetic Replacement Expert · Your document expert',{exact:true})).toBeVisible();await page.screenshot({path:'/tmp/saraldocs-document-expert-handover.png',fullPage:true});
   await page.setViewportSize({width:390,height:844});expect(await page.locator('body').evaluate(e=>e.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:'/tmp/saraldocs-document-expert-handover-mobile.png',fullPage:true});
  }finally{await firstContext.close();await secondContext.close();}
+});
+
+
+test('My Documents opens agreements directly in the stepped workflow and preserves old bookmarks',async({page})=>{
+ await login(page);const draft=await preparedDraft(page),saved=await preparedDraft(page);await api(page,'POST',`/drafts/${saved}/generate`,{});const snapshot=await api(page,'GET',`/drafts/${saved}/documents/1`);
+ await page.goto('/dashboard/client/documents');await expect(page).toHaveURL(/\/documents$/);await expect(page.getByRole('heading',{name:'My documents',exact:true})).toBeVisible();await expect(page.locator(`a[href="/drafts/${draft}/fill"]`)).toBeVisible();await expect(page.locator(`a[href="/drafts/${saved}/documents"]`)).toBeVisible();
+ await page.locator(`a[href="/drafts/${draft}/fill"]`).click();await expect(page).toHaveURL(new RegExp(`/drafts/${draft}/fill$`));let workflow=page.getByRole('navigation',{name:'Agreement workflow',exact:true});await expect(workflow.getByRole('link')).toHaveCount(4);await expect(workflow.getByRole('link',{name:'Details',exact:true})).toHaveAttribute('aria-current','step');await expect(page.locator('[name="client_name"]')).toHaveValue('Synthetic Client');await expect(page.getByRole('heading',{name:'Agreement status',exact:true})).toHaveCount(0);
+ for(const [label,path] of [['Review','review'],['Preview','preview'],['Export','documents']]){await workflow.getByRole('link',{name:label,exact:true}).click();await expect(page).toHaveURL(new RegExp(`/drafts/${draft}/${path}$`));await expect(workflow.getByRole('link',{name:label,exact:true})).toHaveAttribute('aria-current','step');}
+ await page.goto('/documents');await page.locator(`a[href="/drafts/${saved}/documents"]`).click();await expect(page.getByRole('heading',{name:'Generated versions',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Agreement status',exact:true})).toHaveCount(0);
+ await page.goto(`/documents/${saved}`);await expect(page).toHaveURL(new RegExp(`/drafts/${saved}/documents$`));await page.goto(`/documents/${draft}`);await expect(page).toHaveURL(new RegExp(`/drafts/${draft}/fill$`));
+ const expert=(await api(page,'GET','/experts')).find(e=>e.name==='Synthetic Expert');await api(page,'POST','/review-requests',{draftId:saved,versionNo:1,reviewerId:expert.reviewerId,description:'Review this saved agreement.'});await page.goto('/documents');await page.getByLabel('Filter by status',{exact:true}).selectOption('in_review');await expect(page.locator(`a[href="/drafts/${saved}/documents"]`)).toBeVisible();await expect(page.locator(`a[href="/drafts/${draft}/fill"]`)).toHaveCount(0);await page.locator(`a[href="/drafts/${saved}/documents"]`).click();await expect(page).toHaveURL(new RegExp(`/drafts/${saved}/documents$`));expect((await api(page,'GET',`/drafts/${saved}/documents/1`)).contentHash).toBe(snapshot.contentHash);
+ await page.goto('/drafts');await expect(page).toHaveURL(/\/documents$/);await expect(page.locator(`a[href="/drafts/${draft}/fill"]`)).toBeVisible();await page.screenshot({path:'/tmp/saraldocs-my-documents-workflow.png',fullPage:true});await page.setViewportSize({width:390,height:844});await page.locator(`a[href="/drafts/${draft}/fill"]`).click();await expect(workflow.getByRole('link',{name:'Details',exact:true})).toBeVisible();await expect(workflow.getByRole('link',{name:'Export',exact:true})).toBeVisible();expect(await page.locator('body').evaluate(e=>e.scrollWidth<=innerWidth)).toBe(true);
 });

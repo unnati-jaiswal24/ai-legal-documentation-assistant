@@ -26,7 +26,7 @@ const FillQuestions = lazy(() => import('../pages/FillQuestions'));
 const Review = lazy(() => import('../pages/Review'));
 const Preview = lazy(() => import('../pages/Preview'));
 const Documents = lazy(() => import('../pages/Documents'));
-const DocumentDetails = lazy(() => import('../pages/DocumentDetails'));
+const DocumentWorkflowRedirect = lazy(() => import('../pages/DocumentWorkflowRedirect'));
 const ReviewWorkspace = lazy(() => import('../pages/ReviewWorkspace'));
 const ReviewHistory = lazy(() => import('../pages/ReviewWorkspace').then(m=>({default:m.ReviewHistory})));
 const RequestReview = lazy(() => import('../pages/ReviewWorkspace').then(m=>({default:m.RequestReview})));
@@ -105,9 +105,9 @@ export default function AppRoutes() {
               <Route path="dashboard" element={<DashboardRedirect />} />
               <Route path="assistant" element={<Navigate to="/dashboard/client/ai-review" replace />} />
               <Route path="workspace" element={<ProductionWorkspace/>}/>
-              <Route path="documents" element={<Drafts documentsMode />} />
+              <Route path="documents" element={<Drafts />} />
               <Route path="documents/new" element={<NewDraft />} />
-              <Route path="documents/:id" element={<DocumentDetails />} />
+              <Route path="documents/:id" element={<DocumentWorkflowRedirect />} />
               <Route path="documents/:id/edit" element={<FillQuestions />} />
               <Route path="documents/:id/questions" element={<FillQuestions />} />
               <Route path="documents/:id/review" element={<Review />} />
@@ -118,7 +118,8 @@ export default function AppRoutes() {
               <Route path="reviews" element={<ReviewHistory />} />
               <Route path="reviews/:id" element={<ReviewWorkspace />} />
               <Route path="drafts/:id/request-review" element={<RequestReview />} />
-              <Route path="drafts" element={<Drafts/>} />
+              <Route path="drafts" element={<Navigate replace to="/documents"/>} />
+              <Route path="drafts/:id" element={<DocumentWorkflowRedirect/>} />
               <Route path="drafts/new" element={<NewDraft />} />
               <Route path="drafts/:id/fill" element={<FillQuestions />} />
               <Route path="drafts/:id/intake" element={<FillQuestions />} />

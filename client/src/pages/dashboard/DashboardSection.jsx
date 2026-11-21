@@ -1,3 +1,4 @@
+import {documentWorkflowPath} from '../../utils/documentWorkflow';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext, useParams, Navigate } from 'react-router-dom';
 import { ArrowRight, Check, CheckCircle2, FilePlus2, FileSearch, GraduationCap, ShieldCheck, Star, Trash2, X } from 'lucide-react';
@@ -221,7 +222,7 @@ function ClientSection({ section, person, data, reload, creatingRequest, setCrea
       label: 'Document',
       render: (row) => (
         <Link
-          to={`/documents/${row.id}`}
+          to={documentWorkflowPath(row)}
           className="font-semibold text-[#465147] hover:text-[#31583b] hover:underline dark:text-[#d4dbd2] dark:hover:text-[#a9c5a9]"
         >
           {row.title}
@@ -238,7 +239,7 @@ function ClientSection({ section, person, data, reload, creatingRequest, setCrea
       render: (row) => (
         <div className="flex items-center gap-2">
           <Link
-            to={`/documents/${row.id}`}
+            to={documentWorkflowPath(row)}
             className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#55775d] hover:underline dark:text-[#a9c5a9]"
           >
             Open <ArrowRight size={12} />
@@ -377,6 +378,7 @@ export default function DashboardSection() {
   const [creatingRequest, setCreatingRequest] = useState(false);
   const title = sectionTitle[role]?.[section] || 'Workspace';
 
+  if (role === 'client' && section === 'documents') return <Navigate replace to="/documents"/>;
   if (role === 'expert' && ['expertise','portfolio'].includes(section)) return <Navigate replace to={`/dashboard/expert/${section==='expertise'?'profile':'completed-reviews'}`}/>;
   if (role === 'expert' && section === 'completed-reviews') return <ReviewHistory statuses={['completed']} title="Completed Reviews" description="Your review portfolio, including client details and feedback for each saved agreement."/>;
   if (role === 'client' && section === 'review-history') return <Navigate replace to="/dashboard/client/review-requests?view=past" />;
@@ -495,7 +497,7 @@ const documentColumns = [
     label: 'Document',
     render: (row) => (
       <Link
-        to={`/documents/${row.id}`}
+        to={documentWorkflowPath(row)}
         className="font-semibold text-[#465147] hover:text-[#31583b] hover:underline dark:text-[#d4dbd2] dark:hover:text-[#a9c5a9]"
       >
         {row.title}
@@ -511,7 +513,7 @@ const documentColumns = [
     sortable: false,
     render: (row) => (
       <Link
-        to={`/documents/${row.id}`}
+        to={documentWorkflowPath(row)}
         className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#55775d] hover:underline dark:text-[#a9c5a9]"
       >
         Open <ArrowRight size={12} />

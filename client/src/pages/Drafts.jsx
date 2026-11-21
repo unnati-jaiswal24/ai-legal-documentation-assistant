@@ -1,6 +1,7 @@
+import {documentWorkflowPath} from '../utils/documentWorkflow';
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FilePlus2, FileText, Search } from 'lucide-react';
+import { ArrowRight, FilePlus2, FileText, Search } from 'lucide-react';
 import { api } from '../api/client';
 import Button from '../components/Button';
 import Card from '../components/Card';
@@ -27,7 +28,7 @@ function formatUpdatedAt(draft) {
   return date ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(date) : null;
 }
 
-export default function Drafts({ documentsMode = false }) {
+export default function Drafts() {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortOrder, setSortOrder] = useState('newest');
@@ -40,10 +41,8 @@ export default function Drafts({ documentsMode = false }) {
     const result = items.filter((draft) => {
       const title = draft.template?.title || draft.title || '';
       const matchesSearch = !search || title.toLocaleLowerCase().includes(search) || String(draft.id).toLocaleLowerCase().includes(search);
-      const completed = ['generated', 'exported'].includes(draft.status);
-      const matchesStatus = statusFilter === 'all'
-        || (statusFilter === 'completed' && completed)
-        || (statusFilter === 'in_progress' && !completed);
+      const status=String(draft.status||'').toLowerCase();
+      const matchesStatus=statusFilter==='all'||(statusFilter==='in_review'?['review_pending','under_review'].includes(status):statusFilter===status);
       return matchesSearch && matchesStatus;
     });
     return result.sort((a, b) => {
@@ -53,14 +52,13 @@ export default function Drafts({ documentsMode = false }) {
       return sortOrder === 'oldest' ? aDate - bDate : bDate - aDate;
     });
   }, [items, query, sortOrder, statusFilter]);
-  const createPath = documentsMode ? '/documents/new' : '/drafts/new';
-  const title = documentsMode ? 'My documents' : 'All drafts';
+  const createPath = '/documents/new';
 
   return (
     <div>
       <PageHeader
-        title={title}
-        description={documentsMode ? 'Find and continue agreements returned for your account.' : 'Find and continue the agreements you have started.'}
+        title="My documents"
+        description="Choose an agreement to continue its workflow."
         actions={<Button as={Link} to={createPath}><FilePlus2 size={15} /> New agreement</Button>}
       />
 
@@ -68,27 +66,28 @@ export default function Drafts({ documentsMode = false }) {
         <label className="relative block">
           <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8b9389]" />
           <span className="sr-only">Search documents</span>
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by agreement or ID" className="form-control pl-10" />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search your documents" className="form-control" style={{paddingLeft:'2.5rem'}} />
         </label>
         <label className="sr-only" htmlFor="document-status-filter">Filter by status</label>
         <select id="document-status-filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="form-control">
           <option value="all">All statuses</option>
           <option value="in_progress">In progress</option>
-          <option value="completed">Completed</option>
+          <option value="generated">Generated</option>
+          <option value="in_review">Under expert review</option>
+          <option value="changes_requested">Changes requested</option>
+          <option value="reviewed">Reviewed</option>
+          <option value="finalized">Finalized</option>
+          <option value="archived">Archived</option>
         </select>
         <label className="sr-only" htmlFor="document-sort-order">Sort documents</label>
         <select id="document-sort-order" value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} className="form-control" disabled={!hasUpdateDates}>
-          <option value="newest">{hasUpdateDates ? 'Recently updated' : 'Sort unavailable (no dates)'}</option>
+          <option value="newest">Recently updated</option>
           <option value="oldest">Oldest updated</option>
         </select>
       </div>
-      {items.length > 0 && !hasUpdateDates && (
-        <p className="-mt-2 mb-4 text-xs text-[#858c82] dark:text-[#9ca69c]">
-          Update dates are not included in the service response, so documents cannot be sorted by date.
-        </p>
-      )}
 
-      {loading ? <LoadingState label="Loading your drafts…" />
+
+      {loading ? <LoadingState label="Loading your documents…" />
         : error ? <ErrorState message={error} onRetry={reload} />
           : !filtered.length ? (
             <EmptyState
@@ -103,19 +102,18 @@ export default function Drafts({ documentsMode = false }) {
               </div>
               <ul className="divide-y divide-[#ecece6] dark:divide-[#303a31]">
                 {filtered.map((draft) => (
-                  <li key={draft.id} className="grid items-center gap-3 px-5 py-4 transition-colors hover:bg-[#f8f9f6] dark:hover:bg-[#202820] sm:grid-cols-[1fr_150px_120px] sm:px-6">
-                    <Link to={documentsMode ? `/documents/${draft.id}` : `/drafts/${draft.id}/fill`} className="flex min-w-0 items-center gap-3 focus-visible:rounded">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eff3ed] text-[#58765b] dark:bg-[#29352b] dark:text-[#b4c8b1]"><FileText size={16} /></span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-xs font-semibold text-[#354136] dark:text-[#e0e6df]">{draft.template?.title || draft.title || 'Freelance service agreement'}</span>
-                        <span className="mt-1 block truncate text-[10px] text-[#858c82] dark:text-[#9ca69c]">ID · {draft.id}</span>
-                        <span className="mt-1 block truncate text-[10px] text-[#858c82] dark:text-[#9ca69c]">
-                          {formatUpdatedAt(draft) ? `Updated ${formatUpdatedAt(draft)}` : 'Update date unavailable'}
+                  <li key={draft.id}>
+                    <Link to={documentWorkflowPath(draft)} aria-label={`Open ${draft.template?.title||draft.title||'agreement'}`} className="grid items-center gap-3 px-5 py-4 transition-colors hover:bg-[#f8f9f6] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#55775d] dark:hover:bg-[#202820] sm:grid-cols-[1fr_150px_120px] sm:px-6">
+                      <span className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eff3ed] text-[#58765b] dark:bg-[#29352b] dark:text-[#b4c8b1]"><FileText size={17}/></span>
+                        <span className="min-w-0"><span className="block break-words text-sm font-semibold text-[#354136] dark:text-[#e0e6df]">{draft.template?.title||draft.title||'Freelance service agreement'}</span>
+                          {draft.template?.typeName&&draft.template.typeName!==draft.template.title&&<span className="mt-1 block text-xs text-[#858c82] dark:text-[#9ca69c]">{draft.template.typeName}</span>}
+                          {formatUpdatedAt(draft)&&<span className="mt-1 block text-[10px] text-[#858c82] dark:text-[#9ca69c]">Updated {formatUpdatedAt(draft)}</span>}
                         </span>
                       </span>
+                      <span><StatusBadge status={draft.status}/></span>
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#55775d] sm:justify-end dark:text-[#a9c5a9]">Open workflow<ArrowRight size={14}/></span>
                     </Link>
-                    <span><StatusBadge status={draft.status} /></span>
-                    <span className="text-right text-[10px] text-[#8b9389] dark:text-[#9ca69c]">Continue <span aria-hidden="true">→</span></span>
                   </li>
                 ))}
               </ul>

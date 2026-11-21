@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
 
 const steps = [
@@ -19,10 +19,11 @@ export default function StepBar({ id, active }) {
           const current = index === activeIndex;
           return (
             <li key={path} className="flex min-w-0 flex-1 items-center last:flex-none">
-              <NavLink
+              <Link
                 to={`/drafts/${id}/${path}`}
+                aria-label={label}
                 aria-current={current ? 'step' : undefined}
-                className={`group flex items-center gap-2 rounded-full py-1 pr-2 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#55775d] ${
+                className={`group flex flex-col items-center gap-1 rounded-full py-1 pr-2 text-[11px] sm:flex-row sm:gap-2 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#55775d] ${
                   current ? 'text-[#31583b] dark:text-[#c0d3bd]' : complete ? 'text-[#5b765d] dark:text-[#a9c5a9]' : 'text-[#92998f] dark:text-[#879287]'
                 }`}
               >
@@ -33,8 +34,8 @@ export default function StepBar({ id, active }) {
                 }`}>
                   {complete ? <Check size={12} /> : `0${index + 1}`}
                 </span>
-                <span className="hidden sm:inline">{label}</span>
-              </NavLink>
+                <span className="text-[10px] sm:text-[11px]">{label}</span>
+              </Link>
               {index < steps.length - 1 && <span aria-hidden="true" className={`mx-2 h-px flex-1 ${complete ? 'bg-[#b8cbb7]' : 'bg-[#e2e4dd] dark:bg-[#343e35]'}`} />}
             </li>
           );
