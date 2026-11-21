@@ -63,7 +63,16 @@ test('admin and student dashboards use database records and persist reviewer onb
   expect(after.users.length).toBe(before.users.length + 1);
   await expect(total).toContainText(String(after.users.length));
   await page.goto('/dashboard/admin/experts');
+  await expect(page).toHaveURL(/dashboard\/admin\/users\?role=expert$/);
+  await expect(page.getByRole('button',{name:'Experts',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(page.getByText('Synthetic Onboarded Reviewer', { exact: true })).toBeVisible();
+  const client=before.users.find(user=>user.roles.includes('CLIENT'));
+  await page.goto(`/dashboard/admin/clients?q=${encodeURIComponent(client.email)}`);
+  await expect(page).toHaveURL(/dashboard\/admin\/users\?/);
+  await expect(page.getByRole('button',{name:'Clients',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('row').filter({hasText:client.email})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Client Management',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('link',{name:'Expert Management',exact:true})).toHaveCount(0);
 
   const context = await browser.newContext(); const reviewer = await context.newPage();
   reviewer.on('pageerror', e => errors.push(e.message));
@@ -119,6 +128,10 @@ test('admin confirms user promotions and deletion while cancelled dialogs do not
     await dialog.getByRole('button', { name: 'Confirm promotion', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(row).toContainText('EXPERT');
+    await page.getByRole('button',{name:'Experts',exact:true}).click();await expect(row).toContainText('Synthetic University');
+    await page.getByRole('button',{name:'Clients',exact:true}).click();await expect(row).toBeVisible();
+    await page.getByRole('button',{name:'Admins',exact:true}).click();await expect(row).toHaveCount(0);
+    await page.getByRole('button',{name:'All users',exact:true}).click();await expect(row).toBeVisible();
     expect((await member.request.get('/api/me')).status()).toBe(401);
     await login(member, email, 'Synthetic-password-123');
     await expect(member).toHaveURL(/dashboard\/expert$/);

@@ -1,10 +1,10 @@
 import {documentWorkflowPath} from '../../utils/documentWorkflow';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useOutletContext, useParams, Navigate } from 'react-router-dom';
+import { Link, useOutletContext, useParams, useLocation, Navigate } from 'react-router-dom';
 import { ArrowRight, Check, CheckCircle2, FilePlus2, FileSearch, GraduationCap, ShieldCheck, Star, Trash2, X } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
-import UserAccountActions from '../../components/dashboard/UserAccountActions';
+import UserManagement from '../../components/dashboard/UserManagement';
 import { getUserDrafts, deleteMockDraft } from '../../api/mock';
 import DashboardHeader from '../../components/dashboard/DashboardHeader';
 import DataTable from '../../components/dashboard/DataTable';
@@ -21,7 +21,7 @@ import Consultations from '../Consultations';
 import Experts from '../Experts';
 import { ReviewHistory } from '../ReviewWorkspace';
 import { updateReviewRequest } from '../../services/reviewService';
-import { formatDashboardDate, titleCase } from '../../utils/dashboardFormatters';
+import { formatDashboardDate } from '../../utils/dashboardFormatters';
 
 function InlineNotice({ children }) {
   return <p role="status" className="mb-4 rounded-lg border border-[#dce8da] bg-[#f3f8f2] px-3 py-2 text-[10px] leading-5 text-[#55775d] dark:border-[#354537] dark:bg-[#202820] dark:text-[#b4c8b1]">{children}</p>;
@@ -348,13 +348,7 @@ function ExpertRequestsTable({ rows, verified, reload }) {
 }
 
 function AdminSection({ section, data, reload }) {
-  const users = data.users.map((user) => ({ ...user, roleLabel: user.roles.map(titleCase).join(', ') }));
-  if (section === 'users') return <DataTable columns={[...adminUserColumns, { key: 'actions', label: 'Actions', sortable: false, render: row => <UserAccountActions account={row} onChanged={reload} /> }]} rows={users} searchPlaceholder="Search all users" pageSize={10}  />;
-  if (section === 'clients') {
-    const clientUsers = users.filter((user) => user.roles?.includes('CLIENT')).map((user) => ({ ...user, organization: data.clients.find((client) => client.userId === user.id)?.organizationName || '—' }));
-    return <DataTable columns={clientColumns} rows={clientUsers} searchPlaceholder="Search clients" pageSize={8}  />;
-  }
-  if (section === 'experts') return <DataTable columns={adminExpertColumns} rows={data.expertRows} searchPlaceholder="Search experts" pageSize={8} filterOptions={[{ value: 'verified', label: 'Verified' }, { value: 'pending', label: 'Pending verification' }]} emptyMessage="No experts registered yet." />;
+  if (section === 'users') return <UserManagement data={data} reload={reload}/>;
   if (section === 'documents') return <DataTable columns={documentColumns.filter(column => column.key !== 'actions').map(column => column.key === 'title' ? { key: 'title', label: 'Document' } : column)} rows={data.documentsWithTypes} searchPlaceholder="Search platform documents" pageSize={8} filterOptions={documentFilters} />;
   if (section === 'reviews') return <DataTable columns={adminRequestColumns} rows={data.requestRows} searchPlaceholder="Search platform review requests" pageSize={8} filterOptions={reviewFilters} />;
   if (section === 'settings') return <Settings />;
@@ -365,6 +359,7 @@ function AdminSection({ section, data, reload }) {
 export default function DashboardSection() {
   const { role, person } = useOutletContext();
   const { section } = useParams();
+  const location=useLocation();
   const { data, loading, error, reload } = useDashboardData();
   const [creatingRequest, setCreatingRequest] = useState(false);
   const title = sectionTitle[role]?.[section] || 'Workspace';
@@ -377,7 +372,7 @@ export default function DashboardSection() {
   if (section === 'experts' && role === 'client') return <Experts />;
   if (['client','expert'].includes(role) && section === 'consultations') return <Consultations />;
   if (section === 'law-students' || section === 'students') return <Navigate replace to={`/dashboard/${role}/experts`} />;
-  if (role === 'admin' && section === 'verification') return <Navigate replace to="/dashboard/admin/experts"/>;
+  if (role === 'admin' && ['clients','experts','verification'].includes(section)){const params=new URLSearchParams(location.search);params.set('role',section==='clients'?'client':'expert');return <Navigate replace to={`/dashboard/admin/users?${params}`}/>;}
   if (role === 'admin' && section === 'analytics') return <Navigate replace to="/dashboard/admin"/>;
   if (section === 'settings') return <Settings profilePath={`/dashboard/${role}/profile`} />;
   if (loading && !data) return <div className="rounded-2xl border border-[#e6e7df] bg-white p-8 text-center text-xs text-[#879084] dark:border-[#303a31] dark:bg-[#1b231c]">Loading your database records…</div>;
@@ -527,24 +522,6 @@ const expertRequestColumns = [
   { key: 'requestedCompletionAt', label: 'Due', render: (row) => formatDashboardDate(row.requestedCompletionAt) },
   { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
 ];
-const adminUserColumns = [
-  { key: 'fullName', label: 'Name' },
-  { key: 'email', label: 'Email' },
-  { key: 'roleLabel', label: 'Role' },
-  { key: 'createdAt', label: 'Joined', render: (row) => formatDashboardDate(row.createdAt) },
-];
-const clientColumns = [
-  { key: 'fullName', label: 'Client' },
-  { key: 'email', label: 'Email' },
-  { key: 'createdAt', label: 'Joined', render: (row) => formatDashboardDate(row.createdAt) },
-];
-const adminExpertColumns = [
-  { key: 'name', label: 'Expert' },
-  { key: 'university', label: 'University' },
-  { key: 'expertise', label: 'Expertise', render: (row) => row.expertise.join(', ') },
-  { key: 'completedReviews', label: 'Reviews' },
-  { key: 'verificationStatus', label: 'Verification', render: (row) => <StatusBadge status={row.verificationStatus} /> },
-];
 const adminRequestColumns = [
   { key: 'clientName', label: 'Client' },
   { key: 'expertName', label: 'Expert' },
@@ -555,10 +532,10 @@ const adminRequestColumns = [
 const sectionTitle = {
   client: { documents: 'My documents', 'create-document': 'Create document', 'experts': 'Find experts', 'review-requests': 'Review requests', 'review-history': 'Review history', notifications: 'Notifications', profile: 'My profile', settings: 'Settings' },
   expert: { profile: 'My profile', 'review-requests': 'Review requests', 'active-reviews': 'Active reviews', 'completed-reviews': 'Completed reviews', notifications: 'Notifications', settings: 'Settings' },
-  admin: { users: 'User management', clients: 'Client management', experts: 'Expert management', documents: 'Document management', reviews: 'Review management', notifications: 'Notifications', settings: 'Settings' },
+  admin: { users: 'User Management', documents: 'Document management', reviews: 'Review management', notifications: 'Notifications', settings: 'Settings' },
 };
 const sectionDescription = {
   client: { documents: 'Review the documents and drafts in your workspace.', 'create-document': 'Start a document from a reviewed template.', 'experts': 'Browse verified experts who may be available to review a document.', 'review-requests': 'Follow review requests and expected completion dates.', 'review-history': 'Look back at completed or declined requests.', notifications: 'Updates about your documents and requests.', profile: 'Manage the account details shown in your workspace.', settings: 'View available account settings.' },
   expert: { profile: 'Manage your personal details, qualifications, and areas of expertise.', 'review-requests': 'Review invitations assigned to you.', 'active-reviews': 'Track work you have accepted.', 'completed-reviews': 'Your previously completed review requests.', notifications: 'Updates about review requests and deadlines.', settings: 'View available account settings.' },
-  admin: { users: 'Search and filter member accounts across the platform.', clients: 'Review client accounts and their organization profiles.', experts: 'Review expert profiles, activity, and eligibility.', documents: 'Search documents and their current workflow statuses.', reviews: 'Monitor submitted review requests and outcomes.', notifications: 'Platform administration updates.', settings: 'View available account settings.' },
+  admin: { users: 'Manage accounts, roles, and client and expert profiles in one place.', documents: 'Search documents and their current workflow statuses.', reviews: 'Monitor submitted review requests and outcomes.', notifications: 'Platform administration updates.', settings: 'View available account settings.' },
 };

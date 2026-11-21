@@ -291,7 +291,7 @@ export default function AdminDashboard() {
             </div>
           </div>
         </SectionCard>
-        <SectionCard title="Expert analytics" description="Verified reviewers, activity, and areas of expertise." action={<Link to="/dashboard/admin/experts" className="text-[10px] font-semibold text-[#55775d] hover:underline">Manage experts</Link>}>
+        <SectionCard title="Expert analytics" description="Verified reviewers, activity, and areas of expertise." action={<Link to="/dashboard/admin/users?role=expert" className="text-[10px] font-semibold text-[#55775d] hover:underline">Manage experts</Link>}>
           <div className="grid gap-4 p-4 sm:grid-cols-2">
             <div>
               <p className="mb-3 text-[10px] font-semibold text-[#6d776c] dark:text-[#b4bdb2]">Most active experts</p>

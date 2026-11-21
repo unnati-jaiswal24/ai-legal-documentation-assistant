@@ -37,8 +37,6 @@ export const dashboardNavigation = {
     { label: 'Dashboard', icon: LayoutDashboard, path: '' },
     { label: 'Template Studio', icon: Files, path: '/admin/templates' },
     { label: 'User Management', icon: Users, path: 'users' },
-    { label: 'Client Management', icon: UserRound, path: 'clients' },
-    { label: 'Expert Management', icon: GraduationCap, path: 'experts' },
     { label: 'Document Management', icon: Files, path: 'documents' },
     { label: 'Review Management', icon: ClipboardCheck, path: 'reviews' },
     { label: 'Notifications', icon: Bell, path: 'notifications' },
@@ -62,7 +60,7 @@ export function dashboardPath(role, section = '') {
 export function activeDashboardSection(role, pathname, search = '') {
   const base = dashboardPath(role);
   if (pathname === base || pathname === '/workspace' || pathname === '/dashboard') return '';
-  if (pathname.startsWith(`${base}/`)) { const section = pathname.slice(base.length + 1).split('/')[0]; return role === 'admin' && section === 'verification' ? 'experts' : role === 'admin' && section === 'analytics' ? '' : role === 'expert' && section === 'expertise' ? 'profile' : role === 'expert' && section === 'portfolio' ? 'completed-reviews' : role === 'client' && section === 'review-history' ? 'review-requests' : section; }
+  if (pathname.startsWith(`${base}/`)) { const section = pathname.slice(base.length + 1).split('/')[0]; return role === 'admin' && ['clients','experts','verification'].includes(section) ? 'users' : role === 'admin' && section === 'analytics' ? '' : role === 'expert' && section === 'expertise' ? 'profile' : role === 'expert' && section === 'portfolio' ? 'completed-reviews' : role === 'client' && section === 'review-history' ? 'review-requests' : section; }
   if (pathname.startsWith('/legal-review/studio')) return '/legal-review/studio';
   if (pathname.startsWith('/admin/')) return '/admin/templates';
   const reviewView = new URLSearchParams(search).get('view');
