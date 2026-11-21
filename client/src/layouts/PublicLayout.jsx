@@ -12,11 +12,14 @@ export default function PublicLayout() {
   const systemReducedMotion = useReducedMotion();
   const reduceMotion = systemReducedMotion || preferences.reduceMotion;
   const [themeError, setThemeError] = useState('');
+  const [switchingTheme,setSwitchingTheme]=useState(false);
 
-  async function toggleDarkMode() {
-    setThemeError('');
-    try { await savePreferences({ theme: darkMode ? 'light' : 'dark' }); }
+  async function toggleDarkMode(event) {
+    if(switchingTheme)return;
+    setSwitchingTheme(true);setThemeError('');
+    try { await savePreferences({ theme: darkMode ? 'light' : 'dark' },{transitionEvent:event}); }
     catch (e) { setThemeError(e.message); }
+    finally {setSwitchingTheme(false);}
   }
 
   return (

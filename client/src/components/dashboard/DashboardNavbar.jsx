@@ -12,9 +12,9 @@ export default function DashboardNavbar({ role, person, onMobileMenu }) {
   const [search, setSearch] = useState('');
   const navigate = useNavigate();
 
-  async function toggleTheme() {
+  async function toggleTheme(event) {
     setThemeError(''); setSavingTheme(true);
-    try { await savePreferences({ theme: darkMode ? 'light' : 'dark' }); }
+    try { await savePreferences({ theme: darkMode ? 'light' : 'dark' },{transitionEvent:event}); }
     catch (e) { setThemeError(e.message); }
     finally { setSavingTheme(false); }
   }
