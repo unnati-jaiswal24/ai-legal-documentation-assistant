@@ -103,7 +103,7 @@ export default function AppRoutes() {
             </Route>
             <Route element={<DashboardLayout />}>
               <Route path="dashboard" element={<DashboardRedirect />} />
-              <Route path="assistant" element={<Navigate to="/dashboard/client/ai-review" replace />} />
+              <Route path="assistant" element={<Navigate to="/documents" replace />} />
               <Route path="workspace" element={<ProductionWorkspace/>}/>
               <Route path="documents" element={<Drafts />} />
               <Route path="documents/new" element={<NewDraft />} />

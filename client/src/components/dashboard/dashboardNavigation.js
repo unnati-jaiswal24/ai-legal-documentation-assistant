@@ -1,6 +1,6 @@
 import {
   Bell, BriefcaseBusiness, ChartNoAxesCombined, ClipboardCheck,
-  FileCheck2, FilePlus2, FileSearch, Files, GraduationCap, LayoutDashboard,
+  FileCheck2, FilePlus2, Files, GraduationCap, LayoutDashboard,
   Settings, ShieldCheck, UserRound, Users,
 } from 'lucide-react';
 
@@ -15,7 +15,6 @@ export const dashboardNavigation = {
     { label: 'Dashboard', icon: LayoutDashboard, path: '' },
     { label: 'My Documents', icon: Files, path: 'documents' },
     { label: 'Create Document', icon: FilePlus2, path: 'create-document' },
-    { label: 'AI Document Review', icon: FileSearch, path: 'ai-review' },
     { label: 'Find Experts', icon: GraduationCap, path: 'experts' },
     { label: 'Reviews', icon: ClipboardCheck, path: 'review-requests' },
     { label: 'Consultations', icon: BriefcaseBusiness, path: 'consultations' },
@@ -74,7 +73,7 @@ export function activeDashboardSection(role, pathname, search = '') {
   if (pathname === '/consultations' || /\/consult$/.test(pathname)) return 'consultations';
   if (pathname === '/experts') return 'experts';
   if (['/documents/new', '/drafts/new', '/templates'].includes(pathname)) return 'create-document';
-  if (pathname === '/assistant') return 'ai-review';
+  if (pathname === '/assistant') return 'documents';
   if (/^\/(drafts|documents)(\/|$)/.test(pathname)) return 'documents';
   if (pathname === '/notifications') return 'notifications';
   if (pathname === '/profile') return 'profile';

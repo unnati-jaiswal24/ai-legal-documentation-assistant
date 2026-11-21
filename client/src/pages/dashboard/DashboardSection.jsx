@@ -269,11 +269,6 @@ function ClientSection({ section, person, data, reload, creatingRequest, setCrea
       </div>
     </SectionCard>
   );
-  if (section === 'ai-review') return <SectionCard title="Choose an agreement" description="Get AI suggestions on terms worth checking before you share.">
-    {data.documents.length ? <ul className="divide-y divide-[#e6e9df] dark:divide-[#303a31]">{data.documents.map(doc => <li key={doc.id}><Link className="flex items-center justify-between gap-4 p-4 text-sm hover:bg-[#f5f7f1] dark:hover:bg-[#243026]" to={`/drafts/${doc.id}/documents`}><span>{doc.title}</span><span className="app-link inline-flex shrink-0 items-center gap-1 text-xs font-semibold">Open agreement <ArrowRight size={13}/></span></Link></li>)}</ul> : <EmptyState title="No agreements yet" description="Create an agreement to use AI review." action={<Link className="app-link" to="/documents/new">Create agreement</Link>} />}
-    <p className="border-t border-[#e6e9df] px-4 py-3 text-xs opacity-65 dark:border-[#303a31]">AI feedback is guidance and does not replace expert review.</p>
-  </SectionCard>;
-
   if (section === 'review-requests') return <ClientReviewRequests person={person} data={data} requests={requests} reload={reload} creating={creatingRequest} setCreating={setCreatingRequest} />;
   if (section === 'review-history') return <DataTable columns={requestColumns} rows={requests.filter((request) => ['completed', 'rejected'].includes(request.status))} searchPlaceholder="Search review history" pageSize={8} emptyMessage="No review history found." />;
   if (section === 'experts') return experts.length ? (
@@ -378,7 +373,7 @@ export default function DashboardSection() {
   const [creatingRequest, setCreatingRequest] = useState(false);
   const title = sectionTitle[role]?.[section] || 'Workspace';
 
-  if (role === 'client' && section === 'documents') return <Navigate replace to="/documents"/>;
+  if (role === 'client' && ['documents','ai-review'].includes(section)) return <Navigate replace to="/documents"/>;
   if (role === 'expert' && ['expertise','portfolio'].includes(section)) return <Navigate replace to={`/dashboard/expert/${section==='expertise'?'profile':'completed-reviews'}`}/>;
   if (role === 'expert' && section === 'completed-reviews') return <ReviewHistory statuses={['completed']} title="Completed Reviews" description="Your review portfolio, including client details and feedback for each saved agreement."/>;
   if (role === 'client' && section === 'review-history') return <Navigate replace to="/dashboard/client/review-requests?view=past" />;
@@ -580,12 +575,12 @@ function VerificationButton({ expert, reload }) {
 }
 
 const sectionTitle = {
-  client: { documents: 'My documents', 'create-document': 'Create document', 'ai-review': 'AI document review', 'experts': 'Find experts', 'review-requests': 'Review requests', 'review-history': 'Review history', notifications: 'Notifications', profile: 'My profile', settings: 'Settings' },
+  client: { documents: 'My documents', 'create-document': 'Create document', 'experts': 'Find experts', 'review-requests': 'Review requests', 'review-history': 'Review history', notifications: 'Notifications', profile: 'My profile', settings: 'Settings' },
   expert: { profile: 'My profile', 'review-requests': 'Review requests', 'active-reviews': 'Active reviews', 'completed-reviews': 'Completed reviews', notifications: 'Notifications', settings: 'Settings' },
   admin: { users: 'User management', clients: 'Client management', experts: 'Expert management', verification: 'Expert verification', documents: 'Document management', reviews: 'Review management', analytics: 'Analytics & reports', notifications: 'Notifications', settings: 'Settings' },
 };
 const sectionDescription = {
-  client: { documents: 'Review the documents and drafts in your workspace.', 'create-document': 'Start a document from a reviewed template.', 'ai-review': 'A second look at your agreement, with AI assistance.', 'experts': 'Browse verified experts who may be available to review a document.', 'review-requests': 'Follow review requests and expected completion dates.', 'review-history': 'Look back at completed or declined requests.', notifications: 'Updates about your documents and requests.', profile: 'Manage the account details shown in your workspace.', settings: 'View available account settings.' },
+  client: { documents: 'Review the documents and drafts in your workspace.', 'create-document': 'Start a document from a reviewed template.', 'experts': 'Browse verified experts who may be available to review a document.', 'review-requests': 'Follow review requests and expected completion dates.', 'review-history': 'Look back at completed or declined requests.', notifications: 'Updates about your documents and requests.', profile: 'Manage the account details shown in your workspace.', settings: 'View available account settings.' },
   expert: { profile: 'Manage your personal details, qualifications, and areas of expertise.', 'review-requests': 'Review invitations assigned to you.', 'active-reviews': 'Track work you have accepted.', 'completed-reviews': 'Your previously completed review requests.', notifications: 'Updates about review requests and deadlines.', settings: 'View available account settings.' },
   admin: { users: 'Search and filter member accounts across the platform.', clients: 'Review client accounts and their organization profiles.', experts: 'Review expert profiles, activity, and eligibility.', verification: 'Review pending expert verification records.', documents: 'Search documents and their current workflow statuses.', reviews: 'Monitor submitted review requests and outcomes.', analytics: 'Platform-level trends and service health.', notifications: 'Platform administration updates.', settings: 'View available account settings.' },
 };
