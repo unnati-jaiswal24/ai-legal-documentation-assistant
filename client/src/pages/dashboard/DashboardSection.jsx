@@ -16,7 +16,6 @@ import { createReviewRequest } from '../../services/reviewService';
 import { updateExpertProfile } from '../../services/expertService';
 import { updateUserProfile } from '../../services/userService';
 import Settings from '../Settings';
-import AdminDashboard from './AdminDashboard';
 import Profile from '../Profile';
 import Consultations from '../Consultations';
 import Experts from '../Experts';
@@ -360,7 +359,6 @@ function AdminSection({ section, data, reload }) {
   if (section === 'verification') return <DataTable columns={verificationColumns(reload)} rows={pendingExperts} searchPlaceholder="Search pending verification queue" pageSize={8} filterOptions={[{ value: 'pending', label: 'Pending' }]} emptyMessage="No pending verifications." />;
   if (section === 'documents') return <DataTable columns={documentColumns.filter(column => column.key !== 'actions').map(column => column.key === 'title' ? { key: 'title', label: 'Document' } : column)} rows={data.documentsWithTypes} searchPlaceholder="Search platform documents" pageSize={8} filterOptions={documentFilters} />;
   if (section === 'reviews') return <DataTable columns={adminRequestColumns} rows={data.requestRows} searchPlaceholder="Search platform review requests" pageSize={8} filterOptions={reviewFilters} />;
-  if (section === 'analytics') return <div className="rounded-2xl border border-[#e6e7df] bg-white p-5 text-xs text-[#687267] dark:border-[#303a31] dark:bg-[#1b231c]">Open the administrator dashboard for live analytics.</div>;
   if (section === 'settings') return <Settings />;
   if (section === 'profile') return <Profile />;
   return null;
@@ -381,7 +379,7 @@ export default function DashboardSection() {
   if (section === 'experts' && role === 'client') return <Experts />;
   if (['client','expert'].includes(role) && section === 'consultations') return <Consultations />;
   if (section === 'law-students' || section === 'students') return <Navigate replace to={`/dashboard/${role}/experts`} />;
-  if (role === 'admin' && section === 'analytics') return <AdminDashboard />;
+  if (role === 'admin' && section === 'analytics') return <Navigate replace to="/dashboard/admin"/>;
   if (section === 'settings') return <Settings profilePath={`/dashboard/${role}/profile`} />;
   if (loading && !data) return <div className="rounded-2xl border border-[#e6e7df] bg-white p-8 text-center text-xs text-[#879084] dark:border-[#303a31] dark:bg-[#1b231c]">Loading your database records…</div>;
   if (error || !data) return <div role="alert" className="rounded-2xl border border-[#ead5cf] bg-white p-5 text-xs text-[#8d4e3e] dark:border-[#68463d] dark:bg-[#1b231c]">{error || 'Workspace is unavailable.'}</div>;
@@ -577,10 +575,10 @@ function VerificationButton({ expert, reload }) {
 const sectionTitle = {
   client: { documents: 'My documents', 'create-document': 'Create document', 'experts': 'Find experts', 'review-requests': 'Review requests', 'review-history': 'Review history', notifications: 'Notifications', profile: 'My profile', settings: 'Settings' },
   expert: { profile: 'My profile', 'review-requests': 'Review requests', 'active-reviews': 'Active reviews', 'completed-reviews': 'Completed reviews', notifications: 'Notifications', settings: 'Settings' },
-  admin: { users: 'User management', clients: 'Client management', experts: 'Expert management', verification: 'Expert verification', documents: 'Document management', reviews: 'Review management', analytics: 'Analytics & reports', notifications: 'Notifications', settings: 'Settings' },
+  admin: { users: 'User management', clients: 'Client management', experts: 'Expert management', verification: 'Expert verification', documents: 'Document management', reviews: 'Review management', notifications: 'Notifications', settings: 'Settings' },
 };
 const sectionDescription = {
   client: { documents: 'Review the documents and drafts in your workspace.', 'create-document': 'Start a document from a reviewed template.', 'experts': 'Browse verified experts who may be available to review a document.', 'review-requests': 'Follow review requests and expected completion dates.', 'review-history': 'Look back at completed or declined requests.', notifications: 'Updates about your documents and requests.', profile: 'Manage the account details shown in your workspace.', settings: 'View available account settings.' },
   expert: { profile: 'Manage your personal details, qualifications, and areas of expertise.', 'review-requests': 'Review invitations assigned to you.', 'active-reviews': 'Track work you have accepted.', 'completed-reviews': 'Your previously completed review requests.', notifications: 'Updates about review requests and deadlines.', settings: 'View available account settings.' },
-  admin: { users: 'Search and filter member accounts across the platform.', clients: 'Review client accounts and their organization profiles.', experts: 'Review expert profiles, activity, and eligibility.', verification: 'Review pending expert verification records.', documents: 'Search documents and their current workflow statuses.', reviews: 'Monitor submitted review requests and outcomes.', analytics: 'Platform-level trends and service health.', notifications: 'Platform administration updates.', settings: 'View available account settings.' },
+  admin: { users: 'Search and filter member accounts across the platform.', clients: 'Review client accounts and their organization profiles.', experts: 'Review expert profiles, activity, and eligibility.', verification: 'Review pending expert verification records.', documents: 'Search documents and their current workflow statuses.', reviews: 'Monitor submitted review requests and outcomes.', notifications: 'Platform administration updates.', settings: 'View available account settings.' },
 };

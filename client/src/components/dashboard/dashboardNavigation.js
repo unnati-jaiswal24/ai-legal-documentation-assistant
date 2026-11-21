@@ -1,5 +1,5 @@
 import {
-  Bell, BriefcaseBusiness, ChartNoAxesCombined, ClipboardCheck,
+  Bell, BriefcaseBusiness, ClipboardCheck,
   FileCheck2, FilePlus2, Files, GraduationCap, LayoutDashboard,
   Settings, ShieldCheck, UserRound, Users,
 } from 'lucide-react';
@@ -42,7 +42,6 @@ export const dashboardNavigation = {
     { label: 'Expert Verification', icon: ShieldCheck, path: 'verification' },
     { label: 'Document Management', icon: Files, path: 'documents' },
     { label: 'Review Management', icon: ClipboardCheck, path: 'reviews' },
-    { label: 'Analytics & Reports', icon: ChartNoAxesCombined, path: 'analytics' },
     { label: 'Notifications', icon: Bell, path: 'notifications' },
     { label: 'Settings', icon: Settings, path: 'settings' },
   ],
@@ -64,7 +63,7 @@ export function dashboardPath(role, section = '') {
 export function activeDashboardSection(role, pathname, search = '') {
   const base = dashboardPath(role);
   if (pathname === base || pathname === '/workspace' || pathname === '/dashboard') return '';
-  if (pathname.startsWith(`${base}/`)) { const section = pathname.slice(base.length + 1).split('/')[0]; return role === 'expert' && section === 'expertise' ? 'profile' : role === 'expert' && section === 'portfolio' ? 'completed-reviews' : role === 'client' && section === 'review-history' ? 'review-requests' : section; }
+  if (pathname.startsWith(`${base}/`)) { const section = pathname.slice(base.length + 1).split('/')[0]; return role === 'admin' && section === 'analytics' ? '' : role === 'expert' && section === 'expertise' ? 'profile' : role === 'expert' && section === 'portfolio' ? 'completed-reviews' : role === 'client' && section === 'review-history' ? 'review-requests' : section; }
   if (pathname.startsWith('/legal-review/studio')) return '/legal-review/studio';
   if (pathname.startsWith('/admin/')) return '/admin/templates';
   const reviewView = new URLSearchParams(search).get('view');
