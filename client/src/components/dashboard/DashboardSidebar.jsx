@@ -47,14 +47,6 @@ export default function DashboardSidebar({ role, collapsed, onToggle, mobileOpen
             );
           })}
         </nav>
-        {!collapsed && (
-          <div className="border-t border-[#e5e6de] p-4 dark:border-[#303a31]">
-            <div className="rounded-xl bg-[#f0f3ed] p-3 dark:bg-[#202820]">
-              <p className="text-[10px] font-semibold text-[#536052] dark:text-[#c4cdc1]">A clear note</p>
-              <p className="mt-1 text-[9px] leading-4 text-[#7b857a] dark:text-[#9ca69c]">Expert feedback is advisory and does not replace professional legal advice.</p>
-            </div>
-          </div>
-        )}
       </aside>
     </>
   );

@@ -72,9 +72,7 @@ export default function ExpertDashboard() {
           Your expert profile is awaiting verification. You are not eligible to accept review requests until verification is complete.
         </div>
       )}
-      <div className="mb-4 rounded-xl border border-[#e7e9e2] bg-white p-3 text-[10px] leading-5 text-[#778075] dark:border-[#303a31] dark:bg-[#1b231c]">
-        Expert feedback is educational and does not constitute professional legal advice. Clients should consult a qualified advocate for legal advice.
-      </div>
+
 
       <section aria-label="Review performance summary" className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         <StatCard label="Assigned requests" value={loading ? '—' : assignedRequests.length} icon={GraduationCap} />
