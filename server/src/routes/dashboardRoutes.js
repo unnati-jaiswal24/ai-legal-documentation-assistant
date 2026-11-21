@@ -1,3 +1,4 @@
+import {getAdminOperations,getAdminDocumentRecord,getAdminReviewRecord} from '../services/adminOperationsService.js';
 import {serializable} from '../services/draftStateService.js';
 import {endCollaborationsForUser} from '../services/collaborationService.js';
 import { Router } from 'express';
@@ -28,6 +29,9 @@ export function createDashboardRouter({ db = prisma, authenticate = requireAuth 
     if (!range.success) return res.status(400).json({ error: 'Choose a supported analytics date range.' });
     return res.json(await getDashboard(req.user, { db, range: range.data }));
   }));
+  router.get('/admin/operations',requireRole('ADMIN'),endpoint(async(req,res)=>res.json(await getAdminOperations(req.user,{db}))));
+  router.get('/admin/operations/documents/:id',requireRole('ADMIN'),endpoint(async(req,res)=>res.json(await getAdminDocumentRecord(req.params.id,req.user,{db}))));
+  router.get('/admin/operations/reviews/:id',requireRole('ADMIN'),endpoint(async(req,res)=>res.json(await getAdminReviewRecord(req.params.id,req.user,{db}))));
   router.post('/admin/users/:id/roles', requireRole('ADMIN'), endpoint(async (req, res) => {
     if (!z.guid().safeParse(req.params.id).success) return res.status(400).json({ error: 'Invalid user ID.' });
     return res.json(await promoteUser(req.user.id, req.params.id, req.body, { db }));

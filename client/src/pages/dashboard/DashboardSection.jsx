@@ -1,3 +1,4 @@
+import AdminOperations from '../admin/AdminOperations';
 import {documentWorkflowPath} from '../../utils/documentWorkflow';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext, useParams, useLocation, Navigate } from 'react-router-dom';
@@ -349,14 +350,20 @@ function ExpertRequestsTable({ rows, verified, reload }) {
 
 function AdminSection({ section, data, reload }) {
   if (section === 'users') return <UserManagement data={data} reload={reload}/>;
-  if (section === 'documents') return <DataTable columns={documentColumns.filter(column => column.key !== 'actions').map(column => column.key === 'title' ? { key: 'title', label: 'Document' } : column)} rows={data.documentsWithTypes} searchPlaceholder="Search platform documents" pageSize={8} filterOptions={documentFilters} />;
-  if (section === 'reviews') return <DataTable columns={adminRequestColumns} rows={data.requestRows} searchPlaceholder="Search platform review requests" pageSize={8} filterOptions={reviewFilters} />;
   if (section === 'settings') return <Settings />;
   if (section === 'profile') return <Profile />;
   return null;
 }
 
 export default function DashboardSection() {
+  const { role } = useOutletContext();
+  const { section } = useParams();
+  return role === 'admin' && ['documents', 'reviews'].includes(section)
+    ? <AdminOperations mode={section}/>
+    : <WorkspaceSection/>;
+}
+
+function WorkspaceSection() {
   const { role, person } = useOutletContext();
   const { section } = useParams();
   const location=useLocation();
@@ -478,36 +485,6 @@ const documentFilters = [
   { value: 'in_review', label: 'In review' },
   { value: 'completed', label: 'Completed' },
 ];
-const documentColumns = [
-  {
-    key: 'title',
-    label: 'Document',
-    render: (row) => (
-      <Link
-        to={documentWorkflowPath(row)}
-        className="font-semibold text-[#465147] hover:text-[#31583b] hover:underline dark:text-[#d4dbd2] dark:hover:text-[#a9c5a9]"
-      >
-        {row.title}
-      </Link>
-    ),
-  },
-  { key: 'documentType', label: 'Type' },
-  { key: 'createdAt', label: 'Created', render: (row) => formatDashboardDate(row.createdAt), sortValue: (row) => row.createdAt },
-  { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
-  {
-    key: 'actions',
-    label: 'Action',
-    sortable: false,
-    render: (row) => (
-      <Link
-        to={documentWorkflowPath(row)}
-        className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#55775d] hover:underline dark:text-[#a9c5a9]"
-      >
-        Open <ArrowRight size={12} />
-      </Link>
-    ),
-  },
-];
 const requestColumns = [
   { key: 'expertName', label: 'Reviewer' },
   { key: 'documentTitle', label: 'Document' },
@@ -520,13 +497,6 @@ const expertRequestColumns = [
   { key: 'documentTitle', label: 'Document' },
   { key: 'description', label: 'Focus area' },
   { key: 'requestedCompletionAt', label: 'Due', render: (row) => formatDashboardDate(row.requestedCompletionAt) },
-  { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
-];
-const adminRequestColumns = [
-  { key: 'clientName', label: 'Client' },
-  { key: 'expertName', label: 'Expert' },
-  { key: 'documentTitle', label: 'Document' },
-  { key: 'requestedAt', label: 'Requested', render: (row) => formatDashboardDate(row.requestedAt) },
   { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
 ];
 const sectionTitle = {
