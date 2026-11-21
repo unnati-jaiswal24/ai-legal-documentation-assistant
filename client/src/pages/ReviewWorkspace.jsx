@@ -12,7 +12,7 @@ import {PreReviewFindings} from '../components/ai/PreReviewPanel';
 import ReviewConversation from '../components/ReviewConversation';
 import {useShareChecklist} from '../components/ShareChecklist';
 const input='block my-2 w-full rounded-lg border border-[#dfe3da] bg-transparent p-2 text-sm';
-export function ReviewHistory({statuses=null}={}) {
+export function ReviewHistory({statuses=null,title='Reviews',description='Track current requests and past expert feedback in one place. Each review refers to a specific saved agreement version.'}={}) {
  const [params,setParams]=useSearchParams();
  const {user}=useAuth();const [search,setSearch]=useState('');
  const rawView=params.get('view'),view=rawView==='review-history'?'past':['all','active','past'].includes(rawView)?rawView:'all';
@@ -20,7 +20,7 @@ export function ReviewHistory({statuses=null}={}) {
  const load=useCallback(()=>api.reviewRequests(),[]),{data,loading,error,reload}=useAsyncData(load);
  const matchingStatus=(data||[]).filter(request=>!visibleStatuses||visibleStatuses.includes(request.status));
  const rows=matchingStatus.filter(request=>[request.clientName,request.expertName,request.documentTitle,String(request.versionNo||'')].filter(Boolean).join(' ').toLowerCase().includes(search.trim().toLowerCase()));
- return <div><PageHeader title="Reviews" description="Track current requests and past expert feedback in one place. Each review refers to a specific saved agreement version."/>
+ return <div><PageHeader title={title} description={description}/>
  {!statuses&&<nav aria-label="Review filters" className="mb-5 flex flex-wrap gap-2">{[['all','All reviews'],['active','Active'],['past','Past reviews']].map(([value,label])=><Button key={value} size="sm" variant={view===value?'primary':'outline'} aria-pressed={view===value} onClick={()=>{const next=new URLSearchParams(params);next.set('view',value);setParams(next);}}>{label}</Button>)}</nav>}
  <label className="mb-5 block max-w-md"><span className="sr-only">Search reviews</span><input aria-label="Search reviews" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search by client, agreement, or version" className="form-control"/></label>
  {loading?<LoadingState/>:error?<ErrorState message={error} onRetry={reload}/>:!rows.length?<p className="surface-card p-5 text-sm">{search?'No matching reviews.':visibleStatuses?'No reviews in this category yet.':'No review requests yet. Select a saved version to request one.'}</p>:<ul className="space-y-3">{rows.map(request=><ReviewCard key={request.id} request={request} viewerId={user?.id}>{request.available?<ClaimReview request={request} reload={reload}/>:<Button as={Link} to={`/reviews/${request.id}`} variant="outline" size="sm">Open review</Button>}</ReviewCard>)}</ul>}</div>;

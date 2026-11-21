@@ -319,8 +319,8 @@ function ExpertSection({ section, person, data, reload }) {
   const user = expert ? data.users.find((item) => item.id === expert.userId) : null;
   if (section === 'review-requests') return <ExpertRequestsTable rows={pending} verified={expert?.verificationStatus === 'verified'} reload={reload} />;
   if (section === 'active-reviews') return <DataTable columns={expertRequestColumns} rows={assigned.filter((request) => request.status === 'accepted')} searchPlaceholder="Search active reviews" pageSize={8} emptyMessage="No active reviews found." />;
-  if (section === 'completed-reviews' || section === 'portfolio') return <DataTable columns={expertRequestColumns} rows={completed} searchPlaceholder="Search completed reviews" pageSize={8} emptyMessage="No completed reviews found." />;
-  if (section === 'profile' || section === 'expertise') return <ProfileEditor role="expert" person={person} expert={expert} user={user} data={data} reload={reload} expertiseOnly={section === 'expertise'} />;
+  if (section === 'completed-reviews') return <DataTable columns={expertRequestColumns} rows={completed} searchPlaceholder="Search completed reviews" pageSize={8} emptyMessage="No completed reviews found." />;
+  if (section === 'profile') return <ProfileEditor role="expert" person={person} expert={expert} user={user} data={data} reload={reload} />;
   if (section === 'settings') return <Settings />;
   return <div className="rounded-2xl border border-[#e6e7df] bg-white p-5 text-xs text-[#687267] dark:border-[#303a31] dark:bg-[#1b231c]">Choose a review request or update your expert profile to get started.</div>;
 }
@@ -377,6 +377,8 @@ export default function DashboardSection() {
   const [creatingRequest, setCreatingRequest] = useState(false);
   const title = sectionTitle[role]?.[section] || 'Workspace';
 
+  if (role === 'expert' && ['expertise','portfolio'].includes(section)) return <Navigate replace to={`/dashboard/expert/${section==='expertise'?'profile':'completed-reviews'}`}/>;
+  if (role === 'expert' && section === 'completed-reviews') return <ReviewHistory statuses={['completed']} title="Completed Reviews" description="Your review portfolio, including client details and feedback for each saved agreement."/>;
   if (role === 'client' && section === 'review-history') return <Navigate replace to="/dashboard/client/review-requests?view=past" />;
   if (['review-requests','review-history','active-reviews','completed-reviews'].includes(section)) return <ReviewHistory statuses={section === 'active-reviews' ? ['accepted'] : section === 'completed-reviews' ? ['completed'] : section === 'review-history' ? ['completed', 'rejected', 'cancelled'] : null}/>;
   if (section === 'experts' && role === 'client') return <Experts />;
@@ -411,7 +413,7 @@ export default function DashboardSection() {
   );
 }
 
-function ProfileEditor({ role, person, user, expert, data, reload, expertiseOnly = false }) {
+function ProfileEditor({ role, person, user, expert, data, reload }) {
   const { setUser } = useAuth();
   const [university, setUniversity] = useState(expert?.university || '');
   const [additionalExpertise, setAdditionalExpertise] = useState('');
@@ -428,7 +430,7 @@ function ProfileEditor({ role, person, user, expert, data, reload, expertiseOnly
     setSaving(true);
     setMessage('');
     try {
-      if (!expertiseOnly) { const updated = await updateUserProfile(user?.id || person.id, { fullName: name }); setUser(previous => ({ ...previous, ...updated })); }
+      const updated = await updateUserProfile(user?.id || person.id, { fullName: name }); setUser(previous => ({ ...previous, ...updated }));
       if (expertView) await updateExpertProfile(expert.id, { university, degree, academicYear: year ? Number(year) : null, expertiseIds: [...new Set([...selectedExpertise, ...additionalExpertise.split(',').map(s => s.trim()).filter(Boolean)])] });
       setMessage('Profile updated successfully.');
       await reload();
@@ -444,11 +446,9 @@ function ProfileEditor({ role, person, user, expert, data, reload, expertiseOnly
   }
 
   return (
-    <SectionCard title={expertiseOnly ? 'My expertise' : undefined}>
+    <SectionCard title={expertView ? 'Profile and expertise' : undefined}>
       <form onSubmit={submit} className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
-        {!expertiseOnly && (
-          <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">Full name<input value={name} onChange={(event) => setName(event.target.value)} required className="form-control mt-1.5 text-[11px]" /></label>
-        )}
+        <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">Full name<input value={name} onChange={(event) => setName(event.target.value)} required className="form-control mt-1.5 text-[11px]" /></label>
         {expertView && (
           <>
             <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">University<input value={university} onChange={e => setUniversity(e.target.value)} className="form-control mt-1.5 text-[11px]" /></label>
@@ -579,11 +579,11 @@ function VerificationButton({ expert, reload }) {
 
 const sectionTitle = {
   client: { documents: 'My documents', 'create-document': 'Create document', 'ai-review': 'AI document review', 'experts': 'Find experts', 'review-requests': 'Review requests', 'review-history': 'Review history', notifications: 'Notifications', profile: 'My profile', settings: 'Settings' },
-  expert: { profile: 'My profile', 'review-requests': 'Review requests', 'active-reviews': 'Active reviews', 'completed-reviews': 'Completed reviews', expertise: 'My expertise', portfolio: 'Portfolio', notifications: 'Notifications', settings: 'Settings' },
+  expert: { profile: 'My profile', 'review-requests': 'Review requests', 'active-reviews': 'Active reviews', 'completed-reviews': 'Completed reviews', notifications: 'Notifications', settings: 'Settings' },
   admin: { users: 'User management', clients: 'Client management', experts: 'Expert management', verification: 'Expert verification', documents: 'Document management', reviews: 'Review management', analytics: 'Analytics & reports', notifications: 'Notifications', settings: 'Settings' },
 };
 const sectionDescription = {
   client: { documents: 'Review the documents and drafts in your workspace.', 'create-document': 'Start a document from a reviewed template.', 'ai-review': 'A second look at your agreement, with AI assistance.', 'experts': 'Browse verified experts who may be available to review a document.', 'review-requests': 'Follow review requests and expected completion dates.', 'review-history': 'Look back at completed or declined requests.', notifications: 'Updates about your documents and requests.', profile: 'Manage the account details shown in your workspace.', settings: 'View available account settings.' },
-  expert: { profile: 'Manage your profile information and reviewer profile.', 'review-requests': 'Review invitations assigned to you.', 'active-reviews': 'Track work you have accepted.', 'completed-reviews': 'Your previously completed review requests.', expertise: 'Choose the subjects shown on your profile.', portfolio: 'A record of completed review work.', notifications: 'Updates about review requests and deadlines.', settings: 'View available account settings.' },
+  expert: { profile: 'Manage your personal details, qualifications, and areas of expertise.', 'review-requests': 'Review invitations assigned to you.', 'active-reviews': 'Track work you have accepted.', 'completed-reviews': 'Your previously completed review requests.', notifications: 'Updates about review requests and deadlines.', settings: 'View available account settings.' },
   admin: { users: 'Search and filter member accounts across the platform.', clients: 'Review client accounts and their organization profiles.', experts: 'Review expert profiles, activity, and eligibility.', verification: 'Review pending expert verification records.', documents: 'Search documents and their current workflow statuses.', reviews: 'Monitor submitted review requests and outcomes.', analytics: 'Platform-level trends and service health.', notifications: 'Platform administration updates.', settings: 'View available account settings.' },
 };

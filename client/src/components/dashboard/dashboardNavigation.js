@@ -31,8 +31,6 @@ export const dashboardNavigation = {
     { label: 'Completed Reviews', icon: ShieldCheck, path: 'completed-reviews' },
     { label: 'Consultations', icon: BriefcaseBusiness, path: 'consultations' },
     { label: 'Template & Clause Approvals', icon: ShieldCheck, path: '/legal-review/studio' },
-    { label: 'My Expertise', icon: GraduationCap, path: 'expertise' },
-    { label: 'Portfolio', icon: BriefcaseBusiness, path: 'portfolio' },
     { label: 'Notifications', icon: Bell, path: 'notifications' },
     { label: 'Settings', icon: Settings, path: 'settings' },
   ],
@@ -67,7 +65,7 @@ export function dashboardPath(role, section = '') {
 export function activeDashboardSection(role, pathname, search = '') {
   const base = dashboardPath(role);
   if (pathname === base || pathname === '/workspace' || pathname === '/dashboard') return '';
-  if (pathname.startsWith(`${base}/`)) { const section = pathname.slice(base.length + 1).split('/')[0]; return role === 'client' && section === 'review-history' ? 'review-requests' : section; }
+  if (pathname.startsWith(`${base}/`)) { const section = pathname.slice(base.length + 1).split('/')[0]; return role === 'expert' && section === 'expertise' ? 'profile' : role === 'expert' && section === 'portfolio' ? 'completed-reviews' : role === 'client' && section === 'review-history' ? 'review-requests' : section; }
   if (pathname.startsWith('/legal-review/studio')) return '/legal-review/studio';
   if (pathname.startsWith('/admin/')) return '/admin/templates';
   const reviewView = new URLSearchParams(search).get('view');
