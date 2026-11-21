@@ -42,7 +42,7 @@ export default function DashboardSidebar({ role, collapsed, onToggle, mobileOpen
                 className={`group mb-1 flex min-h-10 items-center rounded-xl text-[11px] font-medium transition-colors ${collapsed ? 'gap-3 px-3 md:justify-center md:gap-0 md:px-2' : 'gap-3 px-3'} ${active ? 'bg-[#eaf0e8] text-[#31583b] dark:bg-[#29382b] dark:text-[#c0d3bd]' : 'text-[#667067] hover:bg-[#f0f2ed] hover:text-[#29332a] dark:text-[#aeb7ad] dark:hover:bg-[#222b23] dark:hover:text-[#e8ece6]'}`}
               >
                 <Icon size={16} strokeWidth={1.8} className="shrink-0" />
-                <span className={`truncate ${collapsed ? 'md:hidden' : ''}`}>{label}</span>
+                <span className={`min-w-0 py-2 leading-4 ${collapsed ? 'md:hidden' : ''}`}>{label}</span>
               </Link>
             );
           })}

@@ -30,7 +30,7 @@ export const dashboardNavigation = {
     { label: 'Active Reviews', icon: FileCheck2, path: 'active-reviews' },
     { label: 'Completed Reviews', icon: ShieldCheck, path: 'completed-reviews' },
     { label: 'Consultations', icon: BriefcaseBusiness, path: 'consultations' },
-    { label: 'Legal Approvals', icon: ShieldCheck, path: '/legal-review/studio' },
+    { label: 'Template & Clause Approvals', icon: ShieldCheck, path: '/legal-review/studio' },
     { label: 'My Expertise', icon: GraduationCap, path: 'expertise' },
     { label: 'Portfolio', icon: BriefcaseBusiness, path: 'portfolio' },
     { label: 'Notifications', icon: Bell, path: 'notifications' },
