@@ -8,7 +8,7 @@ import SectionCard from '../../components/dashboard/SectionCard';
 import StatCard from '../../components/dashboard/StatCard';
 import StatusBadge from '../../components/dashboard/StatusBadge';
 import useDashboardData from '../../hooks/useDashboardData';
-import { onboardExpert, updateExpertProfile } from '../../services/expertService';
+import { onboardExpert } from '../../services/expertService';
 import DashboardConnections from '../../components/dashboard/DashboardConnections';
 import UserAccountActions from '../../components/dashboard/UserAccountActions';
 import { formatDashboardDate, titleCase } from '../../utils/dashboardFormatters';
@@ -22,7 +22,6 @@ const rangeOptions = [
 
 const managementTabs = [
   { id: 'users', label: 'Recently registered users' },
-  { id: 'verification', label: 'Expert verification' },
   { id: 'documents', label: 'Recent documents' },
   { id: 'reviews', label: 'Review requests' },
 ];
@@ -165,30 +164,12 @@ export default function AdminDashboard() {
     </select>
   );
 
-  async function verifyExpert(reviewerId) {
-    setMessage('');
-    try {
-      await updateExpertProfile(reviewerId, { verificationStatus: 'verified' });
-      setMessage('Expert marked verified.');
-      await reload();
-    } catch (error) {
-      setMessage(error.message);
-    }
-  }
-
   const userColumns = [
     { key: 'actions', label: 'Actions', sortable: false, render: row => <UserAccountActions account={row} onChanged={reload} /> },
     { key: 'fullName', label: 'Name', render: (row) => <span className="font-semibold text-[#465147] dark:text-[#d4dbd2]">{row.fullName}</span> },
     { key: 'email', label: 'Email' },
     { key: 'roleLabel', label: 'Role' },
     { key: 'createdAt', label: 'Joined', render: (row) => formatDashboardDate(row.createdAt), sortValue: (row) => row.createdAt },
-  ];
-  const verificationColumns = [
-    { key: 'name', label: 'Expert', render: (row) => <span className="font-semibold text-[#465147] dark:text-[#d4dbd2]">{row.name}</span> },
-    { key: 'university', label: 'University' },
-    { key: 'degree', label: 'Degree' },
-    { key: 'verificationStatus', label: 'Status', render: (row) => <StatusBadge status={row.verificationStatus} /> },
-    { key: 'actions', label: 'Action', sortable: false, render: (row) => <button type="button" onClick={() => verifyExpert(row.id)} className="rounded-lg border border-[#d9e7d8] bg-[#f0f6ef] px-2.5 py-1.5 text-[9px] font-semibold text-[#42694a] hover:bg-[#e6f0e5]">Verify</button> },
   ];
   const documentColumns = [
     { key: 'title', label: 'Document', render: (row) => <span className="font-semibold text-[#465147] dark:text-[#d4dbd2]">{row.title}</span> },
@@ -347,7 +328,6 @@ export default function AdminDashboard() {
           ))}
         </div>
         {activeTab === 'users' && <DataTable columns={userColumns} rows={userRows} searchPlaceholder="Search registered users" pageSize={6}  />}
-        {activeTab === 'verification' && <DataTable columns={verificationColumns} rows={pendingExperts} searchPlaceholder="Search experts awaiting verification" pageSize={6} filterOptions={[{ value: 'pending', label: 'Pending' }]} />}
         {activeTab === 'documents' && <DataTable columns={documentColumns} rows={sortedDocuments} searchPlaceholder="Search recent documents" pageSize={6} filterOptions={[{ value: 'in_progress', label: 'In progress' }, { value: 'generated', label: 'Generated' }, { value: 'under_review', label: 'Under review' }, { value: 'finalized', label: 'Finalized' }]} />}
         {activeTab === 'reviews' && <DataTable columns={requestColumns} rows={sortedRequests} searchPlaceholder="Search review requests" pageSize={6} filterOptions={[{ value: 'pending', label: 'Pending' }, { value: 'accepted', label: 'Accepted' }, { value: 'completed', label: 'Completed' }, { value: 'rejected', label: 'Rejected' }, { value: 'cancelled', label: 'Cancelled' }]} />}
       </SectionCard>

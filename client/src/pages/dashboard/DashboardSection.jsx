@@ -349,14 +349,12 @@ function ExpertRequestsTable({ rows, verified, reload }) {
 
 function AdminSection({ section, data, reload }) {
   const users = data.users.map((user) => ({ ...user, roleLabel: user.roles.map(titleCase).join(', ') }));
-  const pendingExperts = data.expertRows.filter((expert) => expert.verificationStatus === 'pending');
   if (section === 'users') return <DataTable columns={[...adminUserColumns, { key: 'actions', label: 'Actions', sortable: false, render: row => <UserAccountActions account={row} onChanged={reload} /> }]} rows={users} searchPlaceholder="Search all users" pageSize={10}  />;
   if (section === 'clients') {
     const clientUsers = users.filter((user) => user.roles?.includes('CLIENT')).map((user) => ({ ...user, organization: data.clients.find((client) => client.userId === user.id)?.organizationName || '—' }));
     return <DataTable columns={clientColumns} rows={clientUsers} searchPlaceholder="Search clients" pageSize={8}  />;
   }
   if (section === 'experts') return <DataTable columns={adminExpertColumns} rows={data.expertRows} searchPlaceholder="Search experts" pageSize={8} filterOptions={[{ value: 'verified', label: 'Verified' }, { value: 'pending', label: 'Pending verification' }]} emptyMessage="No experts registered yet." />;
-  if (section === 'verification') return <DataTable columns={verificationColumns(reload)} rows={pendingExperts} searchPlaceholder="Search pending verification queue" pageSize={8} filterOptions={[{ value: 'pending', label: 'Pending' }]} emptyMessage="No pending verifications." />;
   if (section === 'documents') return <DataTable columns={documentColumns.filter(column => column.key !== 'actions').map(column => column.key === 'title' ? { key: 'title', label: 'Document' } : column)} rows={data.documentsWithTypes} searchPlaceholder="Search platform documents" pageSize={8} filterOptions={documentFilters} />;
   if (section === 'reviews') return <DataTable columns={adminRequestColumns} rows={data.requestRows} searchPlaceholder="Search platform review requests" pageSize={8} filterOptions={reviewFilters} />;
   if (section === 'settings') return <Settings />;
@@ -379,6 +377,7 @@ export default function DashboardSection() {
   if (section === 'experts' && role === 'client') return <Experts />;
   if (['client','expert'].includes(role) && section === 'consultations') return <Consultations />;
   if (section === 'law-students' || section === 'students') return <Navigate replace to={`/dashboard/${role}/experts`} />;
+  if (role === 'admin' && section === 'verification') return <Navigate replace to="/dashboard/admin/experts"/>;
   if (role === 'admin' && section === 'analytics') return <Navigate replace to="/dashboard/admin"/>;
   if (section === 'settings') return <Settings profilePath={`/dashboard/${role}/profile`} />;
   if (loading && !data) return <div className="rounded-2xl border border-[#e6e7df] bg-white p-8 text-center text-xs text-[#879084] dark:border-[#303a31] dark:bg-[#1b231c]">Loading your database records…</div>;
@@ -553,32 +552,13 @@ const adminRequestColumns = [
   { key: 'requestedAt', label: 'Requested', render: (row) => formatDashboardDate(row.requestedAt) },
   { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
 ];
-function verificationColumns(reload) {
-  return [
-    { key: 'name', label: 'Expert' },
-    { key: 'university', label: 'University' },
-    { key: 'degree', label: 'Degree' },
-    { key: 'verificationStatus', label: 'Status', render: (row) => <StatusBadge status={row.verificationStatus} /> },
-    { key: 'actions', label: 'Action', sortable: false, render: (row) => <VerificationButton expert={row} reload={reload} /> },
-  ];
-}
-function VerificationButton({ expert, reload }) {
-  const [done, setDone] = useState(false);
-  const [error, setError] = useState('');
-  async function verify() {
-    setError('');
-    try { await updateExpertProfile(expert.id, { verificationStatus: 'verified' }); setDone(true); await reload(); } catch (e) { setError(e.message); }
-  }
-  return <><span role={error ? 'alert' : undefined}>{error}</span><button type="button" onClick={verify} disabled={done} className="inline-flex items-center gap-1 rounded-lg border border-[#d9e7d8] bg-[#f0f6ef] px-2.5 py-1.5 text-[9px] font-semibold text-[#42694a] disabled:opacity-50">{done ? 'Verified' : 'Verify'}<CheckCircle2 size={11} /></button></>;
-}
-
 const sectionTitle = {
   client: { documents: 'My documents', 'create-document': 'Create document', 'experts': 'Find experts', 'review-requests': 'Review requests', 'review-history': 'Review history', notifications: 'Notifications', profile: 'My profile', settings: 'Settings' },
   expert: { profile: 'My profile', 'review-requests': 'Review requests', 'active-reviews': 'Active reviews', 'completed-reviews': 'Completed reviews', notifications: 'Notifications', settings: 'Settings' },
-  admin: { users: 'User management', clients: 'Client management', experts: 'Expert management', verification: 'Expert verification', documents: 'Document management', reviews: 'Review management', notifications: 'Notifications', settings: 'Settings' },
+  admin: { users: 'User management', clients: 'Client management', experts: 'Expert management', documents: 'Document management', reviews: 'Review management', notifications: 'Notifications', settings: 'Settings' },
 };
 const sectionDescription = {
   client: { documents: 'Review the documents and drafts in your workspace.', 'create-document': 'Start a document from a reviewed template.', 'experts': 'Browse verified experts who may be available to review a document.', 'review-requests': 'Follow review requests and expected completion dates.', 'review-history': 'Look back at completed or declined requests.', notifications: 'Updates about your documents and requests.', profile: 'Manage the account details shown in your workspace.', settings: 'View available account settings.' },
   expert: { profile: 'Manage your personal details, qualifications, and areas of expertise.', 'review-requests': 'Review invitations assigned to you.', 'active-reviews': 'Track work you have accepted.', 'completed-reviews': 'Your previously completed review requests.', notifications: 'Updates about review requests and deadlines.', settings: 'View available account settings.' },
-  admin: { users: 'Search and filter member accounts across the platform.', clients: 'Review client accounts and their organization profiles.', experts: 'Review expert profiles, activity, and eligibility.', verification: 'Review pending expert verification records.', documents: 'Search documents and their current workflow statuses.', reviews: 'Monitor submitted review requests and outcomes.', notifications: 'Platform administration updates.', settings: 'View available account settings.' },
+  admin: { users: 'Search and filter member accounts across the platform.', clients: 'Review client accounts and their organization profiles.', experts: 'Review expert profiles, activity, and eligibility.', documents: 'Search documents and their current workflow statuses.', reviews: 'Monitor submitted review requests and outcomes.', notifications: 'Platform administration updates.', settings: 'View available account settings.' },
 };
