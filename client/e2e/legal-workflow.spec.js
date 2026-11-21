@@ -47,7 +47,8 @@ test('admin and student dashboards use database records and persist reviewer onb
   await page.goto('/dashboard/admin');
   const total = page.getByRole('article').filter({ has: page.getByText('Total users', { exact: true }) });
   await expect(total).toContainText(String(before.users.length));
-  await expect(page.getByText(/Status: ready.*fixture:1/)).toBeVisible();
+  const connections=page.getByRole('region',{name:'Dashboard connections',exact:true});
+  await expect(connections.getByRole('button')).toHaveCount(2);await expect(connections.getByText('Not checked yet',{exact:true})).toBeVisible();await connections.getByRole('button',{name:'Test AI connection',exact:true}).click();await expect(connections.getByText('Connected',{exact:true})).toBeVisible();await connections.getByRole('button',{name:'Refresh database',exact:true}).click();await expect(connections.getByText('Records up to date',{exact:true})).toBeVisible();
   await page.getByRole('button', { name: 'Onboard expert', exact: true }).click();
   const email = `dashboard-${Date.now()}@synthetic.invalid`;
   await page.getByLabel('Full Name', { exact: true }).fill('Synthetic Onboarded Reviewer');

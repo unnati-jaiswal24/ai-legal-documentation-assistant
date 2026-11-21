@@ -9,7 +9,7 @@ import StatCard from '../../components/dashboard/StatCard';
 import StatusBadge from '../../components/dashboard/StatusBadge';
 import useDashboardData from '../../hooks/useDashboardData';
 import { onboardExpert, updateExpertProfile } from '../../services/expertService';
-import AiSystemStatus from '../../components/ai/AiSystemStatus';
+import DashboardConnections from '../../components/dashboard/DashboardConnections';
 import UserAccountActions from '../../components/dashboard/UserAccountActions';
 import { formatDashboardDate, titleCase } from '../../utils/dashboardFormatters';
 
@@ -206,7 +206,7 @@ export default function AdminDashboard() {
   ];
 
   if (loading && !data) return <p className="p-6">Loading platform records…</p>;
-  if (error || !data) return <div role="alert"><p>{error || 'Platform records unavailable.'}</p><button onClick={reload}>Retry</button></div>;
+  if (!data) return <div role="alert"><p>{error || 'Platform records unavailable.'}</p><button onClick={reload}>Retry</button></div>;
 
   return (
     <div>
@@ -239,8 +239,7 @@ export default function AdminDashboard() {
         />
       )}
 
-      <AiSystemStatus admin />
-      <button type="button" onClick={reload} disabled={loading} className="mb-4 app-link">{loading ? 'Refreshing…' : 'Refresh database records'}</button>
+      <DashboardConnections onRefreshDatabase={reload} databaseLoading={loading} databaseError={error}/>
       <section aria-label="Platform statistics" className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard label="Total users" value={summary?.totalUsers.toLocaleString('en-IN') ?? '—'} icon={Users} helper="Registered database accounts" />
         <StatCard label="Total clients" value={summary?.totalClients.toLocaleString('en-IN') ?? '—'} icon={Users} tone="blue" helper="Registered client accounts" />

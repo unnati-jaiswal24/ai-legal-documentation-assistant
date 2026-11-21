@@ -18,7 +18,7 @@ export default function useDashboardData({ analyticsRange = '6m' } = {}) {
       const result = await call(`/dashboard?range=${encodeURIComponent(analyticsRange)}`);
       if (id === requestId.current) setData(result);
     } catch (e) {
-      if (id === requestId.current) { setData(null); setError(e.message || 'Your database could not be loaded.'); }
+      if (id === requestId.current) setError(e.message || 'Your database could not be loaded.');
     } finally { if (id === requestId.current) setLoading(false); }
   }, [analyticsRange, userId]);
   const invalidate = useCallback(() => { ++requestId.current; }, []);

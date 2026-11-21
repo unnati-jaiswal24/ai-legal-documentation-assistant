@@ -9,7 +9,7 @@ import StatCard from '../../components/dashboard/StatCard';
 import StatusBadge from '../../components/dashboard/StatusBadge';
 import useDashboardData from '../../hooks/useDashboardData';
 import { updateReviewRequest } from '../../services/reviewService';
-import AiSystemStatus from '../../components/ai/AiSystemStatus';
+import DashboardConnections from '../../components/dashboard/DashboardConnections';
 import { formatDashboardDate } from '../../utils/dashboardFormatters';
 
 function ActionButton({ label, icon: Icon, onClick, variant = 'accept', disabled }) {
@@ -56,7 +56,7 @@ export default function ExpertDashboard() {
   }
 
   if (loading && !data) return <p className="p-6">Loading your reviewer records…</p>;
-  if (error || !data) return <div role="alert"><p>{error || 'Reviewer records unavailable.'}</p><button onClick={reload}>Retry</button></div>;
+  if (!data) return <div role="alert"><p>{error || 'Reviewer records unavailable.'}</p><button onClick={reload}>Retry</button></div>;
   return (
     <div>
       <DashboardHeader
@@ -65,8 +65,7 @@ export default function ExpertDashboard() {
         badge={verified ? 'Verified expert' : 'Verification pending'}
         actions={<a href="#incoming-requests" className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#dfe2d9] bg-white px-3 text-[10px] font-semibold text-[#536052] hover:bg-[#f8f9f6] dark:border-[#39443a] dark:bg-[#1b231c] dark:text-[#d4dbd2]"><GraduationCap size={14} /> View requests</a>}
       />
-      <AiSystemStatus />
-      <button type="button" onClick={reload} disabled={loading} className="mb-4 app-link">{loading ? 'Refreshing…' : 'Refresh database records'}</button>
+      <DashboardConnections onRefreshDatabase={reload} databaseLoading={loading} databaseError={error}/>
       {!verified && (
         <div className="mb-4 flex items-start gap-3 rounded-xl border border-[#efdcb3] bg-[#fff9eb] p-3 text-[10px] leading-5 text-[#82692f] dark:border-[#594b2d] dark:bg-[#2b271a] dark:text-[#d8c697]">
           <ShieldCheck size={15} className="mt-0.5 shrink-0" />
