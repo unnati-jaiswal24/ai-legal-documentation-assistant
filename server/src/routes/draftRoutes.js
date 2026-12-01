@@ -5,6 +5,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma, audit } from "../lib/db.js";
 import { saveDraftAnswers,listFieldSuggestions,decideFieldSuggestion,serializeAnswer,serializeSuggestion } from '../services/fieldProvenanceService.js';
+import { matchesSavedAnswer } from '../ai/guards/intakeChanges.js';
 import { requireAuth } from "../middlewares/authMiddleware.js";
 import { draftAnswers, evaluateTemplateRules } from "../services/templateRuleEngine.js";
 import { assembleAgreement } from "../services/templateEngine.js";
@@ -212,7 +213,7 @@ export function createDraftRouter({ db = prisma, authenticate = requireAuth } = 
             title: (c.clauseVersion?.texts.find(t => t.languageCode === draft.languageCode) || c.clauseVersion?.texts.find(t => t.languageCode === 'en'))?.title || c.clause.clauseCode })),
         },
         values: draft.fieldValues.map(serializeAnswer),
-        fieldSuggestions: draft.fieldSuggestions.map(s=>serializeSuggestion(s,s.field,draft.fieldValues.find(v=>v.fieldId===s.fieldId))),
+        fieldSuggestions: draft.fieldSuggestions.filter(s=>!matchesSavedAnswer(draft.template.fields.find(f=>f.fieldId===s.fieldId),s.value,draft.fieldValues.find(v=>v.fieldId===s.fieldId))).map(s=>serializeSuggestion(s,s.field,draft.fieldValues.find(v=>v.fieldId===s.fieldId))),
         ruleEvaluation: evaluateTemplateRules(draft.template, draftAnswers(draft)),
         clauses: draft.draftClauses.map((dc) => ({
           clauseId: dc.clauseId,

@@ -55,7 +55,9 @@ export async function groqHealth(config, apiKey, fetchImpl = fetch, signal) {
   if (!apiKey?.trim()) return {...identity, status: 'not_configured', errorCode: 'ai_not_configured'};
   const timeout = AbortSignal.timeout(Math.min(config.timeoutMs, 5000));
   try {
-    const response = await fetchImpl(`${baseUrl}/models/${encodeURIComponent(config.groqModel)}`, {
+    // Model IDs contain slashes; the provider's encoded single-model route can
+    // return 404 for an available model. Check the authenticated model list instead.
+    const response = await fetchImpl(`${baseUrl}/models`, {
       headers: {Authorization: `Bearer ${apiKey.trim()}`}, redirect: 'error',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
@@ -65,7 +67,7 @@ export async function groqHealth(config, apiKey, fetchImpl = fetch, signal) {
         [401, 403].includes(response.status) ? 'provider_rejected' : response.status === 429 ? 'quota_exceeded' : 'provider_unavailable'};
     }
     const data = await readBoundedJson(response, 64000);
-    const modelFound = data?.id === config.groqModel && data.active !== false;
+    const modelFound = Array.isArray(data?.data) && data.data.some(model => model?.id === config.groqModel && model.active !== false);
     return {...identity, status: modelFound ? 'ready' : 'degraded', modelFound,
       ...(!modelFound ? {errorCode: 'model_not_available'} : {})};
   } catch {

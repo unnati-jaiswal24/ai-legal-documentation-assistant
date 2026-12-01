@@ -24,7 +24,7 @@ test('AI routes use owned template context, real HTTP schema transport and metad
    if(body.format.properties.fieldSuggestions&&gate){const current=gate;gate=null;current.enter();await current.wait;}
    if(body.format.properties.findings)value={findings:[{id:'note-1',category:'DRAFTING_CLARITY',severity:'NOTE',clauseIds:[input.clauses[0].id],fieldKeys:[],message:'The saved wording may need clarification.',reviewQuestion:'Review whether these details reflect the agreed scope.',sourceIds:[input.sources[0].sourceId]}]};
    else if(body.format.properties.recommendations)value={recommendations:[{templateClauseId:input.clauses[0].templateClauseId,recommended:true,confidence:0.8,reason:'Consider the optional wording for the saved project details.',evidenceFieldKeys:[Object.keys(input.fields)[0]]}]};
-   else if(body.format.properties.fieldSuggestions)value={fieldSuggestions:[{fieldKey:badOutput?'unknown_key':'fee_amount',value:5000,confidence:0.9,evidence:'INR 5000'}],missingFieldKeys:['payment_days'],nextQuestion:'When is payment due?'};
+   else if(body.format.properties.fieldSuggestions){const fee=Number(input.message.match(/INR (\d+)/)?.[1]||5000);value={fieldSuggestions:[{fieldKey:badOutput?'unknown_key':'fee_amount',value:fee,confidence:0.9,evidence:`INR ${fee}`}],missingFieldKeys:['payment_days'],nextQuestion:'When is payment due?'};}
    else if(body.format.properties.clauseId)value={clauseId:input.clauseId,summary:'The supplied reviewed clause identifies the parties and work.',practicalEffect:'Check the agreed details.',thingsToCheck:['Read the agreed details.'],sourceIds:input.sources.map(s=>s.sourceId)};
    else if(body.format.properties.guidance)value={guidance:[{fieldKey:'fee_amount',explanation:'Enter the agreed fee.',questions:[]}]};
    else value={overview:'A summary of the supplied project.',sections:[{heading:'Scope',content:'Synthetic work.'}]};
@@ -51,7 +51,7 @@ test('AI routes use owned template context, real HTTP schema transport and metad
   await t.test('valid intake returns proposals without changing answers or workflow and records versions/identity',async()=>{
    const r=await api('/intake-chat',input);assert.equal(r.status,200,r.text);assert.equal(r.body.fieldSuggestions[0].value,'5000');assert.equal(r.body.extracted_fields,undefined);
    assert.equal(await db.draftFieldValue.count({where:{draftId:draft.draftId}}),0);assert.equal((await db.draft.findUnique({where:{draftId:draft.draftId}})).status,'IN_PROGRESS');assert.equal(await db.documentVersion.count(),0);
-   const audit=await db.aiRun.findFirst();assert.equal(audit.userId,owner);assert.equal(audit.draftId,draft.draftId);assert.equal(audit.promptVersion,'intake:v3');assert.equal(audit.status,'SUCCEEDED');assert.equal(audit.outputJson,null);assert.doesNotMatch(JSON.stringify(audit),/The fee is INR|When is payment/);
+   const audit=await db.aiRun.findFirst();assert.equal(audit.userId,owner);assert.equal(audit.draftId,draft.draftId);assert.equal(audit.promptVersion,'intake:v4');assert.equal(audit.status,'SUCCEEDED');assert.equal(audit.outputJson,null);assert.doesNotMatch(JSON.stringify(audit),/The fee is INR|When is payment/);
    assert.ok(JSON.parse(calls[0].messages.at(-1).content).fields.some(f=>f.fieldKey==='fee_amount'));
   });
   await t.test('unknown provider keys fail semantic validation and record safe failure metadata',async()=>{
@@ -123,7 +123,7 @@ test('AI routes use owned template context, real HTTP schema transport and metad
    await assert.rejects(db.aiFieldSuggestion.update({where:{suggestionId:next.suggestionId},data:{status:'PENDING',decidedAt:null}}),/immutable/);
   });
   await t.test('audit failure rolls back confirmation, value provenance, revision and draft timestamp',async()=>{
-   const response=await proposalApi(input);assert.equal(response.status,200,response.text);const s=response.body.fieldSuggestions[0];
+   const response=await proposalApi({...input,message:'The fee is INR 6000'});assert.equal(response.status,200,response.text);const s=response.body.fieldSuggestions[0];
    const before=await db.draftFieldValue.findUnique({where:{draftId_fieldId:{draftId:draft.draftId,fieldId:feeField}}}),beforeDraft=await db.draft.findUnique({where:{draftId:draft.draftId}});
    await db.$executeRawUnsafe(`CREATE FUNCTION "${schema}".fail_field_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action IN ('AI_FIELD_SUGGESTION_CONFIRMED','DRAFT_ANSWERS_SAVED') THEN RAISE EXCEPTION 'Synthetic field audit failure'; END IF; RETURN NEW; END $$`);
    await db.$executeRawUnsafe(`CREATE TRIGGER fail_field_audit BEFORE INSERT ON "${schema}".audit_logs FOR EACH ROW EXECUTE FUNCTION "${schema}".fail_field_audit()`);

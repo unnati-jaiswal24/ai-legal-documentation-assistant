@@ -20,6 +20,15 @@ DISMISSED or SUPERSEDED, with a decision timestamp. One PENDING proposal per fie
 is enforced. New proposals supersede pending proposals for that field only.
 Confirmed/dismissed/superseded material and decisions cannot be edited in place.
 
+Intake proposals must be grounded in the latest user message. Older conversation
+provides context but cannot reintroduce an earlier answer. Values matching a trusted
+saved answer are omitted using field-aware comparison (including equivalent numeric
+formats); intentional case or wording changes still require confirmation. The save
+transaction checks current answers again after inference, so a value saved in another
+tab does not create a redundant receipt. Owned draft/suggestion reads also hide older
+redundant pending proposals while retaining their history. No saved answer is changed
+automatically by this filtering.
+
 Intake now requires `consentVersion: "ai-consent:v4"` as well as `consent: true`.
 Older consent payloads fail before inference. The browser uses consent storage v4
 and explains that proposal values, short supporting quotes and request metadata

@@ -8,7 +8,7 @@ import { prisma } from '../lib/db.js';
 import { requireAuth } from '../middlewares/authMiddleware.js';
 import { requireRole } from '../middlewares/roleMiddleware.js';
 import { getDashboard } from '../services/dashboardService.js';
-import { promoteUser, deleteUserAccount } from '../services/userAdministrationService.js';
+import { changeUserRole, deleteUserAccount } from '../services/userAdministrationService.js';
 
 const profileFields = { university: z.string().trim().max(200).nullable().optional(), degree: z.string().trim().max(150).nullable().optional(), academicYear: z.number().int().min(1).max(6).nullable().optional(), expertise: z.array(z.string().trim().min(1).max(100)).max(30) };
 const profileSchema = z.object({ ...Object.fromEntries(Object.entries(profileFields).map(([k, v]) => [k, v.optional()])), verificationStatus: z.enum(['VERIFIED', 'PENDING', 'REJECTED']).optional() }).strict();
@@ -34,7 +34,7 @@ export function createDashboardRouter({ db = prisma, authenticate = requireAuth 
   router.get('/admin/operations/reviews/:id',requireRole('ADMIN'),endpoint(async(req,res)=>res.json(await getAdminReviewRecord(req.params.id,req.user,{db}))));
   router.post('/admin/users/:id/roles', requireRole('ADMIN'), endpoint(async (req, res) => {
     if (!z.guid().safeParse(req.params.id).success) return res.status(400).json({ error: 'Invalid user ID.' });
-    return res.json(await promoteUser(req.user.id, req.params.id, req.body, { db }));
+    return res.json(await changeUserRole(req.user.id, req.params.id, req.body, { db }));
   }));
   router.delete('/admin/users/:id', requireRole('ADMIN'), endpoint(async (req, res) => {
     if (!z.guid().safeParse(req.params.id).success) return res.status(400).json({ error: 'Invalid user ID.' });

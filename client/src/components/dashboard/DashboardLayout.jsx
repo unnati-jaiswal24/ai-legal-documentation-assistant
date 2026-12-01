@@ -1,12 +1,11 @@
 import { useMemo } from 'react';
-import { Outlet, Navigate, useParams, useLocation } from 'react-router-dom';
+import { Outlet, Navigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import DashboardShell from './DashboardShell';
 import { rolePresentation } from './dashboardNavigation';
 
 export default function DashboardLayout() {
   const { role } = useParams();
-  const location = useLocation();
   const { user: authUser, loading } = useAuth();
 
   const activeRole = ['client', 'expert', 'admin'].includes(role) ? role : null;
@@ -28,10 +27,7 @@ export default function DashboardLayout() {
 
   if (loading) return <p className="p-6">Restoring your session…</p>;
   if (!authUser) return <Navigate to="/login" replace />;
-  if ((activeRole === 'admin' && !authUser.roles?.includes('ADMIN')) || (activeRole === 'expert' && !authUser.roles?.includes('EXPERT'))) return <Navigate to="/dashboard" replace />;
-  if (!activeRole) return <Navigate to="/dashboard/client" replace />;
-  if (location.pathname === '/dashboard/client' && authUser?.role === 'ADMIN') return <Navigate to="/dashboard/admin" replace />;
-  if (location.pathname === '/dashboard/client' && authUser?.role === 'EXPERT') return <Navigate to="/dashboard/expert" replace />;
+  if (!activeRole || !authUser.roles?.includes(activeRole.toUpperCase())) return <Navigate to="/dashboard" replace />;
   const presentation = rolePresentation[activeRole];
 
   return <DashboardShell role={activeRole} person={person}><Outlet context={{ role: activeRole, person, presentation }}/></DashboardShell>;

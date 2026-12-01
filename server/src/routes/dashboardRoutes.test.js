@@ -28,7 +28,7 @@ test('analytics uses database counts and actual timestamps, including zero and o
   const empty = dashboardAnalytics([], [], [], [], '30d', now);
   assert.equal(empty.summary.totalUsers, 0);
   assert.equal(empty.summary.averageTurnaroundHours, null);
-  const users = [{ roles: ['CLIENT', 'ADMIN'], createdAt: '2026-11-17T00:00:00Z' }];
+  const users = [{ roles: ['CLIENT'], createdAt: '2026-11-17T00:00:00Z' }];
   const requests = [{ status: 'completed', requestedAt: '2026-11-17T00:00:00Z', review: { completedAt: '2026-11-18T00:00:00Z', turnaroundHours: 999 } }, { status: 'pending', requestedAt: '2026-11-17T00:00:00Z' }];
   const data = dashboardAnalytics(users, [], [], requests, '30d', now);
   assert.equal(data.summary.totalUsers, 1); assert.equal(data.summary.totalClients, 1);

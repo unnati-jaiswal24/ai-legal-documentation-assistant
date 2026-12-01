@@ -64,6 +64,11 @@ function DashboardRedirect() {
 function RoleDashboardEntry() {
   const { role } = useParams();
   const location = useLocation();
+  const { user, loading } = useAuth();
+  if (loading) return <PageFallback />;
+  if (!user) return <Navigate to="/login" replace />;
+  const requestedRole = role === 'student' ? 'EXPERT' : role?.toUpperCase();
+  if (!user.roles?.includes(requestedRole)) return <Navigate to="/dashboard" replace />;
   if (role === 'student') return <Navigate replace to={location.pathname.replace('/dashboard/student','/dashboard/expert')+location.search+location.hash} />;
   return import.meta.env.PROD && role !== 'admin' && role !== 'expert' ? <ProductionDashboardRedirect /> : <RoleDashboardLayout />;
 }

@@ -109,7 +109,7 @@ test('Groq rejects truncated, refused, malformed, oversized and schema-invalid o
 test('intake uses the configured Groq provider and still validates grounded suggestions', async () => {
   const restore = settings({AI_INTAKE_ENABLED: 'true'});
   try {
-    const {state} = memoryDatabase(); const a = audit();
+    const {state} = memoryDatabase(); const a = audit(); state.draft.fieldValues[1].value = '60000';
     const result = await intakeChat({draftId: state.draft.draftId, message: 'The fee is INR 80000', history: [], consent: true, consentVersion: 'ai-consent:v4'}, {
       draft: state.draft, db: a.db, fetchImpl: async url => {
         assert.match(url, /^https:\/\/api\.groq\.com\//);
@@ -125,11 +125,16 @@ test('Groq health checks only the selected model and never exposes the key or pr
   const restore = settings();
   try {
     const ready = await aiHealth({fetchImpl: async (url, options) => {
-      assert.equal(url, 'https://api.groq.com/openai/v1/models/openai%2Fgpt-oss-20b');
+      assert.equal(url, 'https://api.groq.com/openai/v1/models');
       assert.equal(options.body, undefined);
-      return new Response(JSON.stringify({id: 'openai/gpt-oss-20b', active: true}));
+      return new Response(JSON.stringify({data: [{id: 'another-model'}, {id: 'openai/gpt-oss-20b', active: true}]}));
     }});
     assert.equal(ready.status, 'ready'); assert.equal(ready.isLocal, false);
+    for (const data of [{data: []}, {data: [{id: 'another-model'}]}, {data: [{id: 'openai/gpt-oss-20b', active: false}]}, {id: 'openai/gpt-oss-20b'}]) {
+      const missingModel = await aiHealth({fetchImpl: async () => new Response(JSON.stringify(data))});
+      assert.equal(missingModel.status, 'degraded');
+      assert.equal(missingModel.errorCode, 'model_not_available');
+    }
     const failed = await aiHealth({fetchImpl: async () => new Response('secret diagnostics', {status: 401})});
     assert.equal(failed.errorCode, 'provider_rejected');
     assert.doesNotMatch(JSON.stringify(failed), /synthetic-key|diagnostics/);

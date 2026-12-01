@@ -1,6 +1,7 @@
 import { intakeOutputSchema } from '../schemas/intakeSchema.js';
 import { coerceSuggestion, intakeSemantics } from './scopeGuard.js';
 import { AiGatewayError } from '../gateway/errors.js';
+import { matchesSavedAnswer } from './intakeChanges.js';
 
 const booleanValue = value => value === true || value === 'true' || value === 'yes' ? true : value === false || value === 'false' || value === 'no' ? false : value;
 const monthNames = ['january','february','march','april','may','june','july','august','september','october','november','december'];
@@ -37,10 +38,10 @@ function exactValueQuote(value, conversation, minimumLength = 2) {
 }
 
 /** A bad proposal must not invalidate independently supported proposals. */
-export function normalizeIntakeOutput(output, fields, conversation) {
+export function normalizeIntakeOutput(output, fields, conversation, latestMessage = conversation, savedAnswers = []) {
   const parsed = intakeOutputSchema.safeParse(output);
   if (!parsed.success) return output; // Malformed or extra top-level data still fails closed.
-  const accepted = [], seen = new Set();
+  const accepted = [], seen = new Set(); let grounded = 0;
   for (const proposed of parsed.data.fieldSuggestions) {
     const field = fields.find(f => f.fieldKey === proposed.fieldKey);
     if (!field || seen.has(field.fieldKey)) continue;
@@ -61,9 +62,19 @@ export function normalizeIntakeOutput(output, fields, conversation) {
     try { coerceSuggestion(field, suggestion.value); } catch { continue; }
     if (!supportsValue(field, suggestion)) continue;
     if (!intakeSemantics({ fieldSuggestions: [suggestion], missingFieldKeys: [] }, fields, conversation)) continue;
+    grounded++;
+    if (matchesSavedAnswer(field, suggestion.value, savedAnswers.find(answer => answer.fieldId === field.fieldId))) continue;
+    if (!latestMessage.includes(suggestion.evidence)) {
+      // Historical facts provide context, but do not authorize another proposal.
+      // A text quote may be shortened to the exact value supplied again now.
+      if (['number', 'amount', 'date', 'boolean'].includes(field.dataType)) continue;
+      const quote = exactValueQuote(suggestion.value, latestMessage);
+      if (!quote) continue;
+      suggestion.evidence = quote;
+    }
     seen.add(field.fieldKey); accepted.push(suggestion);
   }
-  if (parsed.data.fieldSuggestions.length && !accepted.length) throw new AiGatewayError('invalid_provider_response');
+  if (parsed.data.fieldSuggestions.length && !grounded) throw new AiGatewayError('invalid_provider_response');
   return { ...parsed.data, fieldSuggestions: accepted, missingFieldKeys: parsed.data.missingFieldKeys.filter(key => fields.some(f => f.fieldKey === key)) };
 }
 

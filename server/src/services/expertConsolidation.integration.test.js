@@ -34,7 +34,11 @@ test('role consolidation preserves history and unifies directories, reviews, con
   await generateDocumentVersion(draft.draftId,owner.userId,{db});const version=await db.documentVersion.findFirst({where:{draftId:draft.draftId}});
   const review=await db.reviewRequest.create({data:{clientId:owner.userId,studentId:accounts[0].studentProfile.studentId,draftId:draft.draftId,documentVersionId:version.versionId,contentHash:version.contentHash,documentTitle:'Synthetic historical version',description:'Review before role consolidation.'}});
   await db.draft.update({where:{draftId:draft.draftId},data:{status:'REVIEW_PENDING'}});
-  const oldToken=signToken(accounts[0]);await sql.query(`SET search_path TO "${schema}"`);const migration=await readFile(new URL('../../prisma/migrations/202611190015_unify_experts/migration.sql',import.meta.url),'utf8');await sql.query(migration);
+  // Replay the historical migration against its pre-single-role schema, then
+  // restore the current invariant once legacy memberships have been replaced.
+  const oldToken=signToken(accounts[0]);await sql.query(`SET search_path TO "${schema}"`);await sql.query(`DROP INDEX "${schema}".user_roles_user_id_key`);
+  const migration=await readFile(new URL('../../prisma/migrations/202611190015_unify_experts/migration.sql',import.meta.url),'utf8');await sql.query(migration);
+  await sql.query(await readFile(new URL('../../prisma/migrations/202612010019_single_user_role/migration.sql',import.meta.url),'utf8'));
   await t.test('legacy roles become EXPERT without changing credentials, reviewer UUIDs, expert IDs or snapshots',async()=>{
    assert.deepEqual((await db.role.findMany()).map(r=>r.roleName).sort(),['ADMIN','CLIENT','EXPERT']);
    const merged=await db.user.findUnique({where:{userId:accounts[0].userId},include:{expert:true,studentProfile:true,userRoles:{include:{role:true}}}});

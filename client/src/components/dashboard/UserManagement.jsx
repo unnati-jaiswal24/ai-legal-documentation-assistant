@@ -14,7 +14,7 @@ export default function UserManagement({data,reload}){
   const rows=users.map(user=>({...user,profile:profiles.get(user.id)}));
   const columns=[
     {key:'fullName',label:'User',searchValue:row=>`${row.fullName} ${row.email}`,render:row=><div className="min-w-40"><p className="text-xs font-semibold text-[#354136] dark:text-[#e0e6df]">{row.fullName}</p><p className="mt-1 break-words text-[10px] text-[#879084] dark:text-[#9ca69c]">{row.email}</p></div>},
-    {key:'roles',label:'Roles',render:row=><div className="flex flex-wrap gap-1">{row.roles.map(value=><span key={value} className="rounded-full bg-[#edf3ec] px-2 py-1 text-[9px] font-semibold text-[#55775d] dark:bg-[#29382b] dark:text-[#b9cfb5]">{value}</span>)}</div>},
+    {key:'role',label:'Role',render:row=><span className="rounded-full bg-[#edf3ec] px-2 py-1 text-[9px] font-semibold text-[#55775d] dark:bg-[#29382b] dark:text-[#b9cfb5]">{row.roles[0]||'Unassigned'}</span>},
     ...(selected==='expert'?[
       {key:'expertProfile',label:'Expert profile',searchValue:row=>[row.profile?.university,row.profile?.degree,...(row.profile?.expertise||[])].filter(Boolean).join(' '),render:row=><div className="min-w-40"><p>{row.profile?.university||'—'}{row.profile?.degree&&` · ${row.profile.degree}`}</p>{row.profile?.expertise?.length>0&&<p className="mt-1 text-[10px] text-[#879084] dark:text-[#9ca69c]">{row.profile.expertise.join(', ')}</p>}</div>},
       {key:'completedReviews',label:'Reviews',sortValue:row=>row.profile?.completedReviews??-1,render:row=>row.profile?.completedReviews??'—'},

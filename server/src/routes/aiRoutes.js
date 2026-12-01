@@ -194,7 +194,9 @@ export function createAiRouter({
       if(result.status!=='ready')return res.status(statusFor(result.errorCode)).json({...result,code:result.errorCode,error:'AI intake is unavailable. You can continue filling the questionnaire manually.'});
       const fieldSuggestions=await storeIntakeSuggestions(draft,result,req.user.id,{db,consentVersion:parsed.data.consentVersion});
       const {runId:_runId,...response}=result;
-      return res.json({...response,fieldSuggestions});
+      const alreadySaved=result.fieldSuggestions.length>0&&fieldSuggestions.length===0;
+      const savedMessage='Those details are already saved. You can provide another detail or request a change.';
+      return res.json({...response,...(alreadySaved?{nextQuestion:savedMessage,reply_text:savedMessage}:{}),fieldSuggestions});
     } catch { return res.status(503).json({status:'unavailable',error:'AI suggestions could not be saved. You can continue manually.',code:'suggestions_unavailable'}); }
   });
 

@@ -44,7 +44,7 @@ test('user promotion and account deletion enforce confirmation, authorization, s
       assert.equal((await api('post', rolePath, { role: 'EXPERT', confirmEmail: candidate.email, profile:{academicYear:7} })).status, 400);
       assert.equal(await db.userRole.count({ where: { userId: candidate.userId } }), 0);
     });
-    await t.test('law student promotion creates a verified profile, revokes old sessions, and adding admin preserves roles', async () => {
+    await t.test('role changes replace access, preserve profiles, revoke sessions and reject a second database membership', async () => {
       const cookie = `saraldocs_token=${signToken(candidate)}`;
       assert.equal((await request(app).get('/session').set('Cookie', cookie)).status, 200);
       const promotion = await api('post', rolePath, { role: 'EXPERT', confirmEmail: candidate.email, profile: { university: 'Synthetic University', degree: 'LLB', academicYear: 3 } });
@@ -53,8 +53,30 @@ test('user promotion and account deletion enforce confirmation, authorization, s
       assert.equal((await request(app).get('/session').set('Cookie', cookie)).status, 401);
       assert.equal((await api('post', rolePath, { role: 'ADMIN', confirmEmail: candidate.email })).status, 200);
       const roles = await db.userRole.findMany({ where: { userId: candidate.userId }, include: { role: true } });
-      assert.deepEqual(roles.map(r => r.role.roleName).sort(), ['ADMIN', 'EXPERT']);
+      assert.deepEqual(roles.map(r => r.role.roleName), ['ADMIN']);
+      assert.equal((await db.expert.findUnique({where:{userId:candidate.userId}})).isAvailable, false);
+      assert.ok((await db.studentProfile.findUnique({where:{userId:candidate.userId}})).studentId);
       assert.equal((await api('post', rolePath, { role: 'ADMIN', confirmEmail: candidate.email })).status, 409);
+      const expertRole = await db.role.findUnique({where:{roleName:'EXPERT'}});
+      await assert.rejects(db.userRole.create({data:{userId:candidate.userId,roleId:expertRole.roleId}}),{code:'P2002'});
+      assert.equal((await api('post', rolePath, {role:'CLIENT',confirmEmail:candidate.email})).status,200);
+      assert.deepEqual((await db.userRole.findMany({where:{userId:candidate.userId},include:{role:true}})).map(row=>row.role.roleName),['CLIENT']);
+      assert.equal((await api('post', rolePath, {role:'EXPERT',confirmEmail:candidate.email})).status,200);
+      assert.equal((await db.expert.findUnique({where:{userId:candidate.userId}})).isAvailable, true);
+      assert.equal((await api('post',`/admin/users/${admin.userId}/roles`,{role:'EXPERT',confirmEmail:admin.email})).status,409);
+      const listed = await api('get','/dashboard');
+      assert.ok(listed.body.users.every(user=>user.roles.length<=1));
+    });
+    await t.test('an audit failure rolls back role replacement, availability and session revocation', async () => {
+      const before = await db.user.findUnique({where:{userId:candidate.userId}});
+      await sql.query(`CREATE FUNCTION "${schema}".fail_role_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='USER_ROLE_CHANGED_ADMIN' THEN RAISE EXCEPTION 'Synthetic audit failure'; END IF; RETURN NEW; END $$`);
+      await sql.query(`CREATE TRIGGER fail_role_audit BEFORE INSERT ON "${schema}".audit_logs FOR EACH ROW EXECUTE FUNCTION "${schema}".fail_role_audit()`);
+      try {
+        assert.equal((await api('post',rolePath,{role:'ADMIN',confirmEmail:candidate.email})).status,500);
+        assert.deepEqual((await db.userRole.findMany({where:{userId:candidate.userId},include:{role:true}})).map(row=>row.role.roleName),['EXPERT']);
+        assert.equal((await db.user.findUnique({where:{userId:candidate.userId}})).sessionVersion,before.sessionVersion);
+        assert.equal((await db.expert.findUnique({where:{userId:candidate.userId}})).isAvailable,true);
+      } finally {await sql.query(`DROP TRIGGER fail_role_audit ON "${schema}".audit_logs`);}
     });
     const draft = await db.draft.create({ data: { userId: owner.userId, templateId: 1 } });
     const fields = await db.templateField.findMany({ where: { templateId: 1 } });
@@ -64,6 +86,12 @@ test('user promotion and account deletion enforce confirmation, authorization, s
     const student = await db.studentProfile.findUnique({ where: { userId: candidate.userId } });
     const review = await createReviewRequest({ draftId: draft.draftId, versionNo: 1, studentId: student.studentId, description: 'Synthetic deletion cancellation check.' }, actors.client, { db });
     await updateReview(review.id, { status: 'accepted' }, { id: candidate.userId, roles: ['EXPERT'] }, { db });
+    await t.test('active reviews and connections prevent role changes that would strand work',async()=>{
+      const result=await api('post',rolePath,{role:'ADMIN',confirmEmail:candidate.email});
+      assert.equal(result.status,409);assert.match(result.body.error,/active reviews and expert connections/);
+      assert.deepEqual((await db.userRole.findMany({where:{userId:candidate.userId},include:{role:true}})).map(row=>row.role.roleName),['EXPERT']);
+      assert.equal((await db.reviewRequest.findUnique({where:{requestId:review.id}})).status,'accepted');
+    });
     await t.test('deletion revokes sessions and cancels assignments without stranding the draft or deleting its snapshot', async () => {
       const cookie = `saraldocs_token=${signToken(await db.user.findUnique({ where: { userId: candidate.userId } }))}`;
       assert.equal((await api('delete', `/admin/users/${admin.userId}`, { confirmEmail: admin.email })).status, 409);
@@ -75,7 +103,7 @@ test('user promotion and account deletion enforce confirmation, authorization, s
         assert.equal((await db.user.findUnique({ where: { userId: candidate.userId } })).deletedAt, null);
         assert.equal((await db.reviewRequest.findUnique({ where: { requestId: review.id } })).status, 'accepted');
         assert.equal((await db.draft.findUnique({ where: { draftId: draft.draftId } })).status, 'UNDER_REVIEW');
-        assert.equal(await db.userRole.count({ where: { userId: candidate.userId } }), 2);
+        assert.equal(await db.userRole.count({ where: { userId: candidate.userId } }), 1);
       } finally { await sql.query(`DROP TRIGGER fail_account_deletion_audit ON "${schema}".audit_logs`); }
       const deletion = await api('delete', `/admin/users/${candidate.userId}`, { confirmEmail: candidate.email });
       assert.equal(deletion.status, 200, deletion.text);

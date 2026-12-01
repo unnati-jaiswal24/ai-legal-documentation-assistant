@@ -104,7 +104,7 @@ test('admin and student dashboards use database records and persist reviewer onb
   expect(errors).toEqual([]);
 });
 
-test('admin confirms user promotions and deletion while cancelled dialogs do not change accounts', async ({ page, browser }) => {
+test('admin replaces user roles and confirms deletion while cancelled dialogs do not change accounts', async ({ page, browser }) => {
   const context = await browser.newContext();
   const member = await context.newPage();
   const email = `promote-${Date.now()}@synthetic.invalid`;
@@ -115,37 +115,53 @@ test('admin confirms user promotions and deletion while cancelled dialogs do not
     await page.goto('/dashboard/admin/users');
     await page.getByPlaceholder('Search all users').fill(email);
     const row = page.getByRole('row').filter({ hasText: email });
-    await row.getByRole('button', { name: 'Promote to admin', exact: true }).click();
+    await row.getByRole('button', { name: 'Change to admin', exact: true }).click();
     let dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('button', { name: 'Confirm promotion' })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: 'Confirm role change' })).toBeDisabled();
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     expect((await api(page, 'GET', '/dashboard')).users.find(u => u.id === account.user.id).roles).toEqual(['CLIENT']);
-    await row.getByRole('button', { name: 'Promote to expert', exact: true }).click();
+    await row.getByRole('button', { name: 'Change to expert', exact: true }).click();
     dialog = page.getByRole('dialog');
     await dialog.getByLabel('University', { exact: true }).fill('Synthetic University');
     await dialog.getByLabel('Degree', { exact: true }).fill('LLB');
     await dialog.getByLabel('Type the account email to confirm').fill(email);
-    await dialog.getByRole('button', { name: 'Confirm promotion', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Confirm role change', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(row).toContainText('EXPERT');
     await page.getByRole('button',{name:'Experts',exact:true}).click();await expect(row).toContainText('Synthetic University');
-    await page.getByRole('button',{name:'Clients',exact:true}).click();await expect(row).toBeVisible();
+    await page.getByRole('button',{name:'Clients',exact:true}).click();await expect(row).toHaveCount(0);
     await page.getByRole('button',{name:'Admins',exact:true}).click();await expect(row).toHaveCount(0);
     await page.getByRole('button',{name:'All users',exact:true}).click();await expect(row).toBeVisible();
     expect((await member.request.get('/api/me')).status()).toBe(401);
     await login(member, email, 'Synthetic-password-123');
     await expect(member).toHaveURL(/dashboard\/expert$/);
+    await member.goto('/dashboard/client/documents');
+    await expect(member).toHaveURL(/dashboard\/expert$/);
 
-    await row.getByRole('button', { name: 'Promote to admin', exact: true }).click();
+    await row.getByRole('button', { name: 'Change to admin', exact: true }).click();
     dialog = page.getByRole('dialog');
     await dialog.getByLabel('Type the account email to confirm').fill(email);
-    await dialog.getByRole('button', { name: 'Confirm promotion', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Confirm role change', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(row).toContainText('ADMIN');
     const promoted = (await api(page, 'GET', '/dashboard')).users.find(u => u.id === account.user.id);
-    expect(promoted.roles.sort()).toEqual(['ADMIN', 'CLIENT', 'EXPERT']);
+    expect(promoted.roles).toEqual(['ADMIN']);
+    await page.getByRole('button',{name:'Experts',exact:true}).click();await expect(row).toHaveCount(0);
+    await page.getByRole('button',{name:'All users',exact:true}).click();
     await login(member, email, 'Synthetic-password-123');
     await expect(member).toHaveURL(/dashboard\/admin$/);
+    await member.goto('/dashboard/client/documents');
+    await expect(member).toHaveURL(/dashboard\/admin$/);
+    await member.goto('/dashboard/expert/review-requests');
+    await expect(member).toHaveURL(/dashboard\/admin$/);
+    await row.getByRole('button', {name:'Change to client',exact:true}).click();
+    dialog=page.getByRole('dialog');
+    await dialog.getByLabel('Type the account email to confirm').fill(email);
+    await dialog.getByRole('button',{name:'Confirm role change',exact:true}).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect((await api(page,'GET','/dashboard')).users.find(u=>u.id===account.user.id).roles).toEqual(['CLIENT']);
+    await login(member,email,'Synthetic-password-123');
+    await expect(member).toHaveURL(/\/(?:workspace|dashboard\/client)$/);
 
     await row.getByRole('button', { name: 'Delete user', exact: true }).click();
     dialog = page.getByRole('dialog');
@@ -163,6 +179,7 @@ test('admin confirms user promotions and deletion while cancelled dialogs do not
     expect((await api(page, 'GET', '/dashboard')).users.some(u => u.id === account.user.id)).toBe(false);
     await page.getByPlaceholder('Search all users').fill('admin@saraldocs.in');
     await expect(page.getByRole('row').filter({ hasText: 'admin@saraldocs.in' }).getByRole('button', { name: 'Delete user' })).toBeDisabled();
+    await expect(page.getByRole('row').filter({ hasText: 'admin@saraldocs.in' }).getByRole('button', { name: 'Change to expert' })).toBeDisabled();
   } finally { await context.close(); }
 });
 
@@ -236,6 +253,8 @@ test('settings persist across sessions and devices, apply preferences and secure
     expect(await member.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.emulateMedia({ colorScheme: 'light' });
     await page.goto('/dashboard/client/settings');
+    await expect(page).toHaveURL(/dashboard\/admin$/);
+    await page.goto('/dashboard/admin/settings');
     await expect(page).toHaveURL(/\/settings$/);
     await page.getByRole('button', { name: 'Switch to dark mode' }).click();
     await expect(page.locator('html')).toHaveClass(/dark/);
@@ -280,6 +299,37 @@ test('AI chat accepts a full scenario without truncation and retries without dup
   // Existing answers remain unchanged until explicit confirmation.
   await page.getByRole('button', { name: 'Confirm and save value' }).click();
   await expect(page.locator('[name="fee_amount"]')).toHaveValue('80000');
+});
+
+test('intake confirms new names once and prompts again only for an actual correction',async({page})=>{
+  await login(page);
+  const created=await api(page,'POST','/drafts',{templateId:1});
+  await page.goto(`/drafts/${created.id}/fill`);
+  await page.evaluate(()=>localStorage.setItem('saraldocs_ai_consent_v4','granted'));
+  await page.reload();
+  await page.getByRole('button',{name:'Open AI intake assistant'}).click();
+  await page.getByRole('button',{name:'Expand chatbox',exact:true}).click();
+  const input=page.getByRole('textbox',{name:'Type your drafting question or agreement details'});
+  const suggestions=page.locator('#ai-field-suggestions');
+  const send=async message=>{await input.fill(message);await page.getByRole('button',{name:'Send message',exact:true}).click();};
+  await send('Client name: Rochona');
+  await expect(suggestions.getByRole('heading',{name:'Client / Company Name',exact:true})).toBeVisible();
+  await suggestions.getByRole('button',{name:'Confirm and save value',exact:true}).click();
+  await expect(page.locator('[name="client_name"]')).toHaveValue('Rochona');
+  await expect(suggestions).toHaveCount(0);
+  await send('Freelancer name: Synthetic Freelancer');
+  await expect(suggestions.getByRole('button',{name:'Confirm and save value',exact:true})).toHaveCount(1);
+  await expect(suggestions.getByRole('heading',{name:'Client / Company Name',exact:true})).toHaveCount(0);
+  await suggestions.getByRole('button',{name:'Confirm and save value',exact:true}).click();
+  await expect(page.locator('[name="freelancer_name"]')).toHaveValue('Synthetic Freelancer');
+  await expect(suggestions).toHaveCount(0);
+  await send('Client name: Asha');
+  await expect(suggestions.getByRole('button',{name:'Confirm and save value',exact:true})).toHaveCount(1);
+  await expect(suggestions.getByText('Asha',{exact:true})).toBeVisible();
+  await expect(page.locator('[name="client_name"]')).toHaveValue('Rochona');
+  await suggestions.getByRole('button',{name:'Confirm and save value',exact:true}).click();
+  await expect(page.locator('[name="client_name"]')).toHaveValue('Asha');
+  await page.reload();await expect(suggestions).toHaveCount(0);
 });
 
 test('preview clause explanations support cited sections, show retry errors and preserve draft answers', async ({ page }) => {

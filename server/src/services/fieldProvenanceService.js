@@ -2,6 +2,7 @@ import { editableStatus,serializable as transaction } from './draftStateService.
 import { z } from 'zod';
 import { prisma } from '../lib/db.js';
 import { coerceSuggestion } from '../ai/guards/scopeGuard.js';
+import { matchesSavedAnswer } from '../ai/guards/intakeChanges.js';
 
 export class FieldProvenanceError extends Error {
   constructor(message,code='field_conflict',status=409) { super(message);Object.assign(this,{code,status}); }
@@ -44,12 +45,15 @@ export async function storeIntakeSuggestions(draft,result,userId,{db=prisma,cons
     const proposals=result.fieldSuggestions;
     if(!Array.isArray(proposals)||proposals.length>50||new Set(proposals.map(s=>s.fieldKey)).size!==proposals.length)throw new FieldProvenanceError('Invalid suggestions.','suggestions_unavailable',503);
     const fields=await tx.templateField.findMany({where:{templateId:owned.templateId},include:{options:true}});
-    const oldAnswers=await tx.draftFieldValue.findMany({where:{draftId:draft.draftId}});
+    const oldAnswers=await tx.draftFieldValue.findMany({where:{draftId:draft.draftId},include:{suggestion:true}});
     const now=new Date(),saved=[];
     for(const proposal of proposals) {
       const field=fields.find(f=>f.fieldKey===proposal.fieldKey);
       if(!field)throw new FieldProvenanceError('Suggestion field is no longer available.','stale_suggestion');
       const value=coerceSuggestion(field,proposal.value);
+      // Recheck after inference while holding the draft lock: another tab may
+      // already have saved this value. Do not create a redundant receipt.
+      if(matchesSavedAnswer(field,value,oldAnswers.find(answer=>answer.fieldId===field.fieldId)))continue;
       const base=draft.fieldValues.find(v=>v.fieldId===field.fieldId);
       await tx.aiFieldSuggestion.updateMany({where:{draftId:draft.draftId,fieldId:field.fieldId,status:'PENDING'},data:{status:'SUPERSEDED',decidedAt:now}});
       const row=await tx.aiFieldSuggestion.create({data:{draftId:draft.draftId,fieldId:field.fieldId,aiRunId:run.runId,value,confidence:proposal.confidence,consentVersion,evidence:proposal.evidence,baseAnswerRevision:base?.revision||0}});
@@ -61,9 +65,9 @@ export async function storeIntakeSuggestions(draft,result,userId,{db=prisma,cons
 }
 export async function listFieldSuggestions(draftId,userId,{db=prisma}={}) {
   parseFieldInput(uuid,draftId);
-  const draft=await db.draft.findFirst({where:{draftId,userId},include:{fieldValues:true,fieldSuggestions:{where:{status:'PENDING'},orderBy:{createdAt:'asc'},include:{field:true}}}});
+  const draft=await db.draft.findFirst({where:{draftId,userId},include:{fieldValues:{include:{suggestion:true}},fieldSuggestions:{where:{status:'PENDING'},orderBy:{createdAt:'asc'},include:{field:{include:{options:true}}}}}});
   if(!draft)throw new FieldProvenanceError('Draft not found.','draft_not_found',404);
-  return draft.fieldSuggestions.map(s=>serializeSuggestion(s,s.field,draft.fieldValues.find(a=>a.fieldId===s.fieldId)));
+  return draft.fieldSuggestions.filter(s=>!matchesSavedAnswer(s.field,s.value,draft.fieldValues.find(a=>a.fieldId===s.fieldId))).map(s=>serializeSuggestion(s,s.field,draft.fieldValues.find(a=>a.fieldId===s.fieldId)));
 }
 export async function decideFieldSuggestion(draftId,suggestionId,userId,decision,input,{db=prisma}={}) {
   if(!uuid.safeParse(suggestionId).success)throw new FieldProvenanceError('Invalid suggestion.','invalid_input',400);

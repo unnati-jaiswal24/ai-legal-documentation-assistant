@@ -49,7 +49,7 @@ export async function getDashboard(user, { db = prisma, range = '6m' } = {}) {
   const admin = user.roles.includes('ADMIN');
   const [rawUsers, profiles, drafts, types, notifications, requests] = await Promise.all([
     db.user.findMany({ where: { deletedAt: null, ...(!admin ? { userId: user.id } : {}) }, select: publicUserSelect, orderBy: { createdAt: 'desc' } }),
-    db.studentProfile.findMany({ where: { user: { deletedAt: null }, ...(!admin ? user.roles.includes('EXPERT') ? { userId: user.id } : { OR: [{ userId: user.id }, { verificationStatus: 'VERIFIED' }] } : {}) }, include: { user: { select: { fullName: true, expert: true } } } }),
+    db.studentProfile.findMany({ where: { user: { deletedAt: null, userRoles: { some: { role: { roleName: 'EXPERT' } } } }, ...(!admin ? user.roles.includes('EXPERT') ? { userId: user.id } : { OR: [{ userId: user.id }, { verificationStatus: 'VERIFIED' }] } : {}) }, include: { user: { select: { fullName: true, expert: true } } } }),
     db.draft.findMany({ where: admin ? {} : { userId: user.id }, select: { draftId: true, userId: true, status: true, createdAt: true, updatedAt: true, template: { select: { title: true, documentTypeId: true } } }, orderBy: { createdAt: 'desc' } }),
     db.documentType.findMany({ select: { documentTypeId: true, typeName: true } }),
     db.notification.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 30 }),

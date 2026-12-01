@@ -57,7 +57,7 @@ model User {
 }
 
 model UserRole {
-  userId String @map("user_id") @db.Uuid
+  userId String @unique @map("user_id") @db.Uuid
   roleId Int    @map("role_id")
   user   User   @relation(fields: [userId], references: [userId], onDelete: Cascade)
   role   Role   @relation(fields: [roleId], references: [roleId], onDelete: Restrict)

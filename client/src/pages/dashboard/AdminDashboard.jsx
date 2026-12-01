@@ -245,7 +245,7 @@ export default function AdminDashboard() {
           ]}
         />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
-          <DonutChart title="Client and expert roles" totalLabel="memberships" data={[
+          <DonutChart title="Client and expert accounts" totalLabel="accounts" data={[
             { label: 'Clients', count: summary?.totalClients || 0, color: '#31583b' },
             { label: 'Experts', count: summary?.totalExperts || 0, color: '#c58b68' },
           ]} />
