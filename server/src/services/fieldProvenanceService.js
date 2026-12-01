@@ -35,7 +35,7 @@ export function serializeSuggestion(row,field,answer) {
 }
 /** Persist product proposals, never raw conversations or accepted answers. */
 export async function storeIntakeSuggestions(draft,result,userId,{db=prisma,consentVersion}={}) {
-  parseFieldInput(z.literal('ai-consent:v3'),consentVersion);
+  parseFieldInput(z.literal('ai-consent:v4'),consentVersion);
   if(!uuid.safeParse(result.runId).success)throw new FieldProvenanceError('Suggestion receipt is unavailable.','suggestions_unavailable',503);
   return transaction(db,async tx=>{
     const owned=await lockOwnedDraft(tx,draft.draftId,userId);

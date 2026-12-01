@@ -40,7 +40,7 @@ test('AI routes use owned template context, real HTTP schema transport and metad
   const proposalApi=body=>request(app).post('/api/provenance-ai/intake-chat').set('X-Test-User',owner).send(body);
   const draftApi=(method,path,body,user=owner)=>{const q=request(app)[method](`/api/drafts/${draft.draftId}${path}`).set('X-Test-User',user);return body?q.send(body):q;};
   const api=(path,body,user=owner)=>request(app).post(`/api/ai${path}`).set('X-Test-User',user).send(body);
-  const input={draftId:draft.draftId,message:'The fee is INR 5000',history:[],consent:true,consentVersion:'ai-consent:v3'};
+  const input={draftId:draft.draftId,message:'The fee is INR 5000',history:[],consent:true,consentVersion:'ai-consent:v4'};
   await t.test('authentication, ownership, strict request schemas, history limits and PII fail before inference',async()=>{
    assert.equal((await request(app).post('/api/ai/intake-chat').send(input)).status,401);
    assert.equal((await api('/intake-chat',input,other)).status,404);
@@ -74,7 +74,7 @@ test('AI routes use owned template context, real HTTP schema transport and metad
   });
   let firstProposal,firstDocument,feeField,currentRevision;
   await t.test('pending suggestions survive owned reads but cannot satisfy required answers',async()=>{
-   const details=await draftApi('get','');assert.equal(details.status,200,details.text);firstProposal=details.body.fieldSuggestions[0];assert.ok(firstProposal.suggestionId);assert.equal(firstProposal.baseAnswerRevision,0);assert.equal(firstProposal.isStale,false);assert.equal((await db.aiFieldSuggestion.findUnique({where:{suggestionId:firstProposal.suggestionId}})).consentVersion,'ai-consent:v3');feeField=firstProposal.fieldId;
+   const details=await draftApi('get','');assert.equal(details.status,200,details.text);firstProposal=details.body.fieldSuggestions[0];assert.ok(firstProposal.suggestionId);assert.equal(firstProposal.baseAnswerRevision,0);assert.equal(firstProposal.isStale,false);assert.equal((await db.aiFieldSuggestion.findUnique({where:{suggestionId:firstProposal.suggestionId}})).consentVersion,'ai-consent:v4');feeField=firstProposal.fieldId;
    assert.equal((await draftApi('get','/field-suggestions')).body[0].suggestionId,firstProposal.suggestionId);
    assert.equal((await draftApi('get','/field-suggestions',null,other)).status,404);
    assert.equal((await draftApi('post',`/field-suggestions/${firstProposal.suggestionId}/confirm`,{expectedRevision:0},other)).status,404);
@@ -153,7 +153,7 @@ test('AI routes use owned template context, real HTTP schema transport and metad
   });
   await t.test('deleting an owned draft still cascades confirmed values and proposal receipts safely',async()=>{
    const d=await db.draft.create({data:{userId:owner,templateId:1}}),run=await db.aiRun.create({data:{feature:'intake',userId:owner,draftId:d.draftId,provider:'ollama',modelName:'fixture',promptVersion:'fixture:v1',schemaVersion:'fixture:v1',status:'SUCCEEDED',inputHash:'synthetic',retrievedSourceIds:[]}});
-   const s=await db.aiFieldSuggestion.create({data:{draftId:d.draftId,fieldId:feeField,aiRunId:run.runId,value:'5000',confidence:0.9,consentVersion:'ai-consent:v3',evidence:'Synthetic fixture',baseAnswerRevision:0}});
+   const s=await db.aiFieldSuggestion.create({data:{draftId:d.draftId,fieldId:feeField,aiRunId:run.runId,value:'5000',confidence:0.9,consentVersion:'ai-consent:v4',evidence:'Synthetic fixture',baseAnswerRevision:0}});
    assert.equal((await request(app).post(`/api/drafts/${d.draftId}/field-suggestions/${s.suggestionId}/confirm`).set('X-Test-User',owner).send({expectedRevision:0})).status,200);
    const deleted=await request(app).delete(`/api/drafts/${d.draftId}`).set('X-Test-User',owner);assert.equal(deleted.status,200,deleted.text);assert.equal(await db.aiFieldSuggestion.count({where:{draftId:d.draftId}}),0);assert.equal((await db.aiRun.findUnique({where:{runId:run.runId}})).draftId,null);
   });

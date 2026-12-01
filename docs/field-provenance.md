@@ -20,8 +20,8 @@ DISMISSED or SUPERSEDED, with a decision timestamp. One PENDING proposal per fie
 is enforced. New proposals supersede pending proposals for that field only.
 Confirmed/dismissed/superseded material and decisions cannot be edited in place.
 
-Intake now requires `consentVersion: "ai-consent:v3"` as well as `consent: true`.
-Older consent payloads fail before inference. The browser uses consent storage v3
+Intake now requires `consentVersion: "ai-consent:v4"` as well as `consent: true`.
+Older consent payloads fail before inference. The browser uses consent storage v4
 and explains that proposal values, short supporting quotes and request metadata
 are saved with the draft. The exact version is stored on each proposal. This is
 product data needed to restore/review proposals, not raw conversation logging.

@@ -10,7 +10,7 @@ test('signup, manual answers, explicit AI confirmation, generation and immutable
  const email=`e2e-${Date.now()}@synthetic.invalid`;await page.locator('#signup-name').fill('Synthetic Account');await page.locator('#signup-email').fill(email);await page.locator('#signup-password').fill('Synthetic-password-123');await page.locator('form').getByRole('button',{name:'Create account',exact:true}).click();await expect(page).toHaveURL(/workspace|dashboard/);await page.goto('/documents/new');await page.getByRole('button',{name:'Use this template',exact:true}).first().click();await expect(page).toHaveURL(/documents\/.*\/questions/);const id=page.url().split('/')[4];
  const detail=await api(page,'GET',`/drafts/${id}`);const vals={effective_date:'2026-11-18',client_name:'Synthetic Client',freelancer_name:'Synthetic Freelancer',payment_days:'30',notice_days:'14',scope_description:'Synthetic project',deliverables:'Synthetic output',governing_law:'Maharashtra',arbitration_city:'Pune'};
  for(const f of detail.template.fields)if(Object.hasOwn(vals,f.fieldKey))await page.locator(`[name="${f.fieldKey}"]`).fill(vals[f.fieldKey]);await page.getByRole('button',{name:/Save progress/}).click();
- await api(page,'POST','/ai/intake-chat',{draftId:id,message:'The fee is INR 80000',history:[],consent:true,consentVersion:'ai-consent:v3'});await page.reload();await page.getByRole('button',{name:'Confirm and save value'}).click();await expect(page.locator('[name="fee_amount"]')).toHaveValue('80000');
+ await api(page,'POST','/ai/intake-chat',{draftId:id,message:'The fee is INR 80000',history:[],consent:true,consentVersion:'ai-consent:v4'});await page.reload();await page.getByRole('button',{name:'Confirm and save value'}).click();await expect(page.locator('[name="fee_amount"]')).toHaveValue('80000');
  await page.goto(`/drafts/${id}/preview`);await page.getByRole('button',{name:'Generate agreement'}).click();await expect(page).toHaveURL(/documents$/);await page.getByRole('button',{name:'View saved version'}).click();await expect(page.getByText('Synthetic Client',{exact:false}).last()).toBeVisible();
  const saved=await api(page,'GET',`/drafts/${id}/documents/1`);const fee=detail.template.fields.find(f=>f.fieldKey==='fee_amount');await api(page,'PUT',`/drafts/${id}/values`,{values:[{fieldId:fee.id,value:'90000'}]});const text=await page.request.get(`/api/drafts/${id}/download/1/txt`);expect(await text.text()).toContain('80000');expect((await api(page,'GET',`/drafts/${id}/documents/1`)).contentHash).toBe(saved.contentHash);expect(await page.evaluate(()=>localStorage.getItem('token'))).toBeNull();expect(errors).toEqual([]);
 });
@@ -251,7 +251,7 @@ test('AI chat accepts a full scenario without truncation and retries without dup
   const feeField = before.template.fields.find(field => field.fieldKey === 'fee_amount');
   await api(page, 'PUT', `/drafts/${id}/values`, { values: [{ fieldId: feeField.id, value: '60000' }] });
   await page.goto(`/drafts/${id}/fill`);
-  await page.evaluate(() => localStorage.setItem('saraldocs_ai_consent_v3', 'granted'));
+  await page.evaluate(() => localStorage.setItem('saraldocs_ai_consent_v4', 'granted'));
   await page.reload();
   await page.getByRole('button', { name: 'Open AI intake assistant' }).click();
   await page.getByRole('button', { name: 'Expand chatbox', exact: true }).click();
@@ -286,7 +286,7 @@ test('preview clause explanations support cited sections, show retry errors and 
   await login(page); const id = await preparedDraft(page);
   const before = await api(page, 'GET', `/drafts/${id}`);
   await page.goto(`/drafts/${id}/preview`);
-  await page.evaluate(() => localStorage.setItem('saraldocs_ai_consent_v3', 'granted'));
+  await page.evaluate(() => localStorage.setItem('saraldocs_ai_consent_v4', 'granted'));
   await page.reload();
   const sent = [];
   await page.route('**/api/ai/explain-clause', async route => {

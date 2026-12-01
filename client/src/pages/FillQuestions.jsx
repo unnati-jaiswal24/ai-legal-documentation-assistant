@@ -296,7 +296,7 @@ function DraftQuestions({id}) {
                   className="mt-1 h-4 w-4 rounded accent-[#45674c]"
                 />
                 <span>
-                  I consent to sending only the selected generic question identifier to the configured AI service for general guidance. My answers, personal details, and document text will not be sent.
+                  I consent to sending only the selected generic question identifier to the AI service for general guidance. When Groq is used, its generic description is processed by Groq outside our server. My answers, personal details, and document text will not be sent.
                 </span>
               </label>
             </div>

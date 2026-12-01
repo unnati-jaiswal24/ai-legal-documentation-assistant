@@ -24,7 +24,7 @@ describe('Bounded AI client',()=>{
  });
  it('intake acknowledges the current persistence notice before requesting proposals',async()=>{
   let sent;globalThis.fetch=async(url,options)=>{sent={url,options};return {ok:true,status:200,json:async()=>({status:'ready',fieldSuggestions:[]})};};
-  await client.sendIntakeChat({draftId:'owned-draft',message:'The fee is INR 5000',history:[],consent:true});assert.equal(JSON.parse(sent.options.body).consentVersion,'ai-consent:v3');assert.equal(sent.options.credentials,'include');
+  await client.sendIntakeChat({draftId:'owned-draft',message:'The fee is INR 5000',history:[],consent:true});assert.equal(JSON.parse(sent.options.body).consentVersion,'ai-consent:v4');assert.equal(sent.options.credentials,'include');
  });
  it('confirmation sends an opaque proposal ID and expected revision, never client-authored provenance',async()=>{
   const api=await vite.ssrLoadModule('./src/api/drafts.js');let sent;

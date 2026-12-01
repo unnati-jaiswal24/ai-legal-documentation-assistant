@@ -50,6 +50,7 @@ describe('AI Consent Dialog & Gate', () => {
     assert.ok(html.includes('Conversation history is not saved'));
     assert.ok(html.includes('Confirm and save each suggestion explicitly'));
     assert.ok(html.includes('detection is not exhaustive'));
+    assert.ok(html.includes('sent to Groq for processing outside our server'));
     assert.ok(html.includes('Aadhaar'));
     assert.ok(html.includes('PAN numbers'));
     assert.ok(html.includes('I consent &amp; continue') || html.includes('I consent'));
@@ -66,6 +67,8 @@ describe('AI Consent Dialog & Gate', () => {
     };
 
     assert.equal(configModule.hasUserConsented(), false);
+    storage.set('saraldocs_ai_consent_v3', 'granted');
+    assert.equal(configModule.hasUserConsented(), false, 'old local-AI consent must be renewed');
     configModule.setUserConsent(true);
     assert.equal(configModule.hasUserConsented(), true);
     configModule.setUserConsent(false);

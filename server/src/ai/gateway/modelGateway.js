@@ -8,6 +8,7 @@ import { getPrompt } from '../prompts/promptRegistry.js';
 import { containsPersonalData } from '../guards/piiGuard.js';
 import { AiGatewayError, safeErrorCode } from './errors.js';
 import { ollamaChat, ollamaHealth } from './ollamaGateway.js';
+import { groqChat, groqHealth } from './groqGateway.js';
 
 function abortable(work,signal) {
   return new Promise((resolve,reject)=>{
@@ -24,18 +25,21 @@ export async function runStructured({feature,input,history=[],schema,semantic=()
   const config = modelConfig();
   if (!config.enabled) throw new AiGatewayError('ai_disabled');
   const selected = provider || config.provider;
-  if (!['ollama','gemini'].includes(selected)) throw new AiGatewayError('ai_configuration_invalid');
+  if (!['ollama','groq','gemini'].includes(selected)) throw new AiGatewayError('ai_configuration_invalid');
   if (selected==='gemini' && config.production) throw new AiGatewayError('cloud_provider_disabled');
+  const groqKey = selected === 'groq' ? apiKey || process.env.GROQ_API_KEY : undefined;
+  if (selected === 'groq' && !groqKey?.trim()) throw new AiGatewayError('ai_not_configured');
   if (!Array.isArray(history) || history.some(m=>!m || !['user','assistant'].includes(m.role) || typeof m.content!=='string')) throw new AiGatewayError('invalid_input');
   if (history.length > config.maxHistoryMessages) throw new AiGatewayError('input_too_large');
   if(!featureAllowed(feature))throw new AiGatewayError('ai_disabled');
   const content = JSON.stringify(input);
   if (typeof content !== 'string') throw new AiGatewayError('invalid_input');
+  if (selected === 'groq' && containsPersonalData(JSON.stringify({input,history}))) throw new AiGatewayError('personal_data_blocked');
   if (content.length + history.reduce((n,m)=>n+m.content.length,0) > config.maxInputChars) throw new AiGatewayError('input_too_large');
   const prompt = getPrompt(feature);
   const messages = [{role:'system',content:prompt.system},...history,{role:'user',content}];
   const jsonSchema = z.toJSONSchema(schema,{target:'draft-7'});
-  const chosenModel = selected==='ollama'?config.chatModel:modelName || (feature==='report-summary'?config.geminiReportModel:config.geminiModel);
+  const chosenModel = selected==='ollama'?config.chatModel:selected==='groq'?config.groqModel:modelName || (feature==='report-summary'?config.geminiReportModel:config.geminiModel);
   const started = Date.now(); let run;
   try {
     run = await db.aiRun.create({data:{feature,documentVersionId:context.documentVersionId||null,documentContentHash:context.documentContentHash||null,userId:context.userId||null,draftId:context.draftId||null,provider:selected,modelName:chosenModel,promptVersion:prompt.version,schemaVersion:prompt.schemaVersion,status:'PENDING',
@@ -50,6 +54,7 @@ export async function runStructured({feature,input,history=[],schema,semantic=()
     const generated = await abortable(async()=>{
     let value;
     if (selected==='ollama') value = await ollamaChat({config,messages,jsonSchema,signal:combined,onMetrics},fetchImpl);
+    else if (selected==='groq') value = await groqChat({config,messages,jsonSchema,apiKey:groqKey,signal:combined,onMetrics},fetchImpl);
     else if (model) {
       // Compatibility with the existing injected LangChain report transport; same boundary and schema.
       value = await model.withStructuredOutput(schema).invoke(messages.map(m=>[m.role==='user'?'human':m.role,m.content]),{signal:combined,timeout:config.timeoutMs});
@@ -90,6 +95,7 @@ export async function aiHealth({fetchImpl=fetch,signal}={}) {
   try {
     const config=modelConfig();
     if(!config.enabled)return {status:'disabled',provider:config.provider,isLocal:config.provider==='ollama',errorCode:'ai_disabled'};
+    if(config.provider==='groq')return groqHealth(config,process.env.GROQ_API_KEY,fetchImpl,signal);
     if(config.provider==='gemini')return {status:config.production?'disabled':process.env.GEMINI_API_KEY?'ready':'not_configured',provider:'gemini',isLocal:false,...(config.production?{errorCode:'cloud_provider_disabled'}:{})};
     return ollamaHealth(config,fetchImpl,signal);
   } catch { return {status:'unavailable',errorCode:'ai_configuration_invalid'}; }

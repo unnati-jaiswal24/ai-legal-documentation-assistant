@@ -45,7 +45,7 @@ export async function explainSingleClause({clauseId,clauseVersionId,clauseTitle,
   try {
     const retrieved=retrieveClauseSources({clauseId,clauseVersionId,clauseTitle,legalText,sources});
     const basis=retrieved.some(s=>s.sourceType==='ACT_SECTION')?'reviewed_clause_and_sources':'clause_only';
-    const output=await runStructured({...options,context:{...options.context,retrievedSourceIds:retrieved.map(s=>s.sourceId)},provider:'ollama',feature:'clause-explanation',input:{clauseId:String(clauseId),title:clauseTitle,legalText,basis,sources:retrieved},schema:groundedExplanationSchema(clauseId,retrieved),semantic:o=>{
+    const output=await runStructured({...options,context:{...options.context,retrievedSourceIds:retrieved.map(s=>s.sourceId)},feature:'clause-explanation',input:{clauseId:String(clauseId),title:clauseTitle,legalText,basis,sources:retrieved},schema:groundedExplanationSchema(clauseId,retrieved),semantic:o=>{
       const prose=[o.summary,o.practicalEffect,...o.thingsToCheck].join(' ');
       return o.clauseId===String(clauseId)&&o.sourceIds.includes(retrieved[0].sourceId)&&(basis==='clause_only'||o.sourceIds.some(id=>retrieved.some(s=>s.sourceId===id&&s.sourceType==='ACT_SECTION')))&&validateCitations(o.sourceIds,retrieved)&&validExplanationProse(prose,retrieved.filter(source=>o.sourceIds.includes(source.sourceId)));
     }});

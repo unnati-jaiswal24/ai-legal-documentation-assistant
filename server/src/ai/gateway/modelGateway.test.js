@@ -76,7 +76,7 @@ test('intake permits only template fields, typed values and user-grounded eviden
  const {state}=memoryDatabase();const draft=state.draft,a=audit();draft.fieldValues[1].value='60000';let calls=0;
  const payload={fieldSuggestions:[{fieldKey:'fee_amount',value:80000,confidence:0.9,evidence:'INR 80000'}],missingFieldKeys:['client_name'],nextQuestion:'Who is the client?'};
  const options={draft,db:a.db,context:{userId:draft.userId},fetchImpl:async()=>{calls++;return response(payload);}};
- const input={draftId:draft.draftId,message:'The fee is INR 80000',history:[],consent:true,consentVersion:'ai-consent:v3'};
+ const input={draftId:draft.draftId,message:'The fee is INR 80000',history:[],consent:true,consentVersion:'ai-consent:v4'};
  const result=await intakeChat(input,options);assert.equal(result.status,'ready');assert.equal(result.fieldSuggestions[0].value,'80000');assert.equal(result.extracted_fields,undefined);assert.equal(draft.fieldValues[1].value,'60000');assert.equal(a.rows[0].userId,draft.userId);assert.equal(a.rows[0].draftId,draft.draftId);
  for(const suggestion of [{...payload.fieldSuggestions[0],fieldKey:'legalText'},{...payload.fieldSuggestions[0],value:-1},{...payload.fieldSuggestions[0],evidence:'User never said this'}]){const bad=await intakeChat(input,{...options,fetchImpl:async()=>response({...payload,fieldSuggestions:[suggestion]})});assert.equal(bad.errorCode,'invalid_provider_response');}
  const blocked=await intakeChat({...input,history:[{role:'assistant',content:'Aadhaar 5489 1234 5678'}]},options);assert.equal(blocked.errorCode,'personal_data_blocked');assert.equal(calls,1);

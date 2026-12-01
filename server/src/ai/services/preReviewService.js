@@ -47,7 +47,7 @@ export async function preReviewVersion({draftId,versionNo,userId,consent},{db=pr
  const input={...identity,fields:safeFields.map(f=>({...f,value:redactClause(f.value,snapshot.fields)})),clauses,sources,templateJurisdictions:template.states.map(s=>s.stateCode),deterministicWarnings:checks.warnings};
  if(containsPersonalData(JSON.stringify({fields:input.fields,clauses,sources})))return {status:'unavailable',...identity,errorCode:'personal_data_blocked'};
  try {
-  const generated=await runStructured({...options,includeRunMetadata:true,db,provider:'ollama',feature:'pre-review',context:{userId,draftId,documentVersionId:version.versionId,documentContentHash:version.contentHash,retrievedSourceIds:sources.map(s=>s.sourceId)},input,schema:preReviewSchema,semantic:o=>{
+  const generated=await runStructured({...options,includeRunMetadata:true,db,feature:'pre-review',context:{userId,draftId,documentVersionId:version.versionId,documentContentHash:version.contentHash,retrievedSourceIds:sources.map(s=>s.sourceId)},input,schema:preReviewSchema,semantic:o=>{
    if(new Set(o.findings.map(f=>f.id)).size!==o.findings.length)return false;
    return o.findings.every(f=>new Set(f.clauseIds).size===f.clauseIds.length&&f.clauseIds.every(id=>clauses.some(c=>c.id===id))&&new Set(f.fieldKeys).size===f.fieldKeys.length&&f.fieldKeys.every(k=>Object.hasOwn(snapshot.fields,k))&&validateCitations(f.sourceIds,sources)&&f.sourceIds.every(id=>sources.some(s=>s.sourceId===id&&f.clauseIds.includes(s.clauseId)))&&!/(https?:|www\.|\b(?:section|article)\s+\d|\b(?:illegal|invalid|enforceable|legally binding|legally valid|approved|compliant)\b)/i.test(`${f.message} ${f.reviewQuestion}`));
   }});

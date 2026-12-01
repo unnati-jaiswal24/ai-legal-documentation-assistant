@@ -176,7 +176,7 @@ export default function AiChatbox({
                   The platform is running in safe mode. You can still complete and generate agreements using our verified questionnaire forms and templates.
                 </p>
                 <p className="mt-4 text-[11px] text-[#838c82] dark:text-[#8f998e]">
-                  An administrator can enable the local model service. You can continue completing the questionnaire manually.
+                  An administrator can enable the AI service. You can continue completing the questionnaire manually.
                 </p>
               </div>
             ) : (
@@ -382,7 +382,7 @@ export default function AiChatbox({
                       {inputText.trim().length} / {MAX_MESSAGE_LENGTH}
                     </span>
                   </div>
-                  {inputText.trim().length > MAX_MESSAGE_LENGTH && <p role="alert" className="mt-2 text-xs text-red-700 dark:text-red-300">Your text has been kept in full. Send it in sections of up to {MAX_MESSAGE_LENGTH.toLocaleString()} characters so the local model has room to process it.</p>}
+                  {inputText.trim().length > MAX_MESSAGE_LENGTH && <p role="alert" className="mt-2 text-xs text-red-700 dark:text-red-300">Your text has been kept in full. Send it in sections of up to {MAX_MESSAGE_LENGTH.toLocaleString()} characters so the AI service can process it.</p>}
                 </footer>
               </>
             )}

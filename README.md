@@ -15,6 +15,8 @@ An AI-assisted platform that helps Indian freelancers and small businesses draft
 
 **Reviewed templates · Deterministic rules · Retrieval-grounded AI**
 
+Groq setup and hosting preparation: [use Groq without an Ollama server](docs/groq-setup.md).
+
 Unified roles (2026-11-19): [client, administrator, and expert dashboards](docs/expert-consolidation.md).
 
 Notifications (2026-11-19): [client/expert events, review replies, and live inbox](docs/notifications.md).

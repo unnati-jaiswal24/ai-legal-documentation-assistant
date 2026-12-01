@@ -153,7 +153,7 @@ export default function Preview() {
             className="mt-1 h-4 w-4 rounded accent-[#45674c]"
           />
           <span>
-            I agree to send my saved agreement answers to the configured AI service to create a non-binding report summary. The server masks common identifiers and name fields first, but other agreement details are sent to the configured AI provider. Do not include highly sensitive information.
+            I agree to send my saved agreement answers to the AI service to create a non-binding report summary. The server masks common identifiers and name fields first, but other agreement details are sent for processing. When Groq is used, those details are sent to Groq outside our server. Do not include highly sensitive information.
           </span>
         </label>
       </div>

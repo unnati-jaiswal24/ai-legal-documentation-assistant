@@ -17,11 +17,12 @@ export function modelConfig(env = process.env) {
     if(!privateHost)throw Object.assign(new Error('Invalid AI configuration.'),{code:'ai_configuration_invalid'});
   }
   const provider = env.AI_PROVIDER || 'ollama'; // An API key alone never selects cloud AI.
-  if (!['ollama','gemini'].includes(provider)) throw Object.assign(new Error('Invalid AI configuration.'), { code: 'ai_configuration_invalid' });
+  if (!['ollama','groq','gemini'].includes(provider)) throw Object.assign(new Error('Invalid AI configuration.'), { code: 'ai_configuration_invalid' });
   return {
     enabled: env.AI_ENABLED !== 'false', provider, production: env.NODE_ENV === 'production',
     baseUrl: baseUrl.replace(/\/$/, ''), chatModel: env.OLLAMA_CHAT_MODEL || env.OLLAMA_MODEL || 'llama3.2:3b',
     embeddingModel: env.OLLAMA_EMBEDDING_MODEL || null,
+    groqModel: env.GROQ_MODEL || 'openai/gpt-oss-20b',
     geminiModel: env.GEMINI_MODEL || 'gemini-2.5-flash', geminiReportModel: env.GEMINI_REPORT_MODEL || env.GEMINI_MODEL || 'gemini-2.5-flash',
     maxConcurrent:bounded(env,'AI_MAX_CONCURRENT_REQUESTS',1,1,8),queueLimit:bounded(env,'AI_QUEUE_LIMIT',8,0,100),
     timeoutMs: bounded(env,'AI_REQUEST_TIMEOUT_MS',30000,100,120000),

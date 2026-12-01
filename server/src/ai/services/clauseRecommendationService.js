@@ -20,7 +20,7 @@ export async function recommendClauses(draft,{consent=false,...options}={}) {
   if(!clauses.length||!Object.keys(fields).length)return {status:'ready',recommendations:[],disclaimer:'No eligible optional clauses or saved evidence are available. Manual choices remain available.'};
   const input={fields,documentType:draft.template.documentType.typeName,templateJurisdictions:(draft.template.states||[]).map(s=>s.stateCode),clauses,ruleDecisions:rules.decisions.map(({clauseId,effect})=>({clauseId,effect}))};
   if(containsPersonalData(JSON.stringify(input)))return {status:'unavailable',errorCode:'personal_data_blocked'};
-  const output=await runStructured({...options,provider:'ollama',context:{...options.context,draftId:draft.draftId,retrievedSourceIds:clauses.map(c=>`CV${c.clauseVersionId}`)},feature:'clause-recommendation',input,schema:recommendationSchema,semantic:o=>{
+  const output=await runStructured({...options,context:{...options.context,draftId:draft.draftId,retrievedSourceIds:clauses.map(c=>`CV${c.clauseVersionId}`)},feature:'clause-recommendation',input,schema:recommendationSchema,semantic:o=>{
    if(new Set(o.recommendations.map(r=>r.templateClauseId)).size!==o.recommendations.length)return false;
    return o.recommendations.every(r=>clauses.some(c=>c.templateClauseId===r.templateClauseId)&&new Set(r.evidenceFieldKeys).size===r.evidenceFieldKeys.length&&r.evidenceFieldKeys.every(k=>Object.hasOwn(fields,k))&&!/(https?:|www\.|\b(?:section|article)\s+\d|\b(?:legally valid|legally binding|enforceable)\b)/i.test(r.reason));
   }});

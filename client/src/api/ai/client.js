@@ -130,9 +130,9 @@ export async function sendIntakeChat(request) {
       const messages = {
         invalid_provider_response: 'The model could not produce supported suggestions. Try sending the details in smaller sections.',
         input_too_large: 'This message and its template exceed the model’s input budget. Send a shorter section of your details.',
-        timeout: 'The local model took too long to respond. Try a shorter message or retry after it has warmed up.',
-        provider_unavailable: 'The local AI model is unavailable. Check that Ollama is running.',
-        ai_overloaded: 'The local model is busy. Wait a moment and retry.',
+        timeout: 'The AI service took too long to respond. Try a shorter message or retry shortly.',
+        provider_unavailable: 'The AI service is temporarily unavailable. Please try again later.',
+        ai_overloaded: 'The AI service is busy. Wait a moment and retry.',
       };
       throw new AiError(messages[code] || errJson.error || `AI service returned error HTTP ${res.status}`, code, res.status);
     }
@@ -191,10 +191,10 @@ export async function explainClause(request) {
       const code = errJson.code || errJson.errorCode || 'HTTP_ERROR';
       const messages = {
         invalid_provider_response: 'The model returned an explanation that could not be verified against this clause’s sources. Retry, or read the reviewed wording and sources.',
-        timeout: 'The local model took too long to explain this clause. Please retry.',
-        model_not_available: 'The configured explanation model is not installed in Ollama.',
-        provider_unavailable: 'The local explanation model is unavailable. Check that Ollama is running.',
-        ai_overloaded: 'The local model is busy. Wait a moment and retry.',
+        timeout: 'The AI service took too long to explain this clause. Please retry.',
+        model_not_available: 'The configured explanation model is unavailable.',
+        provider_unavailable: 'The AI explanation service is temporarily unavailable.',
+        ai_overloaded: 'The AI service is busy. Wait a moment and retry.',
       };
       throw new AiError(messages[code] || errJson.error || `HTTP ${res.status}`, code, res.status);
     }
