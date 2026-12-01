@@ -2,7 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
 import { createAiRouter } from "../routes/aiRoutes.js";
-import { explainQuestionnaireFields, explainReviewedClauses } from "./aiService.js";
+import { explainQuestionnaireFields as fieldsService, explainReviewedClauses as clausesService } from "./aiService.js";
+
+const auditDb={aiRun:{create:async()=>({runId:'test-run'}),update:async()=>({})}};
+const explainQuestionnaireFields=(input,options)=>fieldsService(input,{db:auditDb,...options});
+const explainReviewedClauses=(input,options)=>clausesService(input,{db:auditDb,...options});
 
 const clause = {
   id: "clause-1",
@@ -156,7 +160,7 @@ test("does not send student-feedback or unreviewed clauses", async () => {
   assert.equal(called, false);
 });
 
-test("returns only structured explanations for supplied reviewed clauses", async () => {
+test("rejects outputs referencing unrequested clauses", async () => {
   const client = fakeClient({
     explanations: [
       { clauseId: "clause-1", explanation: "This explains when the fee is due." },
@@ -164,11 +168,7 @@ test("returns only structured explanations for supplied reviewed clauses", async
     ],
   });
   const result = await explainReviewedClauses([clause], { consent: true, enabled: true, client });
-  assert.deepEqual(result, {
-    status: "ready",
-    explanations: [{ clauseId: "clause-1", explanation: "This explains when the fee is due." }],
-    errorCode: null,
-  });
+  assert.deepEqual(result, {status:'unavailable',explanations:[],errorCode:'invalid_provider_response'});
 });
 
 test("blocks clauses containing common personal-data patterns before provider calls", async () => {
@@ -209,7 +209,7 @@ test("development endpoint validates and returns generic guidance without agreem
   app.use("/api/ai", createAiRouter({
     enabled: true,
     explainFields: async (fieldKeys, options) => {
-      calledWith = { fieldKeys, options };
+      calledWith = { fieldKeys, options: {consent:options.consent} };
       return {
         status: "ready",
         guidance: [{ fieldKey: "scope_description", explanation: "Describe the work.", questions: [] }],

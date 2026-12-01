@@ -3,7 +3,7 @@ import { Navigate, useParams } from 'react-router-dom';
 
 const dashboards = {
   client: lazy(() => import('./ClientDashboard')),
-  student: lazy(() => import('./StudentDashboard')),
+  expert: lazy(() => import('./ExpertDashboard')),
   admin: lazy(() => import('./AdminDashboard')),
 };
 

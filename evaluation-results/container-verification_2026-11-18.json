@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "image": "saraldocs:local-verification",
+  "imageId": "sha256:8f7df136bda1282f3e134c02534dc5882684cc7afe527e9b3052653cf722e1e1",
+  "postgres": "postgres (PostgreSQL) 16.16 (Debian 16.16-1.pgdg12+1)",
+  "checks": [
+    "pg16 migrations and synthetic seed",
+    "HTTPS reverse proxy and database readiness",
+    "cookie-only signup and secure attributes",
+    "CSRF and administrator role enforcement",
+    "deterministic generation and immutable download with AI disabled",
+    "owned snapshot access and production review policy gate",
+    "non-root read-only runtime and metadata-only logs"
+  ],
+  "createdAt": "2026-11-18T15:07:06.382Z",
+  "scope": "local synthetic production-mode verification; target infrastructure still requires validation",
+  "verifiedSourceCommit": "16a29fe4f28fc5866c15a024deaf11b2c43f2ddc"
+}

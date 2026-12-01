@@ -37,6 +37,7 @@ export default function AiChatbox({
     loading,
     error,
     aiStatus,
+    hasConsent,
     showConsentModal,
     setShowConsentModal,
     grantConsent,
@@ -60,7 +61,8 @@ export default function AiChatbox({
   }, [isOpen]);
 
   const handleSend = () => {
-    if (!inputText.trim() || loading) return;
+    if (!inputText.trim() || loading || inputText.trim().length > MAX_MESSAGE_LENGTH) return;
+    if (!hasConsent) { setShowConsentModal(true); return; }
     const textToSend = inputText;
     setInputText('');
     clearSensitiveWarning();
@@ -174,7 +176,7 @@ export default function AiChatbox({
                   The platform is running in safe mode. You can still complete and generate agreements using our verified questionnaire forms and templates.
                 </p>
                 <p className="mt-4 text-[11px] text-[#838c82] dark:text-[#8f998e]">
-                  When an administrator configures the backend AI key, interactive intake will activate automatically.
+                  An administrator can enable the AI service. You can continue completing the questionnaire manually.
                 </p>
               </div>
             ) : (
@@ -201,7 +203,7 @@ export default function AiChatbox({
                       <div className="mt-4 flex flex-wrap justify-center gap-1.5">
                         {[
                           'I am drafting a web design contract for ₹75,000.',
-                          'Who owns the intellectual property after payment?',
+                          'The project includes source files and design assets.',
                           'Include a 30-day payment term and mutual NDA.',
                         ].map((promptText) => (
                           <button
@@ -258,6 +260,7 @@ export default function AiChatbox({
                             </div>
                           )}
 
+                          {msg.fieldSuggestions?.length>0&&<a href="#ai-field-suggestions" onClick={()=>{if(isDocked)onClose();}} className="mt-3 block text-xs font-semibold underline">Review and confirm saved suggestions</a>}
                           {/* Still Missing Checklist */}
                           {msg.missing_fields && msg.missing_fields.length > 0 && (
                             <div className="mt-2.5 rounded-lg bg-[#f8f9f6] p-2 dark:bg-[#222c23]">
@@ -268,7 +271,7 @@ export default function AiChatbox({
                                 {msg.missing_fields.map((field) => (
                                   <li key={field} className="flex items-center gap-1 text-[10px] text-[#6d776c] dark:text-[#a2aca1]">
                                     <span className="h-1 w-1 rounded-full bg-[#8b948a]" />
-                                    <span>{field}</span>
+                                    <span>{field.replaceAll("_"," ")}</span>
                                   </li>
                                 ))}
                               </ul>
@@ -321,7 +324,7 @@ export default function AiChatbox({
                 {error && (
                   <div className="border-t border-[#f0c3be] bg-[#fff5f4] px-4 py-2.5 text-xs text-[#8c2b22] dark:border-[#532b27] dark:bg-[#2d1715] dark:text-[#f29f98]">
                     <div className="flex items-center justify-between">
-                      <span className="truncate pr-2">{error}</span>
+                      <span role="alert" className="min-w-0 whitespace-normal break-words pr-2 leading-5">{error}</span>
                       <Button size="sm" variant="outline" onClick={retryLastMessage} className="shrink-0">
                         <RotateCcw size={12} /> Retry
                       </Button>
@@ -357,7 +360,6 @@ export default function AiChatbox({
                       value={inputText}
                       onChange={(e) => setInputText(e.target.value)}
                       onKeyDown={handleKeyDown}
-                      maxLength={MAX_MESSAGE_LENGTH}
                       rows={2}
                       placeholder="Ask about terms or describe your agreement details..."
                       aria-label="Type your drafting question or agreement details"
@@ -366,7 +368,7 @@ export default function AiChatbox({
                     <button
                       type="button"
                       onClick={handleSend}
-                      disabled={!inputText.trim() || loading}
+                      disabled={!inputText.trim() || loading || inputText.trim().length > MAX_MESSAGE_LENGTH}
                       className="absolute bottom-2.5 right-2.5 flex h-7 w-7 items-center justify-center rounded-lg bg-[#31583b] text-white transition-opacity hover:bg-[#26472e] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#779779] dark:text-[#101a12]"
                       aria-label="Send message"
                     >
@@ -376,10 +378,11 @@ export default function AiChatbox({
 
                   <div className="mt-1.5 flex items-center justify-between text-[10px] text-[#868f84] dark:text-[#8d968b]">
                     <span>Enter to send · Shift+Enter for newline</span>
-                    <span className={inputText.length > MAX_MESSAGE_LENGTH * 0.9 ? 'text-[#a3382c] font-semibold' : ''}>
-                      {inputText.length} / {MAX_MESSAGE_LENGTH}
+                    <span className={inputText.trim().length > MAX_MESSAGE_LENGTH * 0.9 ? 'text-[#a3382c] font-semibold' : ''}>
+                      {inputText.trim().length} / {MAX_MESSAGE_LENGTH}
                     </span>
                   </div>
+                  {inputText.trim().length > MAX_MESSAGE_LENGTH && <p role="alert" className="mt-2 text-xs text-red-700 dark:text-red-300">Your text has been kept in full. Send it in sections of up to {MAX_MESSAGE_LENGTH.toLocaleString()} characters so the AI service can process it.</p>}
                 </footer>
               </>
             )}

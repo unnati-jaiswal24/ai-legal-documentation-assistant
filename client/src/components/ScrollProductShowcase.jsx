@@ -47,7 +47,7 @@ function DraftCanvas({ stage }) {
           </span>
           Freelance service agreement
         </div>
-        <span className="rounded-full border border-[#e2e5dc] bg-white px-2.5 py-1 text-[9px] text-[#747d72] dark:border-[#39443a] dark:bg-[#202820] dark:text-[#b7c0b5]">
+        <span className="text-[10px] font-medium text-[#747d72] dark:text-[#aab3a9]">
           {stages[stage].status}
         </span>
       </div>

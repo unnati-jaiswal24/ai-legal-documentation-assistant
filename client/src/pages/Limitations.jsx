@@ -8,7 +8,6 @@ export default function Limitations() {
     <main className="mx-auto max-w-4xl px-5 py-12 sm:px-8 sm:py-16">
       <Link to="/" className="mb-7 inline-flex items-center gap-2 text-xs font-medium text-[#718472] hover:underline dark:text-[#a9c5a9]"><ArrowLeft size={14} /> Back to SaralDocs</Link>
       <PageHeader
-        eyebrow="Please read"
         title="Important limitations."
         description="SaralDocs is a drafting and information tool. It is not a law firm and does not provide legal advice or legal representation."
       />

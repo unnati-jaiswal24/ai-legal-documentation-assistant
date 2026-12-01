@@ -24,7 +24,7 @@ test("report endpoint validates consent and returns the structured report", asyn
   const endpoint = await startServer(t, createAiRouter({
     reportsEnabled: true,
     createReport: async (input, options) => {
-      received = { input, options };
+      received = { input, options: {consent:options.consent} };
       return {
         status: "ready",
         report: { title: input.templateTitle, overview: "The project is to design a website.", sections: [] },

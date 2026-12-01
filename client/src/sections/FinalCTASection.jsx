@@ -2,9 +2,11 @@ import { ArrowRight, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import Reveal from '../components/Reveal';
+import useStartAgreement from '../hooks/useStartAgreement';
 
 export default function FinalCTASection() {
   const reduceMotion = useReducedMotion();
+  const { startAgreement } = useStartAgreement();
   return (
     <section className="px-5 pb-20 pt-10 sm:px-8 sm:pb-24">
       <Reveal className="mx-auto max-w-6xl">
@@ -43,12 +45,13 @@ export default function FinalCTASection() {
               variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}
               transition={{ duration: reduceMotion ? 0 : 0.5, ease: 'easeOut' }}
             >
-            <Link
-              to="/signup"
+            <button
+              type="button"
+              onClick={startAgreement}
               className="group mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#f6f5ee] px-6 py-3 text-sm font-semibold text-[#263d2c] transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
             >
               Create your agreement <ArrowRight className="transition-transform duration-200 group-hover:translate-x-1" size={16} />
-            </Link>
+            </button>
             </motion.div>
           </motion.div>
         </div>

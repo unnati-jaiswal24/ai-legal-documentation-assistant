@@ -1,0 +1,60 @@
+# Production candidate. Place behind a trusted HTTPS reverse proxy; do not publish DB/Ollama ports.
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [private]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  api:
+    build:
+      context: .
+      args:
+        RELEASE_COMMIT: ${RELEASE_COMMIT:?Set the full release Git commit}
+    image: saraldocs:${RELEASE_TAG:?Set immutable RELEASE_TAG}
+    restart: unless-stopped
+    env_file: ${PRODUCTION_ENV_FILE:-.env.production}
+    ports: ["127.0.0.1:4000:4000"]
+    networks: [private, ingress]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    depends_on:
+      postgres: {condition: service_healthy}
+    stop_grace_period: 15s
+  mail-worker:
+    image: saraldocs:${RELEASE_TAG:?Set immutable RELEASE_TAG}
+    command: ["npm", "run", "worker:mail"]
+    env_file: ${PRODUCTION_ENV_FILE:-.env.production}
+    restart: unless-stopped
+    networks: [private, mail-egress]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    profiles: [mail]
+    depends_on:
+      postgres: {condition: service_healthy}
+    stop_grace_period: 30s
+  ollama:
+    image: ollama/ollama:${OLLAMA_IMAGE_TAG:?Pin a tested Ollama image tag}
+    restart: unless-stopped
+    networks: [private]
+    volumes: [ollamadata:/root/.ollama]
+    profiles: [local-inference]
+networks:
+  private: {internal: true}
+  ingress: {}
+  mail-egress: {}
+volumes:
+  pgdata:
+  ollamadata:

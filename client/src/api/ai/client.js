@@ -4,7 +4,7 @@
  * Never leaks API keys or logs private messages in production builds.
  */
 
-import { isAiEnabled, isMockMode, API_BASE_URL, hasUserConsented } from './config';
+import { AI_CONSENT_VERSION, isAiEnabled, isMockMode, API_BASE_URL, hasUserConsented } from './config';
 import { mockIntakeChat, mockExplainClause } from './mockAdapter';
 
 export class AiError extends Error {
@@ -98,18 +98,18 @@ export async function sendIntakeChat(request) {
   }
 
   // Otherwise, invoke backend API contract
-  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
   const headers = {
     'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 
   try {
     const res = await fetch(`${API_BASE_URL}/ai/intake-chat`, {
       method: 'POST',
       headers,
+      credentials: 'include',
       body: JSON.stringify({
         draftId: request.draftId,
+        consentVersion: AI_CONSENT_VERSION,
         message: request.message,
         history: (request.history || []).map((m) => ({ role: m.role, content: m.content })),
         consent: true,
@@ -125,21 +125,24 @@ export async function sendIntakeChat(request) {
     }
 
     if (!res.ok) {
-      // If the backend endpoint does not exist yet (404/503), fall back gracefully to mock adapter
-      if (res.status === 404 || res.status === 503) {
-        devLog(`Backend endpoint not available (${res.status}); using mock fallback`);
-        return mockIntakeChat(request);
-      }
       const errJson = await res.json().catch(() => ({}));
-      throw new AiError(errJson.error || `AI service returned error HTTP ${res.status}`, 'HTTP_ERROR', res.status);
+      const code = errJson.code || errJson.errorCode || 'HTTP_ERROR';
+      const messages = {
+        invalid_provider_response: 'The model could not produce supported suggestions. Try sending the details in smaller sections.',
+        input_too_large: 'This message and its template exceed the model’s input budget. Send a shorter section of your details.',
+        timeout: 'The AI service took too long to respond. Try a shorter message or retry shortly.',
+        provider_unavailable: 'The AI service is temporarily unavailable. Please try again later.',
+        ai_overloaded: 'The AI service is busy. Wait a moment and retry.',
+      };
+      throw new AiError(messages[code] || errJson.error || `AI service returned error HTTP ${res.status}`, code, res.status);
     }
 
-    return await res.json();
+    const result = await res.json();
+    if (result.status !== 'ready') throw new AiError('AI assistance is unavailable.', result.errorCode || 'SERVICE_UNAVAILABLE');
+    return result;
   } catch (error) {
     if (error instanceof AiError) throw error;
-    // Network failure (server down or offline) -> fallback to mock adapter
-    devLog('Network failure calling backend; using mock fallback');
-    return mockIntakeChat(request);
+    throw new AiError('AI intake is unavailable. Continue filling the questionnaire manually.', 'SERVICE_UNAVAILABLE');
   }
 }
 
@@ -162,20 +165,19 @@ export async function explainClause(request) {
     return mockExplainClause(request);
   }
 
-  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
   const headers = {
     'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 
   try {
     const res = await fetch(`${API_BASE_URL}/ai/explain-clause`, {
       method: 'POST',
       headers,
+      credentials: 'include',
+      signal: request.signal,
       body: JSON.stringify({
         clauseId: request.clauseId,
-        clauseTitle: request.clauseTitle,
-        legalText: request.legalText,
+        draftId: request.draftId,
         consent: true,
       }),
     });
@@ -185,18 +187,23 @@ export async function explainClause(request) {
     }
 
     if (!res.ok) {
-      if (res.status === 404 || res.status === 503) {
-        devLog(`Backend endpoint not available (${res.status}); using mock fallback`);
-        return mockExplainClause(request);
-      }
       const errJson = await res.json().catch(() => ({}));
-      throw new AiError(errJson.error || `HTTP ${res.status}`, 'HTTP_ERROR', res.status);
+      const code = errJson.code || errJson.errorCode || 'HTTP_ERROR';
+      const messages = {
+        invalid_provider_response: 'The model returned an explanation that could not be verified against this clause’s sources. Retry, or read the reviewed wording and sources.',
+        timeout: 'The AI service took too long to explain this clause. Please retry.',
+        model_not_available: 'The configured explanation model is unavailable.',
+        provider_unavailable: 'The AI explanation service is temporarily unavailable.',
+        ai_overloaded: 'The AI service is busy. Wait a moment and retry.',
+      };
+      throw new AiError(messages[code] || errJson.error || `HTTP ${res.status}`, code, res.status);
     }
 
-    return await res.json();
+    const result = await res.json();
+    if (result.status !== 'ready') throw new AiError('AI assistance is unavailable.', result.errorCode || 'SERVICE_UNAVAILABLE');
+    return result;
   } catch (error) {
     if (error instanceof AiError) throw error;
-    devLog('Network failure in explainClause; using mock fallback');
-    return mockExplainClause(request);
+    throw new AiError('AI explanations are unavailable. Read the reviewed clause instead.', 'SERVICE_UNAVAILABLE');
   }
 }

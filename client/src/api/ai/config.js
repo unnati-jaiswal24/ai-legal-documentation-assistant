@@ -22,17 +22,17 @@ export function isAiEnabled() {
 
 /**
  * Mock mode flag: whether to use realistic local mock responses.
- * Defaults to true so developers and reviewers can use the UI before API keys are connected.
+ * Disabled by default and always disabled in production. Explicit development mocks are for UI testing only.
  */
 export function isMockMode() {
-  if (env.VITE_AI_MOCK_MODE === undefined) return true;
+  if (env.PROD || env.VITE_AI_MOCK_MODE === undefined) return false;
   return String(env.VITE_AI_MOCK_MODE).toLowerCase() === 'true';
 }
 
 /**
  * Storage key for AI user consent
  */
-export const AI_CONSENT_STORAGE_KEY = 'saraldocs_ai_consent_v1';
+export const AI_CONSENT_STORAGE_KEY = 'saraldocs_ai_consent_v4';
 
 /**
  * Check if the user has given consent for AI features.
@@ -74,3 +74,5 @@ export function getAiConfigStatus() {
   }
   return 'configured';
 }
+
+export const AI_CONSENT_VERSION = 'ai-consent:v4';

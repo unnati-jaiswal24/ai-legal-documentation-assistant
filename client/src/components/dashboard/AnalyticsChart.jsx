@@ -53,7 +53,7 @@ export default function AnalyticsChart({ title, description, data, series, range
           })}
           {data.map((item, index) => {
             const x = padding + (index * (width - padding * 2)) / Math.max(data.length - 1, 1);
-            return <text key={item.month || index} x={x} y={height - 3} textAnchor="middle" fontSize="9" fill="#92998f">{item.month}</text>;
+            return <text key={item.month || index} x={x} y={height - 3} textAnchor="middle" fontSize="9" fill="#92998f">{item.month || item.label}</text>;
           })}
         </svg>
       </div>

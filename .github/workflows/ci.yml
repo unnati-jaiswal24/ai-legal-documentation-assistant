@@ -1,0 +1,105 @@
+name: SaralDocs CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    name: Test & Build Pipeline
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: saraldocs_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Install server dependencies
+        working-directory: ./server
+        run: npm ci
+
+      - name: Validate Prisma Schema & Generate Client
+        working-directory: ./server
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/saraldocs_test
+        run: |
+          npx prisma validate
+          npx prisma generate
+          npx prisma migrate deploy
+
+      - name: Audit server dependencies
+        working-directory: ./server
+        run: npm audit --audit-level=high
+
+      - name: Run Server Unit Tests
+        working-directory: ./server
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/saraldocs_test
+          JWT_SECRET: test_ci_jwt_secret_key_12345
+          RUN_DATABASE_TESTS: "true"
+        run: npm test
+
+      - name: Install client dependencies
+        working-directory: ./client
+        run: npm ci
+
+      - name: Audit production client dependencies
+        working-directory: ./client
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Run Client Unit Tests
+        working-directory: ./client
+        run: npm test
+
+      - name: Validate synthetic AI evaluation dataset
+        working-directory: ./server
+        run: npm run ai:eval -- --validate-only
+
+      - name: Build Client Production Bundle
+        working-directory: ./client
+        env:
+          VITE_API_BASE_URL: /api
+        run: npm run build
+
+
+      - name: Install browser test runtime
+        working-directory: ./client
+        run: npx playwright install --with-deps chromium
+
+      - name: Run synthetic full-stack browser journeys
+        working-directory: ./client
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/saraldocs_test
+        run: npm run test:e2e

@@ -27,7 +27,7 @@ export default function FAQSection() {
     <section id="faq" className="scroll-mt-24 bg-[#f0f1eb] px-5 py-20 dark:bg-[#171e18] sm:px-8 sm:py-24">
       <div className="mx-auto max-w-4xl">
         <Reveal>
-          <SectionHeading badge="A few helpful notes" title="Questions, answered plainly." />
+          <SectionHeading title="Questions, answered plainly." />
         </Reveal>
         <Reveal>
           <Card className="px-5 py-2 sm:px-8">

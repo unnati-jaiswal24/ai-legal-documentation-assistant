@@ -13,7 +13,8 @@ import {
   isAiEnabled,
 } from '../api/ai/config';
 
-export const MAX_MESSAGE_LENGTH = 1000;
+import { MAX_MESSAGE_LENGTH, intakeHistory } from '../api/ai/intakeLimits';
+export { MAX_MESSAGE_LENGTH } from '../api/ai/intakeLimits';
 
 export default function useAiAssistant({ draftId = null, onFieldsExtracted = null } = {}) {
   const [messages, setMessages] = useState([]);
@@ -42,8 +43,8 @@ export default function useAiAssistant({ draftId = null, onFieldsExtracted = nul
   }, []);
 
   const sendMessage = useCallback(
-    async (text) => {
-      if (!text || !text.trim()) return;
+    async (text, { retry = false } = {}) => {
+      if (loading || !text || !text.trim()) return;
       const trimmed = text.trim();
 
       // Enforce character length limit
@@ -79,7 +80,7 @@ export default function useAiAssistant({ draftId = null, onFieldsExtracted = nul
         timestamp: Date.now(),
       };
 
-      setMessages((prev) => [...prev, userMessage]);
+      if (!retry) setMessages((prev) => [...prev, userMessage]);
       setLoading(true);
       setError(null);
 
@@ -87,7 +88,7 @@ export default function useAiAssistant({ draftId = null, onFieldsExtracted = nul
         const response = await sendIntakeChat({
           draftId,
           message: trimmed,
-          history: [...messages, userMessage],
+          history: intakeHistory(messages, retry, trimmed),
           consent: true,
         });
 
@@ -95,8 +96,9 @@ export default function useAiAssistant({ draftId = null, onFieldsExtracted = nul
           id: `assistant-${Date.now()}`,
           role: 'assistant',
           content: response.reply_text,
+          fieldSuggestions: response.fieldSuggestions,
           extracted_fields: response.extracted_fields,
-          missing_fields: response.missing_fields,
+          missing_fields: response.missingFieldKeys || response.missing_fields,
           next_question: response.next_question,
           needs_legal_review: Boolean(response.needs_legal_review),
           disclaimer: response.disclaimer,
@@ -105,9 +107,10 @@ export default function useAiAssistant({ draftId = null, onFieldsExtracted = nul
 
         setMessages((prev) => [...prev, assistantMessage]);
 
-        // Notify parent if fields were extracted
-        if (response.extracted_fields && onFieldsExtracted) {
-          onFieldsExtracted(response.extracted_fields);
+        // Proposals remain separate from answers until the user explicitly confirms.
+        if (onFieldsExtracted) {
+          const proposals = response.fieldSuggestions || Object.entries(response.extracted_fields || {}).map(([fieldKey,value])=>({fieldKey,value,confidence:null,evidence:'Development mock suggestion'}));
+          onFieldsExtracted(proposals);
         }
       } catch (err) {
         if (err instanceof AiConsentRequiredError) {
@@ -124,13 +127,13 @@ export default function useAiAssistant({ draftId = null, onFieldsExtracted = nul
         setLoading(false);
       }
     },
-    [draftId, messages, onFieldsExtracted],
+    [draftId, messages, onFieldsExtracted, loading],
   );
 
   const retryLastMessage = useCallback(() => {
     const lastUserMessage = [...messages].reverse().find((m) => m.role === 'user');
     if (lastUserMessage) {
-      sendMessage(lastUserMessage.content);
+      sendMessage(lastUserMessage.content, { retry: true });
     }
   }, [messages, sendMessage]);
 

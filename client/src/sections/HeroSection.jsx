@@ -61,21 +61,8 @@ export default function HeroSection() {
             visible: { transition: { staggerChildren: 0.12, delayChildren: 0.08 } },
           }}
         >
-          <motion.div
-            variants={{
-              hidden: { opacity: 0, y: 12, scale: 0.97 },
-              visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] } },
-            }}
-            className="inline-flex items-center gap-2 rounded-full border border-[#e1e4dc] bg-white/70 px-3.5 py-2 text-xs font-medium text-[#576358] shadow-sm dark:border-[#354037] dark:bg-[#1b231c] dark:text-[#c0cbbf]"
-          >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#e8f0e7] text-[#45674c] dark:bg-[#314634] dark:text-[#b2d0b6]">
-              <Check size={12} />
-            </span>
-            Thoughtful agreements for independent work
-          </motion.div>
-
           <motion.h1
-            className="mt-7 max-w-[660px] font-serif text-[2.8rem] leading-[1.04] tracking-[-0.045em] text-[#202820] dark:text-[#f1f3ee] sm:text-6xl lg:text-[4.35rem]"
+            className="max-w-[660px] font-serif text-[2.8rem] leading-[1.04] tracking-[-0.045em] text-[#202820] dark:text-[#f1f3ee] sm:text-6xl lg:text-[4.35rem]"
             variants={headingVariants}
             aria-label="Good work deserves a clear agreement."
           >

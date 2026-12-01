@@ -6,8 +6,8 @@ export default function AiStatusIndicator({ status = null, className = '', showL
 
   const configs = {
     configured: {
-      label: 'AI Connected',
-      title: 'AI assistant is connected and ready to assist.',
+      label: 'AI Enabled',
+      title: 'AI assistance is enabled. Model availability is checked when you request help.',
       icon: CheckCircle2,
       dotClass: 'bg-[#40714c]',
       badgeClass: 'bg-[#edf5ee] text-[#31583b] border-[#c2dec6] dark:bg-[#1f2f22] dark:text-[#a5d8ac] dark:border-[#2f4f34]',

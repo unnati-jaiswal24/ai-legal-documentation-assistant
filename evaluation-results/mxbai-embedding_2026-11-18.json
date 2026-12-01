@@ -1,0 +1,51 @@
+{
+  "model": "mxbai-embed-large:latest",
+  "sourceFingerprint": "c7cb63b50f94c0e44e76db68d7d0ef6ab687b303a9a4b15ebf18eb96e144009c",
+  "createdAt": "2026-11-18T14:40:19.118Z",
+  "dimensions": 1024,
+  "sourceCount": 5,
+  "queryCount": 5,
+  "top1Accuracy": 1,
+  "recallAt3": 1,
+  "totalDurationMs": 1191,
+  "rows": [
+    {
+      "expected": "payment",
+      "topResult": "payment",
+      "top1Correct": true,
+      "recallAt3": 1,
+      "durationMs": 26
+    },
+    {
+      "expected": "confidentiality",
+      "topResult": "confidentiality",
+      "top1Correct": true,
+      "recallAt3": 1,
+      "durationMs": 23
+    },
+    {
+      "expected": "termination",
+      "topResult": "termination",
+      "top1Correct": true,
+      "recallAt3": 1,
+      "durationMs": 25
+    },
+    {
+      "expected": "ip",
+      "topResult": "ip",
+      "top1Correct": true,
+      "recallAt3": 1,
+      "durationMs": 27
+    },
+    {
+      "expected": "scope",
+      "topResult": "scope",
+      "top1Correct": true,
+      "recallAt3": 1,
+      "durationMs": 25
+    }
+  ],
+  "reviewed": false,
+  "releaseEligible": false,
+  "scope": "Synthetic semantic ranking proxy, not legal relevance approval or full relational/lexical/vector retrieval evaluation"
+}

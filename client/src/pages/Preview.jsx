@@ -9,13 +9,13 @@ import Card from '../components/Card';
 import ClauseCard from '../components/ClauseCard';
 import LimitationsNotice from '../components/LimitationsNotice';
 import PageHeader from '../components/PageHeader';
-import StepBar from '../components/StepBar';
 import { EmptyState, ErrorState, LoadingState } from '../components/StatePanel';
 import ClauseExplanationPanel from '../components/ai/ClauseExplanationPanel';
 import AiConsentDialog from '../components/ai/AiConsentDialog';
 import AiStatusIndicator from '../components/ai/AiStatusIndicator';
 import { hasUserConsented, setUserConsent } from '../api/ai/config';
 import useAsyncData from '../hooks/useAsyncData';
+import { useAuth } from '../auth/AuthContext';
 
 function unwrapClauses(response) {
   return Array.isArray(response) ? response : response?.clauses || [];
@@ -42,6 +42,7 @@ function reportFields(draft) {
 
 export default function Preview() {
   const { id } = useParams();
+  const { logout } = useAuth();
   const navigate = useNavigate();
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState('');
@@ -53,7 +54,7 @@ export default function Preview() {
     const [draftResponse, clausesResponse] = await Promise.all([fetchDraft(id), api.clauses(id)]);
     return { draft: unwrapDraft(draftResponse), clauses: unwrapClauses(clausesResponse) };
   }, [id]);
-  const { data: preview, loading, error, reload } = useAsyncData(loadPreview);
+  const { data: preview, loading, error, errorStatus, reload } = useAsyncData(loadPreview);
 
   const handleExplain = (clause) => {
     if (!hasUserConsented()) {
@@ -70,26 +71,43 @@ export default function Preview() {
   };
 
   async function generate() {
-    if (!reportConsent) return;
     setGenerating(true);
     setGenerateError('');
     try {
-      const reportInput = {
-        templateTitle: preview.draft?.template?.title || 'Freelance service agreement',
-        fields: reportFields(preview.draft),
-      };
-      const result = await generateDraftReport(reportInput);
+      // 1. Generate version in database
+      await api.generate(id);
+
+      // 2. If user consented to AI report, also generate AI summary
+      let reportData = null;
+      if (reportConsent) {
+        try {
+          const reportInput = {
+            templateTitle: preview.draft?.template?.title || 'Freelance service agreement',
+            fields: reportFields(preview.draft),
+          };
+          const result = await generateDraftReport(reportInput);
+          reportData = { ...result.report, fields: reportInput.fields };
+        } catch {
+          // AI report is optional informational bonus
+        }
+      }
+
       navigate(`/drafts/${id}/documents`, {
-        state: { report: { ...result.report, fields: reportInput.fields } },
+        state: { report: reportData },
       });
     } catch (requestError) {
-      setGenerateError(requestError.message || 'The report could not be generated.');
+      setGenerateError(requestError.message || 'The agreement could not be generated.');
     } finally {
       setGenerating(false);
     }
   }
 
   if (loading) return <LoadingState label="Loading agreement clauses…" />;
+  if (error && errorStatus === 404) return <EmptyState
+    title="draft unavailable"
+    description="you are not yet authorised to view this"
+    action={<div className="flex flex-wrap justify-center gap-4"><Link className="app-link" to="/dashboard">Back to my dashboard</Link><Link className="app-link" to="/reviews">Review Requests</Link><button type="button" className="app-link" onClick={async () => { await logout(); navigate('/login'); }}>Sign in with another account</button></div>}
+  />;
   if (error) return <ErrorState message={error} onRetry={reload} />;
   const items = preview?.clauses || [];
 
@@ -105,22 +123,22 @@ export default function Preview() {
       />
 
       <ClauseExplanationPanel
+        key={`${id}:${explainingClause?.id || "none"}`}
         isOpen={Boolean(explainingClause) && !consentOpen}
         clause={explainingClause}
+        draftId={id}
         onClose={() => setExplainingClause(null)}
         onRequestConsent={() => setConsentOpen(true)}
       />
 
-      <StepBar id={id} active="preview" />
       <PageHeader
-        eyebrow="Agreement preview"
         title="Read through the clauses."
         description="Review the wording and available source details returned for this draft’s template."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <AiStatusIndicator />
-            <Button onClick={generate} disabled={generating || !reportConsent}>
-              <Download size={14} /> {generating ? 'Preparing…' : 'Generate report'}
+            <Button onClick={generate} disabled={generating}>
+              <Download size={14} /> {generating ? 'Generating…' : 'Generate agreement'}
             </Button>
           </div>
         }
@@ -135,7 +153,7 @@ export default function Preview() {
             className="mt-1 h-4 w-4 rounded accent-[#45674c]"
           />
           <span>
-            I agree to send my saved agreement answers to Google Gemini to create a non-binding report summary. The server masks common identifiers and name fields first, but other agreement details are sent to the configured AI provider. Do not include highly sensitive information.
+            I agree to send my saved agreement answers to the AI service to create a non-binding report summary. The server masks common identifiers and name fields first, but other agreement details are sent for processing. When Groq is used, those details are sent to Groq outside our server. Do not include highly sensitive information.
           </span>
         </label>
       </div>

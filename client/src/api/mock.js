@@ -51,15 +51,15 @@ export const mockTemplate = {
     {
       id: 'f-fee',
       fieldKey: 'fee_amount',
-      labelPlain: 'Total contractual fee (INR)',
+      labelPlain: 'Agreed total fee (INR)',
       dataType: 'number',
       isRequired: true,
       displayOrder: 6,
     },
     {
-      id: 'f-pay-days',
+      id: 'f-payment-days',
       fieldKey: 'payment_days',
-      labelPlain: 'Invoice payment timeline (days)',
+      labelPlain: 'Payment window (days)',
       dataType: 'number',
       isRequired: true,
       displayOrder: 7,
@@ -67,31 +67,31 @@ export const mockTemplate = {
     {
       id: 'f-ip',
       fieldKey: 'ip_arrangement',
-      labelPlain: 'Intellectual property ownership arrangement',
+      labelPlain: 'Intellectual property ownership',
       dataType: 'text',
-      isRequired: true,
+      isRequired: false,
       displayOrder: 8,
     },
     {
       id: 'f-nda',
       fieldKey: 'include_nda',
-      labelPlain: 'Include mutual confidentiality terms',
+      labelPlain: 'Include confidentiality / NDA clause',
       dataType: 'boolean',
       isRequired: false,
       displayOrder: 9,
     },
     {
-      id: 'f-notice',
+      id: 'f-notice-days',
       fieldKey: 'notice_days',
-      labelPlain: 'Termination notice period (days)',
+      labelPlain: 'Notice period for termination (days)',
       dataType: 'number',
       isRequired: true,
       displayOrder: 10,
     },
     {
-      id: 'f-law',
+      id: 'f-governing-law',
       fieldKey: 'governing_law',
-      labelPlain: 'Governing state law (e.g., Karnataka, Maharashtra, Delhi)',
+      labelPlain: 'Governing state law',
       dataType: 'text',
       isRequired: true,
       displayOrder: 11,
@@ -104,53 +104,77 @@ export const mockTemplate = {
       isRequired: true,
       displayOrder: 12,
     },
+    {
+      id: 'f-arbitration-city',
+      fieldKey: 'arbitration_city',
+      labelPlain: 'Arbitration jurisdiction city (India)',
+      dataType: 'text',
+      isRequired: true,
+      displayOrder: 13,
+    },
+    {
+      id: 'f-milestones',
+      fieldKey: 'milestone_breakdown',
+      labelPlain: 'Payment milestones & terms',
+      dataType: 'text',
+      isRequired: false,
+      displayOrder: 14,
+    },
+    {
+      id: 'f-revision-limit',
+      fieldKey: 'revision_limit',
+      labelPlain: 'Included revision rounds',
+      dataType: 'number',
+      isRequired: false,
+      displayOrder: 15,
+    },
   ],
   clauses: [
     {
       id: 'c-parties',
-      title: 'Parties',
-      plainText: 'Identifies the people or entities entering the freelance agreement.',
-      legalText: 'This agreement is made between the Freelancer and the Client identified above as an independent contractor relationship under the Indian Contract Act, 1872.',
+      title: 'Identification of parties',
+      plainText: 'Names the client and the independent contractor entering into this agreement.',
+      legalText: 'This Freelance Service Agreement is made and entered into on {{effective_date}} by and between {{freelancer_name}} (hereinafter referred to as the "Contractor") and {{client_name}} (hereinafter referred to as the "Client").',
       position: 1,
-      source: 'Indian Contract Act, 1872, Sec. 2',
+      source: 'Indian Contract Act, 1872, Sec. 10',
     },
     {
       id: 'c-scope',
-      title: 'Scope of work & deliverables',
-      plainText: 'Describes the agreed services, milestones, and deliverables.',
-      legalText: 'The Freelancer shall provide the services and deliverables described herein in a professional manner in accordance with the agreed timelines.',
+      title: 'Scope of work and deliverables',
+      plainText: 'Defines exactly what tasks, deliverables, and standards are expected.',
+      legalText: 'The Contractor agrees to provide the following professional services: {{scope_description}}. The deliverables to be submitted include: {{deliverables}}.',
       position: 2,
-      source: 'Reviewed Template Library v1.0',
+      source: 'Indian Contract Act, 1872',
     },
     {
       id: 'c-payment',
-      title: 'Payment & fees',
-      plainText: 'Describes the agreed compensation and invoice settlement period.',
-      legalText: 'The Client will pay the agreed fee within the stipulated payment days upon receipt of a valid invoice. All applicable statutory deductions or taxes shall apply per Indian law.',
+      title: 'Consideration and payment terms',
+      plainText: 'Sets out the payment amount in INR and milestone schedules.',
+      legalText: 'In full consideration for the performance of the services, the Client agrees to pay the Contractor the total fee of INR {{total_fee}}, payable according to the following milestones: {{milestone_breakdown}}.',
       position: 3,
-      source: 'Indian Contract Act, 1872, Sec. 73',
+      source: 'Indian Contract Act, 1872, Sec. 2(d)',
+    },
+    {
+      id: 'c-revisions',
+      title: 'Revisions and modifications',
+      plainText: 'Outlines the number of feedback rounds included before additional charges apply.',
+      legalText: 'The Contractor shall provide up to {{revision_limit}} rounds of constructive revisions. Any work beyond this threshold shall be treated as an additional scope change subject to agreed supplemental fees.',
+      position: 4,
+      source: 'Industry Standard Commercial Terms',
     },
     {
       id: 'c-ip',
-      title: 'Intellectual property rights',
-      plainText: 'Clarifies who owns the final work product upon complete payment.',
-      legalText: 'Upon receipt of full payment, all intellectual property rights in the final deliverables shall transfer to the Client. The Freelancer retains rights to pre-existing background materials.',
-      position: 4,
-      source: 'Copyright Act, 1957, Sec. 17',
-    },
-    {
-      id: 'c-confidentiality',
-      title: 'Confidentiality',
-      plainText: 'Protects private business and technical information shared during the project.',
-      legalText: 'Both parties agree to keep all proprietary information, materials, and trade secrets confidential and not disclose them to third parties without prior written consent.',
+      title: 'Intellectual property ownership',
+      plainText: 'Specifies that upon full payment, the client owns the finished deliverables while the freelancer retains portfolio rights.',
+      legalText: 'Upon receipt of full payment from the Client, the Contractor assigns all right, title, and interest in the final deliverables to the Client. The Contractor reserves the moral right to display non-confidential deliverables in their professional portfolio.',
       position: 5,
-      source: 'Reviewed Template Library v1.0',
+      source: 'Indian Copyright Act, 1957, Sec. 17 & 19',
     },
     {
       id: 'c-termination',
       title: 'Termination',
       plainText: 'Explains the notice period and steps required if either party wishes to end the contract.',
-      legalText: 'Either party may terminate this agreement by providing the agreed written notice period. The Client shall pay for all satisfactory work completed up to the termination date.',
+      legalText: 'Either party may terminate this agreement by providing {{termination_notice_days}} days written notice. The Client shall pay for all satisfactory work completed up to the termination date.',
       position: 6,
       source: 'Indian Contract Act, 1872, Sec. 39',
     },
@@ -158,7 +182,7 @@ export const mockTemplate = {
       id: 'c-dispute',
       title: 'Governing law & dispute resolution',
       plainText: 'Specifies the Indian jurisdiction and arbitration procedures for resolving disputes.',
-      legalText: 'This agreement shall be governed by the laws of India. Any dispute arising under this agreement shall be settled through mutual negotiation, failing which through arbitration in the agreed city under the Arbitration and Conciliation Act, 1996.',
+      legalText: 'This agreement shall be governed by the laws of India. Any dispute arising under this agreement shall be settled through mutual negotiation, failing which through arbitration in {{arbitration_city}} under the Arbitration and Conciliation Act, 1996.',
       position: 7,
       source: 'Arbitration and Conciliation Act, 1996',
     },
@@ -168,59 +192,124 @@ export const mockTemplate = {
 export const mockTypes = [{ id: 'type-freelance', name: 'Freelance Service Agreement' }];
 export const mockExperts = [{ id: 'expert-1', name: 'Advocate Priya Rao', specialization: 'Indian Contract Law & IT Agreements', isAvailable: true }];
 
-// Persistent state cache across browser reloads
-const STORAGE_DRAFTS_KEY = 'saraldocs_mock_drafts_v1';
-
-function loadPersistedDrafts() {
-  if (typeof localStorage === 'undefined') return [];
+// Clean up legacy global key so old shared drafts never leak to new users
+if (typeof localStorage !== 'undefined') {
   try {
-    const raw = localStorage.getItem(STORAGE_DRAFTS_KEY);
+    localStorage.removeItem('saraldocs_mock_drafts_v1');
+  } catch {}
+}
+
+export function getCurrentUserId() {
+  if (typeof localStorage === 'undefined') return 'anonymous';
+  try {
+    const raw = localStorage.getItem('mock-user');
+    if (raw) {
+      const u = JSON.parse(raw);
+      if (u?.id) return u.id;
+      if (u?.email) return u.email;
+    }
+  } catch {}
+  return 'anonymous';
+}
+
+function getUserDraftsKey(userId) {
+  const uid = userId || getCurrentUserId();
+  return `saraldocs_drafts_user_${uid}`;
+}
+
+let _inMemoryDrafts = [];
+
+export function getUserDrafts(userId) {
+  if (typeof localStorage === 'undefined') {
+    return _inMemoryDrafts;
+  }
+  try {
+    const raw = localStorage.getItem(getUserDraftsKey(userId));
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
   }
 }
 
-function persistDrafts(drafts) {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    localStorage.setItem(STORAGE_DRAFTS_KEY, JSON.stringify(drafts));
-  } catch {
-    // Ignore storage limits
+export function persistUserDrafts(drafts, userId) {
+  if (typeof localStorage === 'undefined') {
+    _inMemoryDrafts = Array.isArray(drafts) ? drafts : [];
+    return;
   }
+  try {
+    localStorage.setItem(getUserDraftsKey(userId), JSON.stringify(drafts));
+  } catch {}
 }
 
 export const mockState = {
-  drafts: loadPersistedDrafts(),
+  get drafts() {
+    if (typeof localStorage === 'undefined') {
+      return _inMemoryDrafts;
+    }
+    return getUserDrafts();
+  },
+  set drafts(val) {
+    if (typeof localStorage === 'undefined') {
+      _inMemoryDrafts = Array.isArray(val) ? val : [];
+    } else {
+      persistUserDrafts(val);
+    }
+  },
   consultations: [],
   versions: {},
 };
 
-export function newMockDraft(templateId = mockTemplate.id) {
+export function newMockDraft(templateId = mockTemplate.id, fullTemplate = null) {
+  const userId = getCurrentUserId();
+  const tpl = fullTemplate || mockTemplate;
+  const drafts = getUserDrafts(userId);
+  // Count existing drafts of same template type to generate a unique number
+  const sameType = drafts.filter((x) => x.templateId === templateId).length;
+  const draftNumber = sameType + 1;
+  const baseTitle = tpl.title || 'Freelance Service Agreement';
+  const typeName = tpl.typeName || tpl.documentType?.name || baseTitle;
   const d = {
     id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `draft-${Date.now()}`,
+    userId,
     templateId,
     status: 'in_progress',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    template: mockTemplate,
+    template: {
+      ...tpl,
+      // Store a unique display title; typeName stays as-is for the Type column
+      title: draftNumber > 1 ? `${baseTitle} #${draftNumber}` : baseTitle,
+      typeName,
+    },
     values: [],
   };
-  mockState.drafts.unshift(d);
-  persistDrafts(mockState.drafts);
+  drafts.unshift(d);
+  persistUserDrafts(drafts, userId);
   return d;
 }
 
 export function getMockDraft(id) {
-  return mockState.drafts.find((d) => d.id === id) || null;
+  const userId = getCurrentUserId();
+  const drafts = getUserDrafts(userId);
+  return drafts.find((d) => d.id === id) || null;
 }
 
 export function saveMockDraftValues(id, values) {
-  const draft = getMockDraft(id);
+  const userId = getCurrentUserId();
+  const drafts = getUserDrafts(userId);
+  const draft = drafts.find((d) => d.id === id);
   if (draft) {
     draft.values = values;
     draft.updatedAt = new Date().toISOString();
-    persistDrafts(mockState.drafts);
+    persistUserDrafts(drafts, userId);
   }
   return { values };
+}
+
+export function deleteMockDraft(id) {
+  const userId = getCurrentUserId();
+  const drafts = getUserDrafts(userId);
+  const filtered = drafts.filter((d) => String(d.id) !== String(id));
+  persistUserDrafts(filtered, userId);
+  return { success: true };
 }

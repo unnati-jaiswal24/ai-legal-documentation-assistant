@@ -42,7 +42,6 @@ export default function HowItWorksSection() {
       <div className="mx-auto max-w-7xl">
         <Reveal>
           <SectionHeading
-            badge="A calmer process"
             title="A clear path from idea to agreement."
             description="A guided way to put the important parts of your freelance project in writing."
           />

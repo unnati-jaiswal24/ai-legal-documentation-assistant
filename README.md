@@ -15,6 +15,32 @@ An AI-assisted platform that helps Indian freelancers and small businesses draft
 
 **Reviewed templates · Deterministic rules · Retrieval-grounded AI**
 
+Groq setup and hosting preparation: [use Groq without an Ollama server](docs/groq-setup.md).
+
+Unified roles (2026-11-19): [client, administrator, and expert dashboards](docs/expert-consolidation.md).
+
+Notifications (2026-11-19): [client/expert events, review replies, and live inbox](docs/notifications.md).
+
+Local dashboards (2026-11-18): [admin and reviewer database connections, actions, and AI integration](docs/local-dashboards.md).
+
+Implementation status (2026-11-17): the sections below include the original product
+roadmap. See the [verified architecture](docs/current-architecture.md) and
+[Phase 0/1 completion report](docs/phase-0-1-report.md) for implemented behavior,
+snapshot migration, verification results, and remaining limitations.
+The [Phase 2 report](docs/phase-2-report.md) covers clause versioning, frozen legal
+sources, pinned template clauses, and the safe database setup workflow.
+The [Phase 3 report](docs/phase-3-report.md) covers the Admin Template Studio at
+
+Phase 4: [deterministic template rules](docs/template-rules.md) and
+[implementation report](docs/phase-4-report.md).
+
+Step 5: [bounded AI subsystem](docs/ai-subsystem.md) and
+[delivery report](docs/phase-5-report.md).
+
+Step 6: [durable field confirmation and provenance](docs/field-provenance.md) and
+[delivery report](docs/phase-6-report.md).
+`/admin/templates` and the verified-expert review queue at `/legal-review/studio`.
+
 [Overview](#-overview) · [Features](#-key-features) · [Architecture](#-architecture) · [Roadmap](#-interactive-project-roadmap) · [Security](#-privacy--security)
 
 </div>
@@ -767,9 +793,9 @@ Contributions to the platform are welcome, particularly in areas such as:
 
 ## 📌 Project Status
 
-**Current status:** Planning
+**Current status:** Local release candidate; production rollout gated.
 
-The initial priority is to define the reviewed freelance agreement template, API contracts, clause library, and deterministic validation rules before building the end-to-end workflow.
+Core template management, immutable document versions, deterministic rules, bounded AI assistance and version-bound human review are implemented. See [implementation status](docs/implementation-status.md) for verification and remaining production gates.
 
 Features described as planned are not represented as completed or legally approved.
 
@@ -782,3 +808,23 @@ Features described as planned are not represented as completed or legally approv
 *Making basic contract drafting easier to understand — without pretending that AI replaces legal expertise.*
 
 </div>
+
+Step 7: [approved legal retrieval](docs/legal-retrieval.md) and [report](docs/phase-7-report.md).
+
+Step 8: [grounded clause explanations report](docs/phase-8-report.md).
+
+Step 9: [optional-clause recommendation report](docs/phase-9-report.md).
+
+Step 10: [saved-version advisory AI pre-review report](docs/phase-10-report.md).
+
+Step 11: [version-bound human review and lifecycle](docs/phase-11-report.md).
+
+Step 12: [synthetic AI evaluation and model comparison](docs/phase-12-report.md).
+
+Step 13: [production security preparation](docs/phase-13-report.md) and [privacy decisions](docs/production-privacy.md).
+
+Step 14: [E2E journeys and observability verification](docs/phase-14-report.md).
+
+Step 15: [controlled rollout preparation](docs/phase-15-report.md) and [production runbook](docs/production-runbook.md).
+
+Final release engineering: [password recovery](docs/password-recovery.md), [verification report](docs/remaining-work-report.md), and [everything needed for production completion](docs/production-completion-checklist.md).

@@ -30,7 +30,7 @@ export function mapReviewRequestRows(requests, documents, users, clients, studen
       ...request,
       documentTitle: documentsById.get(request.documentId)?.title || 'Document',
       clientName: usersById.get(client?.userId)?.fullName || 'Client',
-      studentName: usersById.get(student?.userId)?.fullName || (request.studentId ? 'Law student' : 'Unassigned'),
+      studentName: usersById.get(student?.userId)?.fullName || (request.studentId ? 'Expert' : 'Unassigned'),
     };
   });
 }
@@ -41,7 +41,7 @@ export function mapStudentRows(students, users, universities, expertiseAreas) {
   const expertiseById = new Map(expertiseAreas.map((expertise) => [expertise.id, expertise]));
   return students.map((student) => ({
     ...student,
-    name: usersById.get(student.userId)?.fullName || 'Law student',
+    name: usersById.get(student.userId)?.fullName || 'Expert',
     email: usersById.get(student.userId)?.email || '',
     university: universitiesById.get(student.universityId)?.name || 'University',
     expertise: student.expertiseIds.map((id) => expertiseById.get(id)?.name).filter(Boolean),

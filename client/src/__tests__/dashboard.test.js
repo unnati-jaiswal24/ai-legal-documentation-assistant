@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dashboardNavigation, dashboardPath } from '../components/dashboard/dashboardNavigation.js';
+import { dashboardNavigation, dashboardPath, activeDashboardSection } from '../components/dashboard/dashboardNavigation.js';
 import { documents } from '../data/mockDocuments.js';
 import { reviewRequests } from '../data/mockReviews.js';
 import { clientProfiles, commonUsers, studentProfiles } from '../data/mockUsers.js';
@@ -8,13 +8,25 @@ import { createReviewRequest } from '../services/reviewService.js';
 import { mapReviewRequestRows, mapStudentRows } from '../utils/dashboardMappers.js';
 
 test('role dashboards expose exactly the three requested roles and working section paths', () => {
-  assert.deepEqual(Object.keys(dashboardNavigation).sort(), ['admin', 'client', 'student']);
+  assert.deepEqual(Object.keys(dashboardNavigation).sort(), ['admin', 'client', 'expert']);
+  assert.equal(dashboardNavigation.client.filter(item=>/Review/.test(item.label)&&item.path.startsWith('review-')).length,1);
+  assert.equal(dashboardNavigation.client.find(item=>item.path==='review-requests').label,'Reviews');
   assert.equal(dashboardPath('client', 'review-requests'), '/dashboard/client/review-requests');
-  assert.equal(dashboardPath('student', 'active-reviews'), '/dashboard/student/active-reviews');
+  assert.equal(dashboardPath('expert', 'active-reviews'), '/dashboard/expert/active-reviews');
   assert.equal(dashboardPath('admin', 'verification'), '/dashboard/admin/verification');
   for (const role of Object.keys(dashboardNavigation)) {
     assert.equal(dashboardNavigation[role][0].label, 'Dashboard');
   }
+});
+
+test('dashboard navigation resolves document, review and studio pages to the same role menu', () => {
+  for (const [path, section] of [['/reviews','review-requests'],['/reviews/saved-request','review-requests'],['/drafts/owned/request-review','review-requests'],['/drafts/owned/documents','documents'],['/documents/owned/preview','documents'],['/documents/new','create-document'],['/experts','experts'],['/consultations','consultations'],['/profile','profile'],['/settings','settings'],['/workspace',''],['/dashboard/client/review-history','review-requests']]) assert.equal(activeDashboardSection('client',path),section,path);
+  assert.equal(activeDashboardSection('client','/reviews','?view=review-history'),'review-requests');
+  assert.equal(activeDashboardSection('expert','/reviews/saved-request'),'review-requests');
+  assert.equal(activeDashboardSection('admin','/reviews/saved-request'),'reviews');
+  assert.equal(activeDashboardSection('admin','/admin/clauses/1'),'/admin/templates');
+  assert.equal(activeDashboardSection('expert','/legal-review/studio/templates/1'),'/legal-review/studio');
+  assert.equal(activeDashboardSection('client','/unknown'),null);
 });
 
 test('mock document and review resources reference existing normalized entities', () => {
@@ -66,6 +78,6 @@ test('mock review service refuses to assign an unverified student', async () => 
       description: 'Please review this agreement before it is sent.',
       requestedCompletionAt: '2026-11-25T18:00:00.000Z',
     }),
-    /Only verified students can be selected as reviewers/,
+    /Only verified experts can be selected as reviewers/,
   );
 });

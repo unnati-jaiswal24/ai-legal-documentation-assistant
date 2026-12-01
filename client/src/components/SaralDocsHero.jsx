@@ -35,7 +35,7 @@ function AgreementReveal({ progress }) {
               <p className="mt-0.5 text-[8px] text-[#858c82] dark:text-[#a3ada2]">Draft · updated just now</p>
             </div>
           </div>
-          <span className="rounded-full bg-[#edf3ec] px-2.5 py-1 text-[8px] font-medium text-[#55775d] dark:bg-[#2b3c2e] dark:text-[#b2d0b6]">
+          <span className="text-[10px] font-medium text-[#55775d] dark:text-[#b2d0b6]">
             In review
           </span>
         </div>

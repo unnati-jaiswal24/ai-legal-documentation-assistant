@@ -24,7 +24,7 @@ export default function AiConsentDialog({ isOpen, onConsent, onCancel }) {
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="w-full max-w-lg rounded-2xl border border-[#e2e5dc] bg-white p-6 shadow-2xl outline-none dark:border-[#344236] dark:bg-[#1a231c] sm:p-7"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#e2e5dc] bg-white p-6 shadow-2xl outline-none dark:border-[#344236] dark:bg-[#1a231c] sm:p-7"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -52,17 +52,19 @@ export default function AiConsentDialog({ isOpen, onConsent, onCancel }) {
 
         <div id="ai-consent-description" className="mt-4 space-y-3 text-xs leading-5 text-[#596358] dark:text-[#c4cec3]">
           <p>
-            To assist you with drafting and explaining contract clauses, the platform uses an AI model. Under the{' '}
-            <strong>Digital Personal Data Protection Act, 2023 (DPDPA)</strong> and our data minimization principles:
+            AI assistance proposes questionnaire values and explains reviewed clauses. You control which suggestions become answers.
+          </p>
+          <p>
+            When Groq is enabled, the content described below is sent to Groq for processing outside our server. Common identifier detection is not exhaustive; avoid sharing confidential or identifying details.
           </p>
           <ul className="space-y-2 rounded-xl bg-[#f8f9f6] p-3.5 dark:bg-[#212b23]">
             <li className="flex items-start gap-2">
               <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#40714c]" />
-              <span><strong>What is sent:</strong> Non-sensitive agreement terms (e.g. project deliverables, timelines, payment schedules) and clause identifiers.</span>
+              <span><strong>What is sent:</strong> Your intake message and recent conversation, allowed questionnaire field definitions, or the reviewed clause text and its source excerpts.</span>
             </li>
             <li className="flex items-start gap-2">
               <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#40714c]" />
-              <span><strong>What is never sent:</strong> Aadhaar numbers, PAN numbers, bank accounts, or identity documents.</span>
+              <span><strong>Do not include:</strong> Aadhaar numbers, PAN numbers, bank accounts, or identity documents. Common identifier patterns are blocked, but detection is not exhaustive.</span>
             </li>
             <li className="flex items-start gap-2">
               <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#40714c]" />
@@ -71,7 +73,7 @@ export default function AiConsentDialog({ isOpen, onConsent, onCancel }) {
           </ul>
           <p className="flex items-center gap-1.5 text-[11px] text-[#788177] dark:text-[#a3ada2]">
             <Lock size={12} className="shrink-0" />
-            Your inputs are processed in-session and not used to train public models.
+            The server saves proposed values, their short supporting quotes, and request metadata with your draft so you can review them later. Conversation history is not saved by our server. Groq handles received content under its own data policy. Confirm and save each suggestion explicitly before it becomes an answer.
           </p>
         </div>
 

@@ -1,0 +1,29 @@
+{
+  "createdAt": "2026-11-18T14:52:13.969Z",
+  "serverAllDependencies": {
+    "info": 0,
+    "low": 0,
+    "moderate": 0,
+    "high": 0,
+    "critical": 0,
+    "total": 0
+  },
+  "clientProductionDependencies": {
+    "info": 0,
+    "low": 0,
+    "moderate": 0,
+    "high": 0,
+    "critical": 0,
+    "total": 0
+  },
+  "clientIncludingBuildDependencies": {
+    "info": 0,
+    "low": 0,
+    "moderate": 0,
+    "high": 5,
+    "critical": 0,
+    "total": 5
+  },
+  "unpatchedAdvisory": "https://github.com/advisories/GHSA-fc5q-39xc-vjpf",
+  "scope": "Server dependencies and compiled-browser runtime; build-tool exception still requires security review."
+}

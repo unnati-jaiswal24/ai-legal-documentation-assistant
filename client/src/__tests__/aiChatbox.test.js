@@ -35,7 +35,7 @@ describe('AI Chatbox Component States', () => {
     assert.ok(html.includes('Notice:'));
     assert.ok(html.includes('AI provides drafting assistance, not legal advice'));
     assert.ok(html.includes('Indian Freelance Agreement Intake'));
-    assert.ok(html.includes('0<!-- --> / <!-- -->1000') || html.includes('1000'));
+    assert.ok(html.includes('0<!-- --> / <!-- -->8000') || html.includes('8000'));
     assert.ok(html.includes('Enter to send · Shift+Enter for newline'));
   });
 
@@ -51,7 +51,7 @@ describe('AI Chatbox Component States', () => {
 
   it('renders status indicators for configured, mock, not_configured, and error states', () => {
     const configuredHtml = renderToString(React.createElement(AiStatusIndicator, { status: 'configured' }));
-    assert.ok(configuredHtml.includes('AI Connected'));
+    assert.ok(configuredHtml.includes('AI Enabled'));
 
     const mockHtml = renderToString(React.createElement(AiStatusIndicator, { status: 'mock' }));
     assert.ok(mockHtml.includes('Mock Mode'));

@@ -88,12 +88,10 @@ export default function Dashboard() {
   return (
     <div>
       <PageHeader
-        eyebrow="Your workspace"
         title={name ? `Welcome back, ${name}.` : 'Welcome to your workspace.'}
         description={user?.email ? `${user.email} · Keep your freelance agreements moving, one clear step at a time.` : 'Keep your freelance agreements moving, one clear step at a time.'}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <AiStatusIndicator />
             <Button variant="outline" onClick={() => setChatOpen((prev) => !prev)}>
               <Bot size={15} /> {chatOpen ? 'Close assistant' : 'AI drafting assistant'}
             </Button>

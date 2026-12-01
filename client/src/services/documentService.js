@@ -1,16 +1,3 @@
-import { dashboardMockStore } from '../data/dashboardMockStore';
-import { documentTypes } from '../data/mockDocuments';
-
-export async function listDocuments() {
-  return {
-    documents: structuredClone(dashboardMockStore.documents),
-    documentTypes: structuredClone(documentTypes),
-  };
-}
-
-export async function listClientDocuments(clientId) {
-  return {
-    documents: structuredClone(dashboardMockStore.documents.filter((document) => document.ownerClientId === clientId)),
-    documentTypes: structuredClone(documentTypes),
-  };
-}
+import { call } from '../api/client';
+export async function listDocuments() { const data = await call('/dashboard'); return { documents: data.documents, documentTypes: data.documentTypes }; }
+export async function listClientDocuments(clientId) { const data = await listDocuments(); return { ...data, documents: data.documents.filter(d => d.ownerClientId === clientId) }; }
