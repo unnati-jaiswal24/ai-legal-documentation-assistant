@@ -1,13 +1,17 @@
-require('dotenv').config();
-const fs = require('fs');
 const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const PDFDocument = require('pdfkit');
+const { OAuth2Client } = require('google-auth-library');
 
 const PORT = process.env.PORT || 4000;
 const JWT_SECRET = process.env.JWT_SECRET || 'secret-jwt-key-for-legal-assistant-local';
+const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
+const googleClient = GOOGLE_CLIENT_ID ? new OAuth2Client(GOOGLE_CLIENT_ID) : null;
 
 const app = express();
 
@@ -20,6 +24,8 @@ app.use(express.json());
 // Persistent JSON storage setup
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const STORE_PATH = path.join(DATA_DIR, 'store.json');
+const PDF_DIR = path.join(DATA_DIR, 'pdfs');
+if (!fs.existsSync(PDF_DIR)) fs.mkdirSync(PDF_DIR, { recursive: true });
 
 const INITIAL_TEMPLATES = [
   {
@@ -138,6 +144,17 @@ function saveStore() {
 
 const sign = (user) => jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
 
+function formatUser(user) {
+  return {
+    id: user.id,
+    fullName: user.fullName,
+    email: user.email,
+    preferredLanguage: user.preferredLanguage || 'en',
+    avatarUrl: user.avatarUrl || null,
+    authProvider: user.authProvider || 'password',
+  };
+}
+
 function authMiddleware(req, res, next) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -198,8 +215,7 @@ app.post(['/api/auth/signup', '/api/signup'], async (req, res) => {
   store.users.push(user);
   saveStore();
 
-  const userRes = { id: user.id, fullName: user.fullName, email: user.email, preferredLanguage: user.preferredLanguage };
-  res.status(201).json({ token: sign(user), user: userRes });
+  res.status(201).json({ token: sign(user), user: formatUser(user) });
 });
 
 app.post(['/api/auth/login', '/api/login'], async (req, res) => {
@@ -220,27 +236,93 @@ app.post(['/api/auth/login', '/api/login'], async (req, res) => {
       email: normalizedEmail,
       passwordHash,
       preferredLanguage: 'en',
+      authProvider: 'password',
       createdAt: new Date().toISOString(),
     };
     store.users.push(user);
     saveStore();
   } else {
+    if (!user.passwordHash) {
+      return res.status(401).json({ error: 'This account uses Google Sign-In. Please continue with Google.' });
+    }
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
       return res.status(401).json({ error: 'Incorrect email or password.' });
     }
   }
 
-  const userRes = { id: user.id, fullName: user.fullName, email: user.email, preferredLanguage: user.preferredLanguage };
-  res.json({ token: sign(user), user: userRes });
+  res.json({ token: sign(user), user: formatUser(user) });
+});
+
+app.get('/api/auth/google/config', (req, res) => {
+  res.json({
+    googleEnabled: Boolean(GOOGLE_CLIENT_ID),
+    googleClientId: GOOGLE_CLIENT_ID || null,
+  });
+});
+
+app.post(['/api/auth/google', '/api/google'], async (req, res) => {
+  if (!GOOGLE_CLIENT_ID || !googleClient) {
+    return res.status(503).json({
+      error: 'Google Sign-In is not configured on the server. Add GOOGLE_CLIENT_ID to server/.env and restart the server.',
+    });
+  }
+
+  const { credential } = req.body || {};
+  if (!credential || typeof credential !== 'string') {
+    return res.status(400).json({ error: 'Google ID token (credential) is required.' });
+  }
+
+  let payload;
+  try {
+    const ticket = await googleClient.verifyIdToken({
+      idToken: credential,
+      audience: GOOGLE_CLIENT_ID,
+    });
+    payload = ticket.getPayload();
+  } catch {
+    return res.status(401).json({ error: 'Invalid or expired Google Sign-In token.' });
+  }
+
+  if (!payload || !payload.email || payload.email_verified === false) {
+    return res.status(401).json({ error: 'Google account email could not be verified.' });
+  }
+
+  const normalizedEmail = payload.email.toLowerCase().trim();
+  const fullName = (payload.name || normalizedEmail.split('@')[0]).trim();
+  const avatarUrl = payload.picture || null;
+
+  let user = store.users.find((u) => u.email.toLowerCase() === normalizedEmail);
+  if (!user) {
+    user = {
+      id: `usr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      fullName,
+      email: normalizedEmail,
+      passwordHash: null,
+      preferredLanguage: 'en',
+      avatarUrl,
+      googleSub: payload.sub,
+      authProvider: 'google',
+      createdAt: new Date().toISOString(),
+    };
+    store.users.push(user);
+  } else {
+    user.googleSub = payload.sub;
+    user.authProvider = 'google';
+    if (avatarUrl) user.avatarUrl = avatarUrl;
+    if (!user.fullName) user.fullName = fullName;
+  }
+
+  saveStore();
+  res.json({ token: sign(user), user: formatUser(user) });
 });
 
 app.get('/api/me', authMiddleware, (req, res) => {
   const user = store.users.find((u) => u.id === req.user.id);
   if (!user) {
-    return res.json({ user: { id: req.user.id, fullName: 'User', email: req.user.email, preferredLanguage: 'en' } });
+    return res.json({ user: formatUser({ id: req.user.id, fullName: 'User', email: req.user.email }) });
   }
-  res.json({ user: { id: user.id, fullName: user.fullName, email: user.email, preferredLanguage: user.preferredLanguage } });
+  res.json({ user: formatUser(user) });
 });
 
 app.put('/api/me', authMiddleware, (req, res) => {
@@ -255,7 +337,7 @@ app.put('/api/me', authMiddleware, (req, res) => {
     if (preferredLanguage) user.preferredLanguage = preferredLanguage;
   }
   saveStore();
-  res.json({ user: { id: user.id, fullName: user.fullName, email: user.email, preferredLanguage: user.preferredLanguage } });
+  res.json({ user: formatUser(user) });
 });
 
 // TEMPLATES & TYPES
@@ -383,27 +465,104 @@ app.get('/api/drafts/:id/clauses', (req, res) => {
   res.json(clauses);
 });
 
-app.post('/api/drafts/:id/generate', (req, res) => {
+app.post('/api/drafts/:id/generate', async (req, res) => {
   const draftId = req.params.id;
   const draft = store.drafts.find((d) => d.id === draftId);
+
+  const existing = store.versions[draftId] || [];
+  const versionId = `ver_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const pdfPath = path.join(PDF_DIR, `${versionId}.pdf`);
+
+  // Build PDF
+  const doc = new PDFDocument({ margin: 60, size: 'A4' });
+  const writeStream = fs.createWriteStream(pdfPath);
+  doc.pipe(writeStream);
+
+  const template = draft?.template || INITIAL_TEMPLATES[0];
+  const values = draft?.values || [];
+  const clauses = template.clauses || [];
+  const fields = template.fields || [];
+
+  const getVal = (fieldId) => {
+    const v = values.find((v) => v.fieldId === fieldId);
+    return v ? String(v.value) : '—';
+  };
+
+  // Title
+  doc.fontSize(20).font('Helvetica-Bold').fillColor('#1a1a1a')
+     .text(template.title || 'Legal Agreement', { align: 'center' });
+  doc.moveDown(0.5);
+  doc.fontSize(10).font('Helvetica').fillColor('#555555')
+     .text(`Generated: ${new Date().toLocaleDateString('en-IN')}  |  SaralDocs`, { align: 'center' });
+  doc.moveDown(1.5);
+
+  // Agreement Details
+  doc.fontSize(13).font('Helvetica-Bold').fillColor('#1a1a1a').text('Agreement Details');
+  doc.moveDown(0.3);
+  doc.moveTo(60, doc.y).lineTo(doc.page.width - 60, doc.y).strokeColor('#cccccc').stroke();
+  doc.moveDown(0.5);
+
+  for (const field of fields) {
+    doc.fontSize(9).font('Helvetica-Bold').fillColor('#555555')
+       .text(field.labelPlain || field.fieldKey);
+    doc.fontSize(10).font('Helvetica').fillColor('#111111')
+       .text(getVal(field.id));
+    doc.moveDown(0.3);
+  }
+  doc.moveDown(1);
+
+  // Clauses
+  doc.fontSize(13).font('Helvetica-Bold').fillColor('#1a1a1a').text('Agreement Clauses');
+  doc.moveDown(0.3);
+  doc.moveTo(60, doc.y).lineTo(doc.page.width - 60, doc.y).strokeColor('#cccccc').stroke();
+  doc.moveDown(0.5);
+
+  for (const clause of clauses) {
+    doc.fontSize(11).font('Helvetica-Bold').fillColor('#1a3a1a')
+       .text(`${clause.position}. ${clause.title}`);
+    doc.moveDown(0.2);
+    doc.fontSize(9).font('Helvetica').fillColor('#444444').text(clause.plainText || '');
+    doc.moveDown(0.2);
+    doc.fontSize(9).font('Helvetica').fillColor('#111111').text(clause.legalText || '');
+    if (clause.source) {
+      doc.moveDown(0.1);
+      doc.fontSize(8).font('Helvetica-Oblique').fillColor('#888888')
+         .text(`Source: ${clause.source}`);
+    }
+    doc.moveDown(0.8);
+  }
+
+  // Footer
+  doc.fontSize(8).fillColor('#aaaaaa')
+     .text(
+       'This document was generated by SaralDocs. It is drafting assistance only, not legal advice. Have agreements reviewed by a qualified advocate.',
+       { align: 'center' }
+     );
+
+  doc.end();
+
+  await new Promise((resolve, reject) => {
+    writeStream.on('finish', resolve);
+    writeStream.on('error', reject);
+  });
+
   if (draft) {
     draft.status = 'generated';
     draft.updatedAt = new Date().toISOString();
   }
 
-  const existing = store.versions[draftId] || [];
+  const fileUrl = `/api/documents/${versionId}/download`;
   const newVersion = {
-    id: `ver_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    id: versionId,
     draftId,
     versionNo: existing.length + 1,
-    fileUrl: '#',
+    fileUrl,
     format: 'pdf',
     generatedAt: new Date().toISOString(),
   };
 
   store.versions[draftId] = [newVersion, ...existing];
   saveStore();
-
   res.status(201).json(newVersion);
 });
 
@@ -440,6 +599,17 @@ app.post(['/api/consultations', '/api/drafts/:id/consultations'], (req, res) => 
 
 app.get('/api/consultations', (req, res) => {
   res.json(store.consultations);
+});
+
+// PDF download route
+app.get('/api/documents/:versionId/download', (req, res) => {
+  const pdfPath = path.join(PDF_DIR, `${req.params.versionId}.pdf`);
+  if (!fs.existsSync(pdfPath)) {
+    return res.status(404).json({ error: 'Document not found' });
+  }
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="agreement-${req.params.versionId}.pdf"`);
+  fs.createReadStream(pdfPath).pipe(res);
 });
 
 app.listen(PORT, () => {
