@@ -4,9 +4,10 @@ import { ArrowRight, Scale } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import Button from '../components/Button';
 import FormField from '../components/FormField';
+import GoogleSignInButton from '../components/GoogleSignInButton';
 
 export default function Signup() {
-  const { signup } = useAuth();
+  const { signup, loginWithGoogle } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [values, setValues] = useState({ fullName: '', email: '', password: '' });
@@ -26,6 +27,19 @@ export default function Signup() {
       navigate(location.state?.from || '/dashboard/client', { replace: true });
     } catch (requestError) {
       setError(requestError.message || 'We could not create your account. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleGoogleSuccess(payload) {
+    setError('');
+    setSubmitting(true);
+    try {
+      await loginWithGoogle(payload);
+      navigate(location.state?.from || '/dashboard', { replace: true });
+    } catch (requestError) {
+      setError(requestError.message || 'We could not sign you up with Google. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -67,6 +81,19 @@ export default function Signup() {
                 {submitting ? 'Creating account…' : 'Create account'} <ArrowRight size={15} />
               </Button>
             </form>
+
+            <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-[0.14em] text-[#8b9389] dark:text-[#7c877c]">
+              <span className="h-px flex-1 bg-[#ecece6] dark:bg-[#303a31]" />
+              <span>or</span>
+              <span className="h-px flex-1 bg-[#ecece6] dark:bg-[#303a31]" />
+            </div>
+
+            <GoogleSignInButton
+              mode="signup"
+              disabled={submitting}
+              onSuccess={handleGoogleSuccess}
+              onError={setError}
+            />
 
             <p className="mt-6 text-center text-xs text-[#778075] dark:text-[#aab3a9]">
               Already have an account? <Link to="/login" state={location.state} className="font-semibold text-[#45674c] hover:underline dark:text-[#a9c5a9]">Sign in</Link>
