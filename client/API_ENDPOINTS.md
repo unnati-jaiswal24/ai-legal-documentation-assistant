@@ -6,8 +6,6 @@ All requests use `http://localhost:4000/api` and `Authorization: Bearer <token>`
 |---|---|---|---|
 | POST | `/auth/login` | `{ email, password }` | `{ token, user }` |
 | POST | `/auth/signup` | `{ fullName, email, password }` | `{ token, user }` |
-| GET | `/auth/google/config` | none | `{ googleEnabled, googleClientId }` |
-| POST | `/auth/google` | `{ credential }` | `{ token, user }` |
 | GET | `/me` | none | `{ user }` |
 | PUT | `/me` | `{ fullName, email, preferredLanguage }` | `{ user }` |
 | GET | `/document-types` | none | `[{ id, name }]` |

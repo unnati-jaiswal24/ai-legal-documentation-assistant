@@ -35,7 +35,6 @@ export default function FeaturesSection() {
         <div className="mx-auto max-w-7xl">
         <Reveal>
           <SectionHeading
-            badge="Made for the details"
             title="The essentials, without the noise."
             description="Useful tools for getting a freelance service agreement into shape—and keeping you in control."
           />

@@ -17,7 +17,7 @@ function getOptions(field) {
 export default function FieldInput({ field, value, onChange, error }) {
   const type = field.dataType || field.data_type;
   const label = field.labelPlain || field.label_plain || field.fieldKey || field.field_key;
-  const inputType = { number: 'number', date: 'date', email: 'email', phone: 'tel' }[type] || 'text';
+  const inputType = { amount: 'number', number: 'number', date: 'date', email: 'email', phone: 'tel' }[type] || 'text';
   const required = Boolean(field.isRequired ?? field.is_required);
   const id = `template-field-${field.id}`;
   const controlClass = 'form-control';
@@ -47,18 +47,22 @@ export default function FieldInput({ field, value, onChange, error }) {
             id={id}
             name={field.fieldKey || field.field_key || field.id}
             type="checkbox"
-            required={required}
-            checked={Boolean(value)}
+            required={false}
+            checked={value === true || value === 'true'}
             onChange={(event) => onChange(event.target.checked)}
             className="h-4 w-4 rounded border-[#cbd3c9] accent-[#45674c]"
           />
           <span className="text-xs text-[#667067] dark:text-[#b7c0b5]">Yes</span>
         </div>
+      ) : type === 'textarea' ? (
+        <textarea id={id} name={field.fieldKey || field.id} required={required} aria-invalid={Boolean(error)} value={value ?? ''} placeholder={field.placeholder || ''} onChange={(event) => onChange(event.target.value)} className={controlClass} rows={4} />
       ) : (
         <input
           id={id}
           name={field.fieldKey || field.field_key || field.id}
           type={inputType}
+          placeholder={field.placeholder || ''}
+          step={type === 'amount' ? '0.01' : undefined}
           required={required}
           aria-invalid={Boolean(error)}
           value={value ?? ''}

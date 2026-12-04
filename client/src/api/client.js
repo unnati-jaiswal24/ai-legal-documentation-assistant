@@ -1,80 +1,74 @@
-import { mockTemplate, mockTypes, mockExperts, mockState, newMockDraft } from './mock';
+import {
+  mockTemplate,
+  mockState,
+  newMockDraft,
+  deleteMockDraft,
+} from './mock.js';
 
-export const API = 'http://localhost:4000/api';
+export const API =
+  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE_URL) ||
+  (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1'
+    ? '/api'
+    : 'http://localhost:4000/api');
 
-export async function call(path, { method = 'GET', body, auth = true } = {}) {
-  const token = localStorage.getItem('token');
+export async function call(path, { method = 'GET', body, auth: _auth = true } = {}) {
   const r = await fetch(`${API}${path}`, {
     method,
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      ...(auth && token ? { Authorization: `Bearer ${token}` } : {}),
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   if (!r.ok) {
-    const errData = await r.json().catch(() => ({}));
-    throw Object.assign(new Error(errData.error || `HTTP ${r.status}`), { status: r.status });
+    const payload = await r.json().catch(() => ({}));
+    const errorMsg = payload.error || `HTTP ${r.status}`;
+    const details = Array.isArray(payload.details) ? payload.details.join(' ') : '';
+    throw Object.assign(new Error(details ? `${errorMsg} ${details}` : errorMsg), { status: r.status, code: payload.code, details: payload.details });
   }
   return r.status === 204 ? null : r.json();
 }
 
 export async function withMock(real, mock) {
+  if(import.meta.env?.PROD)return real();
   try {
     return await real();
   } catch (e) {
-    if (e.status === 404 || e instanceof TypeError || e?.message?.includes('fetch')) {
-      return mock();
+    if (e.status === 401 || e.status === 404 || e.status === 503 || e instanceof TypeError) {
+      return typeof mock === 'function' ? mock() : mock;
     }
     throw e;
   }
 }
 
 export const api = {
-  me: () => withMock(() => call('/me'), () => ({ user: JSON.parse(localStorage.getItem('mock-user') || 'null') })),
-  updateMe: (body) => withMock(() => call('/me', { method: 'PUT', body }), () => ({ user: { id: 'mock-user', ...body } })),
+  me: () => call('/me'),
+  updateMe: (body) => call('/me', { method: 'PUT', body }),
   templates: () => withMock(() => call('/templates'), () => [mockTemplate]),
   drafts: () => withMock(() => call('/drafts'), () => mockState.drafts),
-  createDraft: (body) => withMock(() => call('/drafts', { method: 'POST', body }), () => newMockDraft(body?.templateId)),
-  draft: (id) => withMock(() => call(`/drafts/${id}`), () => mockState.drafts.find((d) => d.id === id) || newMockDraft()),
-  saveValues: (id, values) => withMock(() => call(`/drafts/${id}/values`, { method: 'PUT', body: { values } }), () => {
-    const d = mockState.drafts.find((x) => x.id === id);
-    if (d) {
-      d.values = values;
-      d.updatedAt = new Date().toISOString();
-    }
-    return { values };
-  }),
-  validate: (id) => withMock(() => call(`/drafts/${id}/validate`, { method: 'POST' }), () => {
-    const d = mockState.drafts.find((x) => x.id === id);
-    if (d) d.status = 'validated';
-    return { status: 'validated', errors: [] };
-  }),
-  clauses: (id) => withMock(() => call(`/drafts/${id}/clauses`), () => {
-    const d = mockState.drafts.find((x) => x.id === id);
-    return d?.template?.clauses || mockTemplate.clauses || [];
-  }),
-  generate: (id) => withMock(() => call(`/drafts/${id}/generate`, { method: 'POST' }), () => {
-    const list = mockState.versions[id] || [];
-    const v = {
-      id: crypto.randomUUID(),
-      draftId: id,
-      versionNo: list.length + 1,
-      fileUrl: '#',
-      format: 'pdf',
-      generatedAt: new Date().toISOString(),
-    };
-    mockState.versions[id] = [v, ...list];
-    const d = mockState.drafts.find((x) => x.id === id);
-    if (d) d.status = 'generated';
-    return v;
-  }),
-  versions: (id) => withMock(() => call(`/drafts/${id}/documents`), () => mockState.versions[id] || []),
-  experts: () => withMock(() => call('/experts'), () => mockExperts),
-  consult: (id, body) => withMock(() => call(`/drafts/${id}/consultations`, { method: 'POST', body }), () => {
-    const c = { id: crypto.randomUUID(), draftId: id, ...body, status: 'requested', expert: mockExperts.find((e) => e.id === body.expertId) };
-    mockState.consultations.unshift(c);
-    return c;
-  }),
-  consultations: () => withMock(() => call('/consultations'), () => mockState.consultations),
+  createDraft: (body) => withMock(
+    () => call('/drafts', { method: 'POST', body }),
+    () => newMockDraft(body?.templateId || mockTemplate.id, body?.template || null),
+  ),
+  deleteDraft: (id) => withMock(
+    () => call(`/drafts/${id}`, { method: 'DELETE' }),
+    () => deleteMockDraft(id),
+  ),
+  draft: (id) => call(`/drafts/${id}`),
+  saveValues: (id, values) => call(`/drafts/${id}/values`, { method: 'PUT', body: { values } }),
+  validate: (id) => call(`/drafts/${id}/validate`, { method: 'POST' }),
+  clauses: (id) => call(`/drafts/${id}/clauses`),
+  generate: (id) => call(`/drafts/${id}/generate`, { method: 'POST' }),
+  versions: (id) => withMock(() => call(`/drafts/${id}/documents`), () => []),
+  // Historical content must never fall back to a live draft or mock response.
+  version: (id, versionNo) => call(`/drafts/${id}/documents/${versionNo}`),
+  experts: () => call('/experts'),
+  consult: (id, body) => call(`/drafts/${id}/consultations`, { method: 'POST', body }),
+  consultations: () => call('/consultations'),
+  students: async () => (await call('/experts')).filter(e=>e.reviewerId&&e.isAvailable).map(e=>({...e,id:e.reviewerId})),
+  reviewRequests: () => call('/review-requests'),
+  createReviewRequest: (body) => call('/review-requests', { method: 'POST', body }),
+  updateReviewRequest: (id, body) => call(`/review-requests/${id}`, { method: 'PUT', body }),
+  notifications: () => withMock(() => call('/notifications'), () => []),
+  markNotificationRead: (id) => withMock(() => call(`/notifications/${id}/read`, { method: 'PUT' }), () => ({ ok: true })),
 };

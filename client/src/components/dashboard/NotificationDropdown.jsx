@@ -1,0 +1,15 @@
+import {useState} from 'react';
+import {useNavigate,Link} from 'react-router-dom';
+import {useSettings} from '../../settings/SettingsContext';
+import {useNotifications,notificationHref} from '../../notifications/NotificationsContext';
+import {Bell,CheckCheck,X} from 'lucide-react';
+import {formatDashboardDate} from '../../utils/dashboardFormatters';
+export default function NotificationDropdown() {
+ const {preferences}=useSettings(),{items,unreadCount,error,loading,refresh,markRead,markAllRead}=useNotifications();
+ const [open,setOpen]=useState(false),[busy,setBusy]=useState(false);const navigate=useNavigate();
+ async function openItem(item){try{if(!item.read)await markRead(item.id);}catch{}const href=notificationHref(item);if(href){setOpen(false);navigate(href);}}
+ return <div className="relative"><button type="button" onClick={()=>{setOpen(value=>!value);refresh();}} aria-label="Notifications" aria-expanded={open} className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#6d776c] hover:bg-[#eff2ec] dark:text-[#c0c8bf] dark:hover:bg-[#29332a]"><Bell size={17}/>{preferences.showNotificationBadge&&unreadCount>0&&<span aria-label="Unread notifications" className="absolute right-0 top-0 rounded-full bg-[#bd735a] px-1 text-[8px] text-white">{unreadCount>99?'99+':unreadCount}</span>}</button>
+ {open&&<div className="absolute right-0 top-12 z-50 w-[min(360px,calc(100vw-32px))] overflow-hidden rounded-2xl border border-[#e6e7df] bg-white shadow-xl dark:border-[#303a31] dark:bg-[#1b231c]"><div className="flex items-center justify-between border-b border-[#ecece6] px-4 py-3 dark:border-[#303a31]"><div><p className="text-xs font-semibold">Notifications</p><p className="text-[10px] opacity-60">{unreadCount} unread</p></div><div className="flex gap-2"><button type="button" aria-label="Mark all notifications as read" disabled={!unreadCount||busy} onClick={async()=>{setBusy(true);try{await markAllRead();}catch{}finally{setBusy(false);}}} className="rounded-full p-2 disabled:opacity-40"><CheckCheck size={15}/></button><button type="button" onClick={()=>setOpen(false)} aria-label="Close notifications" className="rounded-full p-2"><X size={15}/></button></div></div>
+ <ul className="max-h-80 overflow-y-auto">{error&&<li role="alert" className="p-4 text-xs">{error}</li>}{items.slice(0,8).map(item=><li key={item.id} className={`border-b border-[#eff0eb] dark:border-[#303a31] ${item.read?'':'bg-[#f1f6ed] dark:bg-[#253127]'}`}><button type="button" onClick={()=>openItem(item)} className="w-full px-4 py-3 text-left"><p className="text-xs font-semibold">{item.title}</p><p className="mt-1 text-[11px] leading-5 opacity-70">{item.message}</p><p className="mt-1 text-[9px] opacity-50">{formatDashboardDate(item.createdAt,{relative:true})}</p></button></li>)}{!items.length&&!error&&<li className="p-6 text-center text-xs opacity-65">{loading?'Loading notifications…':'You’re all caught up.'}</li>}</ul><Link to="/notifications" onClick={()=>setOpen(false)} className="app-link block border-t border-[#ecece6] p-3 text-center text-xs font-semibold dark:border-[#303a31]">View all notifications</Link></div>}
+ </div>;
+}

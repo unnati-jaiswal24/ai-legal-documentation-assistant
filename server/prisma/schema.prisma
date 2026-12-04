@@ -4,12 +4,802 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+}
+
+model Language {
+  languageCode    String            @id @map("language_code")
+  languageName    String            @unique @map("language_name")
+  users           User[]
+  expertLanguages ExpertLanguage[]
+  clauseTexts     ClauseText[]
+  clauseVersionTexts ClauseVersionText[]
+  fieldLabels     FieldLabel[]
+  drafts          Draft[]
+
+  @@map("languages")
+}
+
+model Role {
+  roleId   Int        @id @default(autoincrement()) @map("role_id")
+  roleName String     @unique @map("role_name")
+  users    UserRole[]
+
+  @@map("roles")
 }
 
 model User {
-  id           Int     @id @default(autoincrement())
-  name         String
-  email        String  @unique
-  passwordHash String
+  userId               String                @id @default(dbgenerated("gen_random_uuid()")) @map("user_id") @db.Uuid
+  fullName             String                @map("full_name")
+  email                String                @unique
+  passwordHash         String                @map("password_hash")
+  sessionVersion       Int                   @default(0) @map("session_version")
+  deletedAt            DateTime?             @map("deleted_at") @db.Timestamptz(6)
+  theme                String                @default("system")
+  reduceMotion         Boolean               @default(false) @map("reduce_motion")
+  showNotificationBadge Boolean              @default(true) @map("show_notification_badge")
+  passwordResetTokens PasswordResetToken[]
+  languageCode         String                @default("en") @map("language_code")
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  language             Language              @relation(fields: [languageCode], references: [languageCode], onDelete: Restrict)
+  userRoles            UserRole[]
+  expert               Expert?
+  studentProfile       StudentProfile?
+  drafts               Draft[]
+  consultationMessages ConsultationMessage[]
+  reviewRequestsAsClient ReviewRequest[]       @relation("ClientReviewRequests")
+  collaborations DocumentCollaboration[] @relation("CollaborationClient")
+  reviewMessages       ReviewMessage[]
+  notifications        Notification[]
+  aiRuns               AiRun[]
+  auditLogs            AuditLog[]
+
+  @@map("users")
+}
+
+model UserRole {
+  userId String @unique @map("user_id") @db.Uuid
+  roleId Int    @map("role_id")
+  user   User   @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [roleId], onDelete: Restrict)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model Specialization {
+  specializationId     Int                    @id @default(autoincrement()) @map("specialization_id")
+  specializationName   String                 @unique @map("specialization_name")
+  expertSpecializations ExpertSpecialization[]
+  documentTypes        DocumentType[]
+
+  @@map("specializations")
+}
+
+model Expert {
+  expertId             Int                    @id @default(autoincrement()) @map("expert_id")
+  userId               String                 @unique @map("user_id") @db.Uuid
+  barCouncilId         String?                @unique @map("bar_council_id")
+  verificationStatus   String                 @default("PENDING") @map("verification_status")
+  isAvailable          Boolean                @default(true) @map("is_available")
+  user                 User                   @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  specializations      ExpertSpecialization[]
+  languages            ExpertLanguage[]
+  templateReviews      TemplateReview[]
+  clauseReviews        ClauseVersionReview[]
+  consultations        Consultation[]
+
+  collaborations DocumentCollaboration[]
+
+  @@map("experts")
+}
+
+model ExpertSpecialization {
+  expertId         Int            @map("expert_id")
+  specializationId Int            @map("specialization_id")
+  expert           Expert         @relation(fields: [expertId], references: [expertId], onDelete: Cascade)
+  specialization   Specialization @relation(fields: [specializationId], references: [specializationId], onDelete: Restrict)
+
+  @@id([expertId, specializationId])
+  @@map("expert_specializations")
+}
+
+model ExpertLanguage {
+  expertId     Int      @map("expert_id")
+  languageCode String   @map("language_code")
+  expert       Expert   @relation(fields: [expertId], references: [expertId], onDelete: Cascade)
+  language     Language @relation(fields: [languageCode], references: [languageCode], onDelete: Restrict)
+
+  @@id([expertId, languageCode])
+  @@map("expert_languages")
+}
+
+model Act {
+  actId       Int          @id @default(autoincrement()) @map("act_id")
+  actName     String       @map("act_name")
+  actYear     Int          @map("act_year")
+  sections    ActSection[]
+
+  @@unique([actName, actYear])
+  @@map("acts")
+}
+
+model ActSection {
+  sectionId    Int            @id @default(autoincrement()) @map("section_id")
+  actId        Int            @map("act_id")
+  sectionNo    String         @map("section_no")
+  excerpt      String
+  lastReviewed DateTime       @map("last_reviewed") @db.Date
+  act          Act            @relation(fields: [actId], references: [actId], onDelete: Restrict)
+  clauses      ClauseSource[]
+  clauseVersionSources ClauseVersionSource[]
+
+  @@unique([actId, sectionNo])
+  @@map("act_sections")
+}
+
+model Clause {
+  clauseId     Int              @id @default(autoincrement()) @map("clause_id")
+  clauseCode   String           @unique @map("clause_code")
+  texts        ClauseText[]
+  sources      ClauseSource[]
+  templateLinks TemplateClause[]
+  draftClauses DraftClause[]
+  versions     ClauseVersion[]
+
+  knowledgeChunks LegalKnowledgeChunk[]
+
+  @@map("clauses")
+}
+
+model ClauseText {
+  clauseId     Int      @map("clause_id")
+  languageCode String   @map("language_code")
+  title        String
+  legalText    String   @map("legal_text")
+  plainText    String   @map("plain_text")
+  clause       Clause   @relation(fields: [clauseId], references: [clauseId], onDelete: Cascade)
+  language     Language @relation(fields: [languageCode], references: [languageCode], onDelete: Restrict)
+
+  @@id([clauseId, languageCode])
+  @@map("clause_texts")
+}
+
+model ClauseSource {
+  clauseId  Int        @map("clause_id")
+  sectionId Int        @map("section_id")
+  clause    Clause     @relation(fields: [clauseId], references: [clauseId], onDelete: Cascade)
+  section   ActSection @relation(fields: [sectionId], references: [sectionId], onDelete: Restrict)
+
+  @@id([clauseId, sectionId])
+  @@map("clause_sources")
+}
+
+model ClauseVersion {
+  clauseVersionId Int       @id @default(autoincrement()) @map("clause_version_id")
+  clauseId        Int       @map("clause_id")
+  versionNo       Int       @map("version_no")
+  status          String    @default("DRAFT")
+  createdByUserId  String?   @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  approvedByUserId String?   @map("approved_by_user_id") @db.Uuid
+  approvedAt      DateTime? @map("approved_at") @db.Timestamptz(6)
+  changeSummary   String    @default("") @map("change_summary")
+  reviewStatus    String    @default("NOT_SUBMITTED") @map("review_status")
+  submittedContentHash String? @map("submitted_content_hash")
+  clause          Clause    @relation(fields: [clauseId], references: [clauseId], onDelete: Restrict)
+  texts           ClauseVersionText[]
+  sources         ClauseVersionSource[]
+  templateLinks   TemplateClause[]
+  reviews         ClauseVersionReview[]
+
+  knowledgeChunks LegalKnowledgeChunk[]
+
+  @@unique([clauseId, versionNo])
+  // Composite FK below guarantees that a template pin belongs to its logical clause.
+  @@unique([clauseVersionId, clauseId])
+  @@map("clause_versions")
+}
+
+model ClauseVersionReview {
+  reviewId Int @id @default(autoincrement()) @map("review_id")
+  clauseVersionId Int @map("clause_version_id")
+  expertId Int @map("expert_id")
+  outcome String
+  comments String
+  contentHash String @map("content_hash")
+  policyId String @map("policy_id")
+  reviewedAt DateTime @default(now()) @map("reviewed_at") @db.Timestamptz(6)
+  version ClauseVersion @relation(fields: [clauseVersionId], references: [clauseVersionId], onDelete: Restrict)
+  expert Expert @relation(fields: [expertId], references: [expertId], onDelete: Restrict)
+
+  @@map("clause_version_reviews")
+}
+
+model ClauseVersionText {
+  clauseVersionId Int       @map("clause_version_id")
+  languageCode    String    @map("language_code")
+  title           String
+  legalText       String    @map("legal_text")
+  plainText       String    @map("plain_text")
+  version         ClauseVersion @relation(fields: [clauseVersionId], references: [clauseVersionId], onDelete: Cascade)
+  language        Language  @relation(fields: [languageCode], references: [languageCode], onDelete: Restrict)
+
+  @@id([clauseVersionId, languageCode])
+  @@map("clause_version_texts")
+}
+
+model ClauseVersionSource {
+  clauseVersionId Int       @map("clause_version_id")
+  sectionId       Int       @map("section_id")
+  note            String?
+  // Freeze source meaning as well as its ID; ActSection itself is still mutable.
+  sourceSnapshot  Json      @map("source_snapshot")
+  version         ClauseVersion @relation(fields: [clauseVersionId], references: [clauseVersionId], onDelete: Cascade)
+  section         ActSection @relation(fields: [sectionId], references: [sectionId], onDelete: Restrict)
+
+  @@id([clauseVersionId, sectionId])
+  @@map("clause_version_sources")
+}
+
+model State {
+  stateCode      String          @id @map("state_code")
+  stateName      String          @unique @map("state_name")
+  templateStates TemplateState[]
+
+  @@map("states")
+}
+
+model DocumentType {
+  documentTypeId   Int            @id @default(autoincrement()) @map("document_type_id")
+  typeName         String         @unique @map("type_name")
+  description      String
+  code             String? @unique
+  active           Boolean @default(true)
+  specializationId Int            @map("specialization_id")
+  specialization   Specialization @relation(fields: [specializationId], references: [specializationId], onDelete: Restrict)
+  templates        Template[]
+
+  @@map("document_types")
+}
+
+model Template {
+  templateId     Int              @id @default(autoincrement()) @map("template_id")
+  documentTypeId Int              @map("document_type_id")
+  versionNo      Int              @map("version_no")
+  status         String           @default("DRAFT")
+  title          String?
+  description    String           @default("")
+  languageCode   String           @default("en") @map("language_code")
+  changeSummary  String           @default("") @map("change_summary")
+  revision       Int              @default(1)
+  reviewStatus   String           @default("NOT_SUBMITTED") @map("review_status")
+  submittedContentHash String?     @map("submitted_content_hash")
+  createdByUserId String?          @map("created_by_user_id") @db.Uuid
+  publishedByUserId String?        @map("published_by_user_id") @db.Uuid
+  publishedAt    DateTime?         @map("published_at") @db.Timestamptz(6)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  documentType   DocumentType     @relation(fields: [documentTypeId], references: [documentTypeId], onDelete: Restrict)
+  reviews        TemplateReview[]
+  states         TemplateState[]
+  clauses        TemplateClause[]
+  fields         TemplateField[]
+  drafts         Draft[]
+  rules          TemplateRule[]
+
+  knowledgeChunks LegalKnowledgeChunk[]
+
+  @@unique([documentTypeId, versionNo])
+  @@map("templates")
+}
+
+model TemplateReview {
+  reviewId   Int      @id @default(autoincrement()) @map("review_id")
+  templateId Int      @map("template_id")
+  expertId   Int      @map("expert_id")
+  outcome    String
+  comments   String?
+  templateRevision Int? @map("template_revision")
+  contentHash String? @map("content_hash")
+  policyId String? @map("policy_id")
+  reviewedAt DateTime @default(now()) @map("reviewed_at") @db.Timestamptz(6)
+  template   Template @relation(fields: [templateId], references: [templateId], onDelete: Cascade)
+  expert     Expert   @relation(fields: [expertId], references: [expertId], onDelete: Restrict)
+
+  @@map("template_reviews")
+}
+
+model TemplateState {
+  templateId Int      @map("template_id")
+  stateCode  String   @map("state_code")
+  template   Template @relation(fields: [templateId], references: [templateId], onDelete: Cascade)
+  state      State    @relation(fields: [stateCode], references: [stateCode], onDelete: Restrict)
+
+  @@id([templateId, stateCode])
+  @@map("template_states")
+}
+
+model TemplateClause {
+  templateId Int      @map("template_id")
+  clauseId   Int      @map("clause_id")
+  clauseVersionId Int? @map("clause_version_id")
+  position   Int
+  isOptional Boolean  @default(false) @map("is_optional")
+  template   Template @relation(fields: [templateId], references: [templateId], onDelete: Cascade)
+  clause     Clause   @relation(fields: [clauseId], references: [clauseId], onDelete: Restrict)
+  rules      TemplateRule[]
+  clauseVersion ClauseVersion? @relation(fields: [clauseVersionId, clauseId], references: [clauseVersionId, clauseId], onDelete: Restrict)
+
+  @@id([templateId, clauseId])
+  @@unique([templateId, position])
+  @@map("template_clauses")
+}
+
+model TemplateRule {
+  ruleId         Int @id @default(autoincrement()) @map("rule_id")
+  templateId     Int @map("template_id")
+  name           String
+  effect         String
+  conditionJson  Json @map("condition_json")
+  targetClauseId Int? @map("target_clause_id")
+  message        String
+  priority       Int @default(0)
+  enabled        Boolean @default(true)
+  template       Template @relation(fields: [templateId], references: [templateId], onDelete: Cascade)
+  target         TemplateClause? @relation(fields: [templateId, targetClauseId], references: [templateId, clauseId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([templateId, name])
+  @@map("template_rules")
+}
+
+model TemplateField {
+  fieldId      Int                @id @default(autoincrement()) @map("field_id")
+  templateId   Int                @map("template_id")
+  fieldKey     String             @map("field_key")
+  dataType     String             @map("data_type")
+  isRequired   Boolean            @default(true) @map("is_required")
+  displayOrder Int                @map("display_order")
+  placeholder  String             @default("")
+  defaultValue String?            @map("default_value")
+  template     Template           @relation(fields: [templateId], references: [templateId], onDelete: Cascade)
+  labels       FieldLabel[]
+  values       DraftFieldValue[]
+  options      TemplateFieldOption[]
+
+  aiSuggestions AiFieldSuggestion[]
+
+  @@unique([templateId, fieldKey])
+  @@unique([templateId, displayOrder])
+  @@map("template_fields")
+}
+
+model TemplateFieldOption {
+  optionId Int @id @default(autoincrement()) @map("option_id")
+  fieldId Int @map("field_id")
+  value String
+  label String
+  displayOrder Int @map("display_order")
+  field TemplateField @relation(fields: [fieldId], references: [fieldId], onDelete: Cascade)
+
+  @@unique([fieldId, value])
+  @@unique([fieldId, displayOrder])
+  @@map("template_field_options")
+}
+
+model FieldLabel {
+  fieldId      Int           @map("field_id")
+  languageCode String        @map("language_code")
+  labelPlain   String        @map("label_plain")
+  helpText     String?       @map("help_text")
+  field        TemplateField @relation(fields: [fieldId], references: [fieldId], onDelete: Cascade)
+  language     Language      @relation(fields: [languageCode], references: [languageCode], onDelete: Restrict)
+
+  @@id([fieldId, languageCode])
+  @@map("field_labels")
+}
+
+model Draft {
+  draftId      String            @id @default(dbgenerated("gen_random_uuid()")) @map("draft_id") @db.Uuid
+  userId       String            @map("user_id") @db.Uuid
+  templateId   Int               @map("template_id")
+  languageCode String            @default("en") @map("language_code")
+  status       String            @default("IN_PROGRESS")
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user         User              @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  template     Template          @relation(fields: [templateId], references: [templateId], onDelete: Restrict)
+  language     Language          @relation(fields: [languageCode], references: [languageCode], onDelete: Restrict)
+  fieldValues  DraftFieldValue[]
+  fieldSuggestions AiFieldSuggestion[]
+  draftClauses DraftClause[]
+  versions     DocumentVersion[]
+  collaborations DocumentCollaboration[]
+  consultations Consultation[]
+  reviewRequests ReviewRequest[]
+
+  aiRuns       AiRun[]
+
+  @@map("drafts")
+}
+
+model DraftFieldValue {
+  draftId String        @map("draft_id") @db.Uuid
+  fieldId Int           @map("field_id")
+  value   String
+  source String @default("USER")
+  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  revision Int @default(1)
+  suggestionId String? @map("suggestion_id") @db.Uuid
+  suggestion AiFieldSuggestion? @relation("AppliedSuggestion",fields:[suggestionId],references:[suggestionId],onDelete:NoAction)
+  draft   Draft         @relation(fields: [draftId], references: [draftId], onDelete: Cascade)
+  field   TemplateField @relation(fields: [fieldId], references: [fieldId], onDelete: Restrict)
+
+  @@id([draftId, fieldId])
+  @@map("draft_field_values")
+}
+
+model DraftClause {
+  draftId    String  @map("draft_id") @db.Uuid
+  clauseId   Int     @map("clause_id")
+  isIncluded Boolean @map("is_included")
+  customText String? @map("custom_text")
+  draft      Draft   @relation(fields: [draftId], references: [draftId], onDelete: Cascade)
+  clause     Clause  @relation(fields: [clauseId], references: [clauseId], onDelete: Restrict)
+
+  @@id([draftId, clauseId])
+  @@map("draft_clauses")
+}
+
+model DocumentVersion {
+  versionId   Int            @id @default(autoincrement()) @map("version_id")
+  draftId     String         @map("draft_id") @db.Uuid
+  versionNo   Int            @map("version_no")
+  generatedAt DateTime       @default(now()) @map("generated_at") @db.Timestamptz(6)
+  // Nullable only for legacy records whose historical content was never saved.
+  contentText String?        @map("content_text")
+  contentJson Json?          @map("content_json")
+  contentHash String?        @map("content_hash") @db.VarChar(64)
+  // Historical identity/provenance, deliberately independent of mutable relations.
+  templateId Int?            @map("template_id")
+  templateVersionNo Int?     @map("template_version_no")
+  generatedByUserId String?  @map("generated_by_user_id") @db.Uuid
+  draft       Draft          @relation(fields: [draftId], references: [draftId], onDelete: Cascade)
+  files       DocumentFile[]
+
+  aiRuns AiRun[]
+  reviewRequests ReviewRequest[]
+  preReviews PreReviewResult[]
+
+  @@unique([draftId, versionNo])
+  @@map("document_versions")
+}
+
+model DocumentFile {
+  versionId  Int             @map("version_id")
+  fileFormat String          @map("file_format")
+  fileUrl    String          @unique @map("file_url")
+  version    DocumentVersion @relation(fields: [versionId], references: [versionId], onDelete: Cascade)
+
+  @@id([versionId, fileFormat])
+  @@map("document_files")
+}
+
+model DocumentCollaboration {
+  collaborationId String @id @default(dbgenerated("gen_random_uuid()")) @map("collaboration_id") @db.Uuid
+  draftId String @map("draft_id") @db.Uuid
+  clientId String @map("client_id") @db.Uuid
+  expertId Int @map("expert_id")
+  sequenceNo Int @map("sequence_no")
+  status String @default("PENDING")
+  revision Int @default(0)
+  expertName String @map("expert_name")
+  pausedByUserId String? @map("paused_by_user_id") @db.Uuid
+  pauseReason String? @map("pause_reason")
+  endReason String? @map("end_reason")
+  endedAt DateTime? @map("ended_at") @db.Timestamptz(6)
+  handoverNote String? @map("handover_note")
+  handoverSummary String? @map("handover_summary")
+  handoverFeedback Json? @map("handover_feedback")
+  previousCollaborationId String? @map("previous_collaboration_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  draft Draft @relation(fields:[draftId],references:[draftId],onDelete:Cascade,onUpdate:NoAction)
+  client User @relation("CollaborationClient",fields:[clientId],references:[userId],onDelete:Cascade,onUpdate:NoAction)
+  expert Expert @relation(fields:[expertId],references:[expertId],onDelete:Restrict,onUpdate:NoAction)
+  previous DocumentCollaboration? @relation("CollaborationHandover",fields:[previousCollaborationId],references:[collaborationId],onDelete:Restrict,onUpdate:NoAction)
+  replacements DocumentCollaboration[] @relation("CollaborationHandover")
+  consultation Consultation?
+  reviews ReviewRequest[]
+  @@unique([draftId,sequenceNo])
+  @@index([expertId,status])
+  @@map("document_collaborations")
+}
+
+model Consultation {
+  collaborationId String? @unique @map("collaboration_id") @db.Uuid
+  collaboration DocumentCollaboration? @relation(fields:[collaborationId],references:[collaborationId],onDelete:Restrict,onUpdate:NoAction)
+  mergedIntoId Int? @map("merged_into_id")
+  mergedInto Consultation? @relation("MergedConsultation",fields:[mergedIntoId],references:[consultationId],onDelete:Restrict,onUpdate:NoAction)
+  aliases Consultation[] @relation("MergedConsultation")
+  consultationId Int                   @id @default(autoincrement()) @map("consultation_id")
+  draftId        String                @map("draft_id") @db.Uuid
+  expertId       Int?                  @map("expert_id")
+  status         String                @default("OPEN")
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  draft          Draft                 @relation(fields: [draftId], references: [draftId], onDelete: Cascade)
+  expert         Expert?               @relation(fields: [expertId], references: [expertId], onDelete: SetNull)
+  messages       ConsultationMessage[]
+
+  @@map("consultations")
+}
+
+model ConsultationMessage {
+  messageId      Int          @id @default(autoincrement()) @map("message_id")
+  consultationId Int          @map("consultation_id")
+  senderUserId   String       @map("sender_user_id") @db.Uuid
+  messageText    String       @map("message_text")
+  sentAt         DateTime     @default(now()) @map("sent_at") @db.Timestamptz(6)
+  consultation   Consultation @relation(fields: [consultationId], references: [consultationId], onDelete: Cascade)
+  sender         User         @relation(fields: [senderUserId], references: [userId], onDelete: NoAction)
+
+  @@map("consultation_messages")
+  clientMessageId String? @map("client_message_id") @db.Uuid
+  reviewRequestId String? @map("review_request_id") @db.Uuid
+  reviewRequest ReviewRequest? @relation(fields:[reviewRequestId],references:[requestId],onDelete:Restrict,onUpdate:NoAction)
+  documentVersionNo Int? @map("document_version_no")
+  sourceReviewMessageId String? @unique @map("source_review_message_id") @db.Uuid
+  sourceReviewMessage ReviewMessage? @relation(fields:[sourceReviewMessageId],references:[messageId],onDelete:Restrict,onUpdate:NoAction)
+  @@unique([consultationId,senderUserId,clientMessageId],map:"consultation_messages_consultation_id_sender_user_id_client_me_")
+
+}
+
+model AuditLog {
+  auditId    Int      @id @default(autoincrement()) @map("audit_id")
+  userId     String?  @map("user_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user       User?    @relation(fields: [userId], references: [userId], onDelete: SetNull)
+
+  @@map("audit_logs")
+}
+
+model StudentProfile {
+  studentId          String          @id @default(dbgenerated("gen_random_uuid()")) @map("student_id") @db.Uuid
+  userId             String          @unique @map("user_id") @db.Uuid
+  university         String?
+  degree             String?
+  academicYear       Int?            @map("academic_year")
+  verificationStatus String          @default("PENDING") @map("verification_status")
+  expertise          String[]        @default(["Contracts", "Freelance Agreements"])
+  completedReviews   Int             @default(0) @map("completed_reviews")
+  rating             Float?          @default(5.0)
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  user               User            @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  assignedRequests   ReviewRequest[]
+  reviewsWritten     Review[]
+
+  @@map("student_profiles")
+}
+
+model ReviewRequest {
+  requestId             String          @id @default(dbgenerated("gen_random_uuid()")) @map("request_id") @db.Uuid
+  clientId              String          @map("client_id") @db.Uuid
+  studentId             String?         @map("student_id") @db.Uuid
+  draftId               String?         @map("draft_id") @db.Uuid
+  documentTitle         String          @map("document_title")
+  status                String          @default("pending") // pending, accepted, completed, rejected
+  description           String
+  requestedAt           DateTime        @default(now()) @map("requested_at") @db.Timestamptz(6)
+  requestedCompletionAt DateTime?       @map("requested_completion_at") @db.Timestamptz(6)
+  client                User            @relation("ClientReviewRequests", fields: [clientId], references: [userId], onDelete: Cascade)
+  student               StudentProfile? @relation(fields: [studentId], references: [studentId], onDelete: SetNull)
+  draft                 Draft?          @relation(fields: [draftId], references: [draftId], onDelete: SetNull)
+  review                Review?
+  documentVersionId Int? @map("document_version_id")
+  documentVersion DocumentVersion? @relation(fields:[documentVersionId],references:[versionId],onDelete:Restrict)
+  contentHash String? @map("content_hash")
+  outcome String?
+  collaborationId String? @map("collaboration_id") @db.Uuid
+  roundNo Int? @map("round_no")
+  collaboration DocumentCollaboration? @relation(fields:[collaborationId],references:[collaborationId],onDelete:Restrict,onUpdate:NoAction)
+  @@unique([collaborationId,roundNo])
+  messages ReviewMessage[]
+  consultationMessages ConsultationMessage[]
+  annotations ReviewAnnotation[]
+  feedback AiFeedback[]
+
+  @@map("review_requests")
+}
+
+model Review {
+  reviewId        String         @id @default(dbgenerated("gen_random_uuid()")) @map("review_id") @db.Uuid
+  requestId       String         @unique @map("request_id") @db.Uuid
+  studentId       String         @map("student_id") @db.Uuid
+  completedAt     DateTime       @default(now()) @map("completed_at") @db.Timestamptz(6)
+  rating          Int            @default(5)
+  turnaroundHours Int            @default(24) @map("turnaround_hours")
+  summary         String
+  request         ReviewRequest  @relation(fields: [requestId], references: [requestId], onDelete: Cascade)
+  student         StudentProfile @relation(fields: [studentId], references: [studentId], onDelete: Cascade)
+
+  @@map("reviews")
+}
+
+model ReviewMessage {
+  messageId String @id @default(dbgenerated("gen_random_uuid()")) @map("message_id") @db.Uuid
+  requestId String @map("request_id") @db.Uuid
+  senderUserId String @map("sender_user_id") @db.Uuid
+  clientMessageId String @map("client_message_id") @db.Uuid
+  body String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  request ReviewRequest @relation(fields:[requestId],references:[requestId],onDelete:Cascade)
+  sender User @relation(fields:[senderUserId],references:[userId],onDelete:Cascade)
+  @@unique([requestId,senderUserId,clientMessageId])
+  @@index([requestId,createdAt])
+  @@map("review_messages")
+  consultationMessage ConsultationMessage?
+}
+
+model Notification {
+  notificationId String   @id @default(dbgenerated("gen_random_uuid()")) @map("notification_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  title          String
+  message        String
+  type           String @default("GENERAL")
+  href           String?
+  eventKey       String? @map("event_key")
+  read           Boolean  @default(false)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user           User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@unique([userId,eventKey])
+  @@index([userId,read,createdAt])
+  @@map("notifications")
+}
+
+model AiRun {
+  runId              String @id @default(dbgenerated("gen_random_uuid()")) @map("run_id") @db.Uuid
+  feature            String
+  userId             String? @map("user_id") @db.Uuid
+  draftId            String? @map("draft_id") @db.Uuid
+  provider           String
+  modelName          String @map("model_name")
+  promptVersion      String @map("prompt_version")
+  schemaVersion      String @map("schema_version")
+  status             String
+  durationMs         Int? @map("duration_ms")
+  inputHash          String @map("input_hash")
+  retrievedSourceIds Json @default("[]") @map("retrieved_source_ids")
+  outputJson         Json? @map("output_json")
+  errorCode          String? @map("error_code")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user               User? @relation(fields:[userId],references:[userId],onDelete:SetNull)
+  draft              Draft? @relation(fields:[draftId],references:[draftId],onDelete:SetNull)
+
+  fieldSuggestions AiFieldSuggestion[]
+  preReview PreReviewResult?
+  feedback AiFeedback[]
+
+  documentVersionId Int? @map("document_version_id")
+  documentContentHash String? @map("document_content_hash")
+  documentVersion DocumentVersion? @relation(fields:[documentVersionId],references:[versionId],onDelete:SetNull)
+
+  @@index([documentVersionId])
+  @@index([userId,createdAt])
+  @@index([draftId,createdAt])
+  @@map("ai_runs")
+}
+
+model AiFieldSuggestion {
+  suggestionId String @id @default(dbgenerated("gen_random_uuid()")) @map("suggestion_id") @db.Uuid
+  draftId String @map("draft_id") @db.Uuid
+  fieldId Int @map("field_id")
+  aiRunId String @map("ai_run_id") @db.Uuid
+  value String
+  confidence Float
+  consentVersion String @map("consent_version")
+  evidence String
+  baseAnswerRevision Int @map("base_answer_revision")
+  status String @default("PENDING")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(6)
+  draft Draft @relation(fields:[draftId],references:[draftId],onDelete:Cascade)
+  field TemplateField @relation(fields:[fieldId],references:[fieldId],onDelete:Restrict)
+  aiRun AiRun @relation(fields:[aiRunId],references:[runId],onDelete:Restrict)
+  appliedValues DraftFieldValue[] @relation("AppliedSuggestion")
+
+  @@unique([aiRunId,fieldId])
+  @@index([draftId,status])
+  @@map("ai_field_suggestions")
+}
+
+model LegalKnowledgeChunk {
+  chunkId Int @id @default(autoincrement()) @map("chunk_id")
+  stableKey String @unique @map("stable_key")
+  templateId Int @map("template_id")
+  clauseId Int @map("clause_id")
+  clauseVersionId Int @map("clause_version_id")
+  sourceType String @map("source_type")
+  sourceId String @map("source_id")
+  jurisdictionCode String @map("jurisdiction_code")
+  languageCode String @map("language_code")
+  content String
+  contentHash String @map("content_hash")
+  citationJson Json @map("citation_json")
+  approved Boolean @default(true)
+  embedding Unsupported("public.vector")?
+  embeddingModel String? @map("embedding_model")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  template Template @relation(fields:[templateId],references:[templateId],onDelete:Cascade)
+  clause Clause @relation(fields:[clauseId],references:[clauseId],onDelete:Restrict)
+  clauseVersion ClauseVersion @relation(fields:[clauseVersionId],references:[clauseVersionId],onDelete:Restrict)
+
+  @@map("legal_knowledge_chunks")
+}
+
+
+model PreReviewResult {
+  resultId String @id @default(dbgenerated("gen_random_uuid()")) @map("result_id") @db.Uuid
+  runId String @unique @map("run_id") @db.Uuid
+  documentVersionId Int @map("document_version_id")
+  resultJson Json @map("result_json")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  run AiRun @relation(fields:[runId],references:[runId],onDelete:Cascade)
+  documentVersion DocumentVersion @relation(fields:[documentVersionId],references:[versionId],onDelete:Cascade)
+  @@index([documentVersionId])
+  @@map("pre_review_results")
+}
+
+model ReviewAnnotation {
+  annotationId String @id @default(dbgenerated("gen_random_uuid()")) @map("annotation_id") @db.Uuid
+  requestId String @map("request_id") @db.Uuid
+  documentVersionId Int @map("document_version_id")
+  clauseId Int @map("clause_id")
+  clauseCode String @map("clause_code")
+  annotationType String @map("annotation_type")
+  comment String
+  suggestedText String? @map("suggested_text")
+  createdBy String @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  request ReviewRequest @relation(fields:[requestId],references:[requestId],onDelete:Cascade)
+  @@index([requestId])
+  @@map("review_annotations")
+}
+
+model AiFeedback {
+  feedbackId String @id @default(dbgenerated("gen_random_uuid()")) @map("feedback_id") @db.Uuid
+  requestId String @map("request_id") @db.Uuid
+  aiRunId String @map("ai_run_id") @db.Uuid
+  reviewerUserId String @map("reviewer_user_id") @db.Uuid
+  findingId String @map("finding_id")
+  decision String
+  correctedData String? @map("corrected_data")
+  approvedForEvaluation Boolean @default(false) @map("approved_for_evaluation")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  request ReviewRequest @relation(fields:[requestId],references:[requestId],onDelete:Cascade)
+  run AiRun @relation(fields:[aiRunId],references:[runId],onDelete:Cascade)
+  @@unique([requestId,aiRunId,findingId,reviewerUserId])
+  @@map("ai_feedback")
+}
+
+model PasswordResetToken {
+  resetId String @id @default(dbgenerated("gen_random_uuid()")) @map("reset_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  tokenHash String @unique @map("token_hash") @db.VarChar(64)
+  sessionVersion Int @map("session_version")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  usedAt DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  deliveryStatus String @default("PENDING") @map("delivery_status")
+  encryptedPayload String? @map("encrypted_payload")
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  leaseId String? @map("lease_id") @db.Uuid
+  lockedAt DateTime? @map("locked_at") @db.Timestamptz(6)
+  user User @relation(fields:[userId],references:[userId],onDelete:Cascade)
+  @@index([userId,createdAt])
+  @@index([deliveryStatus,nextAttemptAt])
+  @@map("password_reset_tokens")
 }

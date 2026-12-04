@@ -1,21 +1,27 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import * as auth from '../api/auth';
+import { normalizeAuthUser } from './userRoles';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('token')));
-
+  const [user,setUserState]=useState(null);
+  function setUser(value) {
+    setUserState(previous => normalizeAuthUser(typeof value === 'function' ? value(previous) : value));
+  }
+  const [loading,setLoading]=useState(true);
   useEffect(() => {
-    if (!localStorage.getItem('token')) return;
-
     let active = true;
+    localStorage.removeItem('token');
+    localStorage.removeItem('mock-user');
     auth.me()
       .then((response) => {
-        if (active) setUser(response.user || response);
+        if (active && (response.user || response?.id)) {
+          setUser(response.user || response);
+        }
       })
       .catch(() => {
+        if(active)setUser(null);
         localStorage.removeItem('token');
         localStorage.removeItem('mock-user');
       })
@@ -28,35 +34,30 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  function persistSession(response) {
-    if (response.token) localStorage.setItem('token', response.token);
-    if (response.user) localStorage.setItem('mock-user', JSON.stringify(response.user));
-    setUser(response.user);
-    return response.user;
-  }
-
   async function login(credentials) {
     const response = await auth.login(credentials);
-    return persistSession(response);
+    setUser(response.user);
+    return normalizeAuthUser(response.user);
   }
 
   async function signup(details) {
     const response = await auth.signup(details);
-    return persistSession(response);
+    setUser(response.user);
+    return normalizeAuthUser(response.user);
   }
 
-  async function loginWithGoogle(payload) {
-    const response = await auth.googleLogin(payload);
-    return persistSession(response);
-  }
-
-  function logout() {
+  async function logout() {
+    try {
+      await auth.logout();
+    } catch {
+      // Clear this browser state even when the server cannot be reached.
+    }
     localStorage.removeItem('token');
     localStorage.removeItem('mock-user');
     setUser(null);
   }
 
-  const value = useMemo(() => ({ user, loading, login, signup, loginWithGoogle, logout, setUser }), [user, loading]);
+  const value = useMemo(() => ({ user, loading, login, signup, logout, setUser }), [user, loading]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

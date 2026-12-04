@@ -47,7 +47,7 @@ export default function Footer() {
             <h2 className="text-xs font-semibold text-[#29332a] dark:text-[#e8ece6]">Your next step</h2>
             <ul className="mt-3 space-y-2.5">
               <li>
-                <Link to="/login" className="text-xs text-[#777f75] transition-colors hover:text-[#31583b] focus-visible:outline-2 focus-visible:outline-[#55775d] dark:text-[#aab3a9] dark:hover:text-[#c6dbc4]">
+                <Link to="/auth" className="text-xs text-[#777f75] transition-colors hover:text-[#31583b] focus-visible:outline-2 focus-visible:outline-[#55775d] dark:text-[#aab3a9] dark:hover:text-[#c6dbc4]">
                   Sign in
                 </Link>
               </li>

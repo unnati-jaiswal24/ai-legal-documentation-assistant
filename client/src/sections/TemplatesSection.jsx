@@ -22,9 +22,8 @@ export default function TemplatesSection() {
       <div className="mx-auto max-w-7xl">
         <Reveal>
           <SectionHeading
-            badge="Start with a structure"
-            title="Templates from your workspace."
-            description="Available starting points are loaded from the platform, not a hardcoded catalogue."
+            title="Templates From Our Workspace."
+            description="To help you get started"
           />
         </Reveal>
         {loading ? <LoadingState label="Loading available templates…" />
